@@ -62,7 +62,7 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 
 ## How it looks and moves (3D)
 - The 3D is done with CSS only (no 3D library): the farm and the battlefield are flat boards leaned back with `rotateX`, and every picture standing on them is turned back by the same angle so it faces the player.
-- Two numbers in `index.html` control the lean: `--tilt` (farm, 26°) and `--lean` (battlefield, 50°).
+- Two numbers in `index.html` control the lean: `--tilt` (farm, 38° upright and 56° sideways) and `--lean` (battlefield, 50°).
 - Farm plots are only rebuilt when their contents change, so their animations keep running; the progress bar and countdown are updated in place.
 - Battle playback reads the same step list the engine has always produced. The picture side (leaps, knock-backs, numbers, falling over) lives in `playBattle()` in `game.js` and never changes who wins.
 - Battle speed: 520 ms per step at ×1, 250 ms at ×2 (`S.fast`, saved).
@@ -72,15 +72,22 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 - `#yard` is the leaning ground. Inside it: `.gy-back` (fence, gate, tree standing along the back), two `.gy-side` fences that stand straight up along the edges, `#field` (the 20 plots), two `.gy-pillar` stone pillars with lanterns on top at the front corners, `.fog` and two `.wisp` lights.
 - Each open plot is a grave: `.plot` (the dirt bed) with a `.hs` headstone standing at its head. The headstone design is picked from the plot's position, so it never changes.
 - Locked plots are flat and shorter than open ones so new players don't have to scroll.
-- `#fieldWrap` slowly moves its `perspective-origin` left and right (the "look" animation), which is what makes near and far things shift.
+- The camera holds still (the old side-to-side "look" animation was removed in v13). Only the wind moves things: the tree and the wooden markers.
+- Sideways, the right-hand column cannot scroll, so its order matters: Harvest all first, then the mob warning (short form), then the goal. Keep anything new in that column short.
+
+## Taps
+- A pop-up ignores taps for half a second after it opens (`TAP_GUARD` in `openSheet`), and a grave that was just harvested ignores a second tap for a third of a second (`justDug`). This stops a fast double-tap from pressing a button that appeared under the finger. Tests that tap a pop-up must wait that long first.
+- A battle result stays on screen until the player taps the button or a tab (`battleOpen`, `closeBattle()`); nothing redraws over it.
 
 ## Title screen and sound
+- Sideways, the title screen is two halves side by side (logo and scene left, menu right). `fitTitle()` shrinks the left half with `--tz` until it fits the screen's height.
 - `#title` covers the game every time it opens. `showTitle()` fills it in; tapping Play sets `started = true`, starts the music and then shows the welcome, daily bonus or "ready to harvest" message (`greet()`). Torch mobs wait until Play has been tapped.
 - Phones only allow sound after a tap, which is why the music starts from the Play button.
 - All sound is generated with Web Audio in `game.js` (no audio files). `SONG` holds the music as numbers: 8 bars of 16 steps at 72 beats per minute (slow), with a pedal note and a held chord per bar and a list of `[step, note, length]` for the tune. `organ()` plays one note using a ready-made organ wave shape (`PIPE`), one sound source per note. All sound runs through a filter that removes rumble below about 85 Hz (phone speakers buzz on it) and a limiter, and every sound fades in and out for a few milliseconds so nothing clicks. Keep both habits when adding sounds. To change the speed, change `bpm`. `musicStep()` plays one step; `musicTick()` schedules steps a fraction of a second ahead.
 - Volume: `S.musicVol` and `S.sfxVol` (0 to 1, saved) feed two volume knobs (`MG` for music, `SG` for effects). `S.sound` is the master on/off. `soundUI()` / `bindSound()` draw and wire the sliders wherever they are shown.
 
 ## Torch mobs
+- A mob never interrupts: while a battle, a battle result (`battleOpen`) or a pop-up is on screen it waits (`mobWaited`), and is then fought on screen.
 - If the game is open when a mob arrives, the fight is shown on the battlefield (`playBattle(..., atHome=true)`), then the result is applied. If the game was closed, the result is applied straight away and shown as a report.
 - Start after your first overrun town. Arrive every 7–12 minutes (also resolved when you reopen the game).
 - Size: 2 + level ÷ 2.5 (max 6). Stronger with level and with total town rebuilds.

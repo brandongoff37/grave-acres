@@ -244,7 +244,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 .sumrow{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:6px 0}
 .sumrow .s{width:40px;height:40px}
 /* ---------- Title screen ---------- */
-#title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;overflow:auto;background:radial-gradient(120% 60% at 50% 0,#3a2f5c 0,#1c1830 55%,#12101d 100%);padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 14px);transition:opacity .45s,transform .45s}
+#title{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;overflow-y:auto;background:radial-gradient(120% 60% at 50% 0,#3a2f5c 0,#1c1830 55%,#12101d 100%);padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 14px);transition:opacity .45s,transform .45s}
 #title.gone{opacity:0;transform:scale(1.15);pointer-events:none}
 .t-top{position:relative;width:100%;max-width:420px;flex:none;perspective:700px}
 .t-moon{position:absolute;right:8%;top:6px;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff8d8,#e6d9a0);box-shadow:0 0 40px 10px #fff3b040}
@@ -292,9 +292,11 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 
   /* Harvest: graveyard on the left, everything else in a narrow column on the right */
   #v-farm.show{display:grid;grid-template-columns:minmax(0,1fr) 168px;grid-template-rows:auto auto auto 1fr;column-gap:12px;align-content:start;overflow:hidden}
-  #v-farm>#mobBanner{grid-column:2;grid-row:1}
-  #v-farm>#goal{grid-column:2;grid-row:2}
-  #v-farm>.toolbar{grid-column:2;grid-row:3;margin-top:0!important}
+  /* Harvest all sits at the top of the column so the mob warning can never push it off the screen (the column can't scroll) */
+  #v-farm>.toolbar{grid-column:2;grid-row:1;margin:0 0 10px!important}
+  #v-farm>#mobBanner{grid-column:2;grid-row:2;padding:6px 10px}
+  #v-farm>#goal{grid-column:2;grid-row:3}
+  #mobBanner .em,#mobBanner .more{display:none}
   #v-farm>.hint{grid-column:2;grid-row:4;text-align:left;font-size:12px;margin-top:10px}
   #v-farm>#fieldWrap{grid-column:1;grid-row:1/span 4}
   #goal{flex-direction:column;align-items:flex-start;gap:6px;padding:8px 10px}
@@ -335,7 +337,16 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
   .sheet>div{max-width:640px;max-height:88vh;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 
   .rotate-hint{display:none}
+
+  /* Title screen on its side: the logo and scene on the left, Play and the menu on the right, all on one screen.
+     fitTitle() in game.js shrinks the left half (--tz) until it fits the height. */
+  #title{flex-direction:row;align-items:flex-start;justify-content:center;gap:28px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+  .t-top{flex:0 1 420px;min-width:0;zoom:var(--tz,1);align-self:center;padding-bottom:44px}   /* the padding makes room for the grass mound that hangs below the scene */
+  .t-logo{margin-top:16px}
+  .t-menu{flex:0 1 320px;min-width:0;margin:auto 0}
 }
+/* Very short screens: the goal box drops its trophy picture so the Claim button still fits under a mob warning */
+@media (orientation:landscape) and (max-height:380px){#goal .em{display:none}}
 /* Small phones on their side: a slimmer tab rail and side column leave more room for the graves */
 /* Screens less than twice as wide as tall have less room across, so the graves get a bit squarer and the yard grows taller instead */
 @media (orientation:landscape) and (max-height:600px) and (max-aspect-ratio:2/1){:root{--pa:1.2}}
@@ -434,7 +445,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="lvlUp" role="status" aria-live="polite"></div>
 
-<script src="art.js?v=17"></script>
-<script src="game.js?v=17"></script>
+<script src="art.js?v=18"></script>
+<script src="game.js?v=18"></script>
 </body>
 </html>

@@ -220,9 +220,11 @@ function popArt(key,from){
 }
 function coinsFrom(el,n){for(let i=0;i<n;i++)flyArt('coin',el,$('coins').parentNode,{size:24,delay:i*70,dx:(i-(n-1)/2)*26,end:.7,done:i===n-1?()=>bump($('coins').parentNode):null})}
 let lvlT; function levelCard(lines){const el=$('lvlUp');el.innerHTML='<div class="card"><div class="st">'+art('star')+'</div><div><b>Level '+S.level+'!</b>'+lines.join('<br>')+'</div></div>';clearTimeout(lvlT);lvlT=setTimeout(()=>{el.innerHTML=''},3300)}
-let sheetLock=false;
-function openSheet(html,lock=false){$('sheetBody').innerHTML=html;$('sheet').classList.add('show');sheetLock=lock}
+let sheetLock=false,sheetAt=0;
+const TAP_GUARD=500;   // a pop-up ignores taps for this many thousandths of a second after it opens, so a fast double-tap can't press a button that just appeared under the finger
+function openSheet(html,lock=false){$('sheetBody').innerHTML=html;if(!$('sheet').classList.contains('show'))sheetAt=performance.now();$('sheet').classList.add('show');sheetLock=lock}
 function closeSheet(){$('sheet').classList.remove('show');sheetLock=false}
+$('sheet').addEventListener('click',e=>{if(performance.now()-sheetAt<TAP_GUARD){e.stopImmediatePropagation();e.preventDefault()}},true);
 $('sheet').onclick=e=>{if(e.target.id==='sheet'&&!sheetLock)closeSheet()};
 
 function gainXP(n){
@@ -315,7 +317,7 @@ function tapPlot(i,el){
     S.coins-=c;S.plots[i]={};floatAt(el,'-'+c+mi('coin'));sfx.plant();buzz(15);save();return refresh();
   }
   const st=plotState(p);
-  if(st==='empty')return seedPicker(i);
+  if(st==='empty'){if(justDug.i===i&&performance.now()-justDug.t<350)return;return seedPicker(i)}   // a second quick tap on a grave you just harvested does nothing
   if(st==='withered'){S.plots[i]={};toast('Cleared the withered '+seed(p.seed).name);sfx.plant();save();return refresh()}
   if(st==='grow'){
     if(p.w)return toast(seed(p.seed).name+': '+fmt(remaining(p))+' left');
@@ -335,8 +337,9 @@ function harvest(i,el,quiet){
     if(el){floatAt(el,mut?mi('sparkle')+'Mutant!':'+1 '+mi(s.id));const tab=document.querySelector('nav button[data-v=horde]');flyArt(s.id,el,tab,{spin:180,dur:780,done:()=>bump(tab)})}
     if(!quiet){sfx.raise();if(mut)toast('A mutant '+s.name+' rose from the dirt! +50% stats')}
   }
-  S.plots[i]={};buzz(12);return true;
+  S.plots[i]={};buzz(12);if(!quiet)justDug={i,t:performance.now()};return true;
 }
+let justDug={i:-1,t:0};
 $('harvestAll').onclick=()=>{
   let n=0,blocked=0,cleared=0;const f=$('field');
   S.plots.forEach((p,i)=>{const st=plotState(p);if(st==='ready'){if(harvest(i,f.children[i],true))n++;else blocked++}else if(st==='withered'){S.plots[i]={};cleared++}});
@@ -463,13 +466,13 @@ function settleLosses(mine){
 }
 
 // ================= Raids =================
-let fighting=false;
+let fighting=false,battleOpen=false;   // battleOpen: the battlefield (or its result card) is on screen and stays until the player leaves it
 const townMult = i => 1+.2*Math.min(wins(i),10);
 const foePower = (t,i) => t.foes.reduce((a,f)=>a+unitPower(f[1]*townMult(i),f[2]*townMult(i),FOES[f[0]].ab),0);
 const loot = (t,i) => wins(i)?{coins:Math.round(t.coins*.6*(1+.1*wins(i))),bones:Math.ceil(t.bones/2),xp:Math.round(t.xp*.5)}:{coins:t.coins,bones:t.bones,xp:t.xp};
 function odds(r){return r>=1.5?['Easy','#7bd36b','#132']:r>=1.15?['Fair','#c9e86b','#132']:r>=.9?['Risky','#ffcf4a','#321']:['Deadly','#ff6b6b','#300']}
 function renderRaid(){
-  if(fighting)return;
+  if(fighting||battleOpen)return;
   $('raidPick').style.display='';$('battle').style.display='none';
   const best=power(strongest(squadCap()));
   $('raidPick').innerHTML='<div class="hint">Best squad power: <b style="color:var(--ink)">'+Math.round(best)+'</b> · Squad size: <b style="color:var(--ink)">'+squadCap()+'</b><br>'+(S.horde.length?'Fallen zombies are usually lost. Towns rebuild stronger every time you overrun them.':'<b style="color:var(--gold)">You have no zombies yet.</b> Plant a zombie seed on the Harvest tab, dig it up when it is ready, then come back to raid.')+'</div>'+
@@ -509,7 +512,7 @@ function unitHTML(u,i,side){return '<div class="u'+(side==='f'?' foe':'')+(u.mut
 const stepTime = () => S.fast?250:520;
 let battleSkip=null;
 function playBattle(title,mine,foes,result,onDone,atHome){
-  fighting=true;
+  fighting=true;battleOpen=true;$('battleDone').textContent=atHome?'Back to the graveyard':'Back to the towns';
   $('raidPick').style.display='none';$('battle').style.display='';$('battleDone').style.display='none';$('skipBtn').style.display='';$('speedBtn').style.display='';
   $('speedBtn').textContent='Speed ×'+(S.fast?2:1);
   $('vsTxt').textContent=title;$('log').innerHTML='';$('result').className='';$('result').innerHTML='';$('mine').innerHTML='';$('foes').innerHTML='';
@@ -598,11 +601,12 @@ function raid(ti){
 }
 $('skipBtn').onclick=()=>{battleSkip&&battleSkip()};
 $('speedBtn').onclick=e=>{S.fast=!S.fast;save();e.currentTarget.textContent='Speed ×'+(S.fast?2:1)};
-$('battleDone').onclick=e=>{e.currentTarget.textContent='Back to the towns';if(afterBattle){view=afterBattle;afterBattle=null;setView()}refresh()};
+function closeBattle(){battleOpen=false;const go=afterBattle;afterBattle=null;return go}
+$('battleDone').onclick=()=>{const go=closeBattle();if(go){view=go;setView()}refresh()};
 
 // ================= Torch mobs (towns fight back) =================
 const mobUnlocked = () => Object.keys(S.beaten).length>0;
-function scheduleMob(from=Date.now()){S.nextMob=from+(7+Math.random()*5)*60000;save()}
+function scheduleMob(from=Date.now()){S.nextMob=from+(7+Math.random()*5)*60000;mobWaited=false;save()}
 function mobForce(){
   const L=S.level,n=Math.min(2+Math.floor(L/2.5),6);
   const pool=['farmer','farmhand','dog'].concat(L>=4?['constable']:[],L>=6?['guard','sheriff']:[],L>=9?['knight']:[]);
@@ -622,9 +626,14 @@ function mobTick(){
   const left=(S.nextMob-Date.now())/1000;
   const soon=left<180;
   $('mobBanner').style.display=soon?'flex':'none';$('nbRaid').hidden=!soon;
-  if(soon)$('mobTxt').innerHTML='<b style="color:#fff">A torch mob is coming in '+clock(left)+'!</b><br>Your strongest '+squadCap()+' zombies will defend. Defenders: power '+Math.round(power(strongest(squadCap())))+'.';
-  if(left<=0&&started&&!fighting&&!$('sheet').classList.contains('show'))resolveMob(left<-10);
+  if(soon)$('mobTxt').innerHTML='<b style="color:#fff">A torch mob is coming in '+clock(left)+'!</b><span class="more"><br>Your strongest '+squadCap()+' zombies will defend. Defenders: power '+Math.round(power(strongest(squadCap())))+'.</span>';
+  if(left>0||!started)return;
+  // The mob waits while a battle, a result card or a pop-up is on screen. If it turned up while you were
+  // playing and had to wait, it is still fought on screen, not handed over as an "away" report.
+  if(fighting||battleOpen||$('sheet').classList.contains('show')){if(left>-10)mobWaited=true;return}
+  const away=left<-10&&!mobWaited;mobWaited=false;resolveMob(away);
 }
+let mobWaited=false;
 // When a mob arrives while you're playing, you watch your defenders fight it at the gate.
 // If it came while the game was closed, you just get the report.
 let afterBattle=null;
@@ -696,10 +705,10 @@ $('menuBtn').onclick=()=>{
 // ================= Nav / loop =================
 let view='farm';
 function setView(){document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('show',v.id==='v-'+view))}
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(fighting)return toast('Battle in progress!');view=b.dataset.v;setView();refresh()});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(fighting)return toast('Battle in progress!');closeBattle();view=b.dataset.v;setView();refresh()});
 function refresh(){hud();if(view==='farm'){renderGoal();renderField()}if(view==='horde')renderHorde();if(view==='raid')renderRaid();mobTick()}
 setInterval(()=>{if(document.hidden)return;if(view==='farm'){renderField();renderGoal()}mobTick()},500);
-setInterval(()=>{if(!document.hidden&&view==='raid'&&!fighting&&!$('sheet').classList.contains('show'))renderRaid()},5000);
+setInterval(()=>{if(!document.hidden&&view==='raid'&&!fighting&&!battleOpen&&!$('sheet').classList.contains('show'))renderRaid()},5000);
 
 // ================= Title screen, welcome, daily bonus, away summary =================
 const HOWTO='<p>Grow spooky crops to earn coins — but harvest them before they wither. Plant zombie seeds to raise a horde, pick your best squad, and raid nearby towns for coins, bones and XP.</p><p>Careful: towns you raid will send torch mobs back at your graveyard. Keep a strong horde at home!</p>';
@@ -709,10 +718,18 @@ let started=false,greeted=false;
 // The title screen is held upright; the game itself is played sideways. Where the phone allows it
 // (the installed app on Android), the screen turns for you. Elsewhere this quietly does nothing.
 function lockOrientation(o){try{const so=screen.orientation;if(so&&so.lock)so.lock(o).catch(()=>{})}catch(e){}}
+// Sideways, the logo and scene are shrunk until the whole title screen fits the height, so Play is never off screen
+function fitTitle(){
+  const t=$('title'),top=t.querySelector('.t-top');t.style.removeProperty('--tz');
+  if(t.hidden||!(window.matchMedia&&matchMedia('(orientation:landscape) and (max-height:600px)').matches))return;
+  const need=top.offsetHeight,room=t.clientHeight-28;   // 28: the screen's top and bottom padding, plus a hair
+  if(need>room)t.style.setProperty('--tz',Math.max(.4,room/need).toFixed(3));
+}
+addEventListener('resize',fitTitle);
 function showTitle(){
   started=false;lockOrientation('portrait');
   $('titleInfo').innerHTML=S.seen?'Level '+S.level+' · '+S.horde.length+' zombie'+(S.horde.length===1?'':'s')+' · '+fmtN(S.coins)+' coins':'Grow crops. Raise the dead. Raid the neighbors.';
-  $('playBtn').textContent=S.seen?'Continue':'Play';$('titlePanel').innerHTML='';$('title').classList.remove('gone');$('title').hidden=false;
+  $('playBtn').textContent=S.seen?'Continue':'Play';$('titlePanel').innerHTML='';$('title').classList.remove('gone');$('title').hidden=false;fitTitle();
 }
 function titlePanel(kind){
   const el=$('titlePanel');if(el.dataset.k===kind&&el.innerHTML){el.innerHTML='';return}

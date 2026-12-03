@@ -3,6 +3,13 @@
 
 
 
+## v18 — four fixes from the phone audit (2026-12-03)
+- **Fixed: "Harvest all" vanished when a torch mob was on its way (sideways).** The red warning box pushed the button off the bottom of the screen, and that column can't scroll. Harvest all now sits at the top of the right-hand column, the warning is a short one-liner when the phone is sideways ("A torch mob is coming in 1:39!"), and on very short screens the goal box drops its trophy picture so the Claim button still fits.
+- **Fixed: the Victory card disappeared by itself.** The town list redrew over the battle result within 5 seconds. The result now stays until you tap the button or another tab. After a mob fight you go back to where you were, and the button no longer says "Back to the graveyard" on the next raid. A mob that turns up while a result card or pop-up is open waits for you and is still fought on screen.
+- **Fixed: fast taps could spend coins.** Tapping a ripe crop two or three times quickly harvested it, opened the seed list, and pressed whatever button landed under your finger (often "Plant 8 at once"). A grave you just harvested now ignores a second tap for a third of a second, and a pop-up ignores taps for half a second after it opens.
+- **Fixed: Play was off the screen on the title screen when the phone was sideways.** Sideways, the logo and scene now sit on the left and Play, Sound and How to play on the right, sized to fit the height. The upright title screen can no longer be dragged side to side.
+- Playtest: new checks for all four, plus a shorter sideways screen size (a phone with the browser's bars showing).
+
 ## v17 — stone pillars and a bigger graveyard (2026-11-20)
 - The iron lamp posts at the front corners are now **stone pillars** (the same stone as the gate) with a **small lantern on top** of each. Only the lantern light flickers.
 - **Landscape:** the graveyard now fills as much of the screen as it can between the tab buttons and the right-hand column, without touching either. It sits higher, and the graves are wider on long phones and a bit squarer on shorter ones, so the yard grows into the empty space.

@@ -36,26 +36,36 @@ const { launch, GAME, OUT } = require('./browser');
     ['brute','brute','sprint','sprint','shamb','shamb','mummy'].forEach((s, i) => S.horde.push({ id: S.zid++, s, mut: i == 0 })); S.nextMob = Date.now() + 1e5; save(); refresh(); });
   await p.click('nav button[data-v=raid]'); await p.waitForTimeout(300); await shot('03-raid');
   ok(!/NaN/.test(await p.evaluate(() => document.getElementById('raidPick').innerText)), 'raid screen has no NaN');
-  await p.evaluate(() => pickSquad(3)); await p.waitForTimeout(300); await shot('04-squad');
+  await p.evaluate(() => pickSquad(3)); await p.waitForTimeout(650); await shot('04-squad');   // pop-ups ignore taps for half a second after opening
   const n0 = await p.evaluate(() => squadSel.length); await p.click('#sheetBody .zcard.sel >> nth=0');
   ok(await p.evaluate(() => squadSel.length) === n0 - 1, 'squad toggle');
   await p.click('#sheetBody .zcard.off >> nth=0'); await p.click('#sheetBody button.gold'); await p.waitForTimeout(1800); await shot('05-battle');
   await p.click('#skipBtn'); await p.waitForTimeout(400);
   ok(/rebuild stronger|held them off/.test(await p.evaluate(() => document.getElementById('log').innerText)), 'battle resolves');
   ok(await p.evaluate(() => document.getElementById('result').classList.contains('show') && document.querySelectorAll('#mine .u, #foes .u').length >= 2), 'battle result card shows');
+  // The result card stays until the player leaves it (the town list used to redraw over it within 5 seconds)
+  await p.waitForTimeout(5600);
+  ok(await p.evaluate(() => battleOpen && document.getElementById('result').classList.contains('show') && document.getElementById('battle').style.display !== 'none' && document.getElementById('raidPick').style.display === 'none'), 'battle result stays on screen until dismissed');
   await p.click('#battleDone');
+  ok(await p.evaluate(() => !battleOpen && document.getElementById('raidPick').style.display !== 'none'), 'Back to the towns returns to the town list');
   // A mob that arrives while you're playing is fought on screen at the graveyard gate
   await p.evaluate(() => { S.nextMob = Date.now() - 1000; }); await p.waitForTimeout(2200); await shot('06-mob');
   ok(await p.evaluate(() => fighting && /mob/i.test(document.getElementById('vsTxt').textContent)), 'torch mob battle starts');
   await p.click('#skipBtn'); await p.waitForTimeout(400);
   ok(/mob/i.test(await p.evaluate(() => document.getElementById('result').innerText)), 'torch mob resolves');
+  ok(await p.evaluate(() => document.getElementById('battleDone').textContent) === 'Back to the graveyard', 'mob result button says Back to the graveyard');
   await p.click('#battleDone'); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => view === 'raid' && !fighting && S.nextMob > Date.now()), 'back from the mob, next one scheduled');
+  ok(await p.evaluate(() => view === 'raid' && !fighting && afterBattle === null && S.nextMob > Date.now()), 'back from the mob, next one scheduled');
   // A mob that came while the game was closed just gives a report
   await p.evaluate(() => { S.nextMob = Date.now() - 60000; }); await p.waitForTimeout(1200);
   ok(/while you were away/i.test(await p.evaluate(() => document.getElementById('sheetBody').innerText)), 'away mob report');
   await p.evaluate(() => closeSheet());
-  await p.click('#menuBtn'); await p.click('#exportBtn'); await p.waitForTimeout(200);
+  // Fast repeated taps on a ripe crop harvest it once and never press a button in the seed list that pops up
+  await p.evaluate(() => { view = 'farm'; setView(); S.coins = 100; S.plots[0] = { seed: 'radish', t: Date.now() - 21000 }; for (let i = 1; i < 8; i++) S.plots[i] = {}; refresh(); }); await p.waitForTimeout(300);
+  { const bx = await (await p.$('#field .plot')).boundingBox(); for (let i = 0; i < 3; i++) { await p.touchscreen.tap(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.waitForTimeout(150); } await p.waitForTimeout(300); }
+  ok(await p.evaluate(() => S.coins === 112 && S.plots.every(x => !x || !x.seed)), 'triple-tap on a ripe crop: harvested once, nothing bought by accident');
+  await p.evaluate(() => closeSheet());
+  await p.click('#menuBtn'); await p.waitForTimeout(650); await p.click('#exportBtn'); await p.waitForTimeout(200);
   const code = await p.evaluate(() => document.getElementById('saveCode').value); const c0 = await p.evaluate(() => S.coins);
   await p.evaluate(() => { S.coins = 1; save(); });
   await p.click('#importBtn'); await p.fill('#loadCode', code); await p.click('#loadGo'); await p.waitForTimeout(800);
@@ -69,10 +79,14 @@ const { launch, GAME, OUT } = require('./browser');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);
   ok(vs.length >= 5 && new Set(vs).size === 1, 'version numbers match everywhere (v' + [...new Set(vs)].join(', v') + ')');
   // Landscape is the main way to play on a phone: the whole graveyard and the Harvest button must fit with no scrolling
-  for (const [w, h] of [[844, 390], [667, 375]]) {
+  for (const [w, h] of [[844, 390], [667, 375], [667, 320]]) {   // the last one is a phone with the browser's bars showing
     const lp = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
     lp.on('pageerror', e => errs.push(e.message));
     await lp.goto(GAME); await lp.evaluate(() => { S.seen = 1; S.lastDay = today(); save(); }); await lp.reload(); await lp.waitForTimeout(400);
+    // Sideways, the whole title screen fits: the logo on the left, Play and the menu on the right, nothing to scroll
+    const tt = await lp.evaluate(() => { const t = document.getElementById('title'), R = q => t.querySelector(q).getBoundingClientRect();
+      return { playTop: R('#playBtn').top, howBottom: R('#tHow').bottom, logoTop: R('.t-top').top, logoBottom: R('.t-top').bottom, logoRight: R('.t-top').right, menuLeft: R('.t-menu').left, scroll: t.scrollHeight - t.clientHeight }; });
+    ok(tt.playTop >= 0 && tt.howBottom <= h && tt.logoTop >= 0 && tt.logoBottom <= h && tt.logoRight <= tt.menuLeft && tt.scroll <= 0, 'landscape ' + w + 'x' + h + ': title screen fits, Play is on screen (' + JSON.stringify(tt) + ')');
     await lp.click('#playBtn'); await lp.waitForTimeout(800);
     const fit = await lp.evaluate((h) => { const ps = [...document.querySelectorAll('#field .plot')].map(e => e.getBoundingClientRect()), hb = document.getElementById('harvestAll').getBoundingClientRect();
       const yd = [...document.querySelectorAll('#yard, #yard *')].map(e => e.getBoundingClientRect()), nav = document.querySelector('nav').getBoundingClientRect(), side = document.getElementById('goal').getBoundingClientRect();
@@ -81,6 +95,11 @@ const { launch, GAME, OUT } = require('./browser');
     ok(fit.cols === 5 && fit.bottom <= h && fit.hb <= h && fit.over === 0 && fit.minW >= 50, 'landscape ' + w + 'x' + h + ': graveyard fits, 5 graves across (' + JSON.stringify(fit) + ')');
     ok(fit.pillars === 2 && fit.yl >= 0 && fit.yr >= 0 && fit.yb >= 0 && fit.fill >= 85, 'landscape ' + w + 'x' + h + ': graveyard and its stone pillars fill the space without touching the buttons');
     if (w === 844) await lp.screenshot({ path: OUT + '/10-landscape.png' });
+    // The mob warning must not push Harvest all, the goal or its Claim button off the screen (that column can't scroll)
+    await lp.evaluate(() => { S.beaten = { 0: 1 }; S.horde = [{ id: 1, s: 'shamb' }]; S.stats.planted = 3; S.goal = 0; S.nextMob = Date.now() + 100e3; closeSheet(); refresh(); }); await lp.waitForTimeout(200);
+    const col = await lp.evaluate(() => { const R = id => document.querySelector(id).getBoundingClientRect(), floor = Math.min(R('#v-farm').bottom, innerHeight);
+      return { floor, mobShown: R('#mobBanner').height > 0, hb: R('#harvestAll').bottom, mob: R('#mobBanner').bottom, claim: R('#goal button').bottom }; });
+    ok(col.mobShown && col.hb <= col.floor && col.mob <= col.floor && col.claim <= col.floor, 'landscape ' + w + 'x' + h + ': with a mob warning showing, Harvest all, the warning and Claim are all on screen (' + JSON.stringify(col) + ')');
     await lp.close();
   }
   ok(errs.length === 0, 'no page errors ' + (errs.length ? JSON.stringify(errs) : ''));
