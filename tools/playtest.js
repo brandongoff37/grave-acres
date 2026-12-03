@@ -65,6 +65,25 @@ const { launch, GAME, OUT } = require('./browser');
   { const bx = await (await p.$('#field .plot')).boundingBox(); for (let i = 0; i < 3; i++) { await p.touchscreen.tap(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.waitForTimeout(150); } await p.waitForTimeout(300); }
   ok(await p.evaluate(() => S.coins === 112 && S.plots.every(x => !x || !x.seed)), 'triple-tap on a ripe crop: harvested once, nothing bought by accident');
   await p.evaluate(() => closeSheet());
+  // Zoom: pinch in on a grave, drag around, tap a grave while zoomed, pinch back out. Drags and pinches never tap a grave.
+  { await p.evaluate(() => { S.plots[3] = { seed: 'corn', t: Date.now() - 10000 }; refresh(); window.scrollTo(0, 0); }); await p.waitForTimeout(200);
+    const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    const [cx, cy] = await p.evaluate(() => { const r = document.querySelectorAll('#field .plot')[5].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const ratio = () => p.evaluate(() => { const r = [...document.querySelectorAll('#field .plot')].map(e => e.getBoundingClientRect().width); return r[0] / r[8]; }), r1 = await ratio();
+    await T('touchStart', [[cx - 25, cy], [cx + 25, cy]]); for (let k = 1; k <= 10; k++) { await T('touchMove', [[cx - 25 - k * 8, cy], [cx + 25 + k * 8, cy]]); await p.waitForTimeout(20); } await T('touchEnd', []); await p.waitForTimeout(300);
+    const z = await p.evaluate(() => { const r = document.querySelectorAll('#field .plot')[5].getBoundingClientRect(); return { s: Z.s, x: r.left + r.width / 2, y: r.top + r.height / 2, sheet: document.getElementById('sheet').classList.contains('show') }; });
+    ok(z.s > 2 && Math.abs(z.x - cx) < 10 && Math.abs(z.y - cy) < 10 && !z.sheet, 'pinch zooms in on the spot under the fingers, without tapping a grave (' + JSON.stringify({ s: +z.s.toFixed(2), dx: Math.round(z.x - cx), dy: Math.round(z.y - cy), sheet: z.sheet }) + ')');
+    ok(Math.abs(await ratio() - r1) < .01, 'zoomed graveyard keeps the same 3D look, just bigger');
+    await shot('07-zoomed');
+    const sl = await p.evaluate(() => zWrap.scrollLeft); await T('touchStart', [[cx, cy]]); for (let k = 1; k <= 6; k++) { await T('touchMove', [[cx + k * 8, cy]]); await p.waitForTimeout(16); } await T('touchEnd', []); await p.waitForTimeout(200);
+    ok(await p.evaluate(s0 => zWrap.scrollLeft < s0 && !document.getElementById('sheet').classList.contains('show'), sl), 'dragging while zoomed slides the view and taps nothing');
+    const t = await p.evaluate(() => { const r = document.querySelectorAll('#field .plot')[5].getBoundingClientRect(), f = zWrap.getBoundingClientRect(); return [Math.min(Math.max(r.left + r.width / 2, f.left + 20), f.right - 20), Math.min(Math.max(r.top + r.height / 2, f.top + 20), f.bottom - 20)]; });
+    await p.touchscreen.tap(t[0], t[1]); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => document.getElementById('sheet').classList.contains('show')), 'a tap on a grave while zoomed still works');
+    await p.waitForTimeout(400); await p.evaluate(() => closeSheet());
+    for (let i = 0; i < 4; i++) await p.click('#zoomOut', { force: true }); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => Z.s === 1 && !zWrap.className && !zWrap.style.height && !zEl.style.zoom), 'zoom out button returns the graveyard to normal');
+    await p.click('#zoomIn'); ok(await p.evaluate(() => Z.s > 1.5), 'zoom in button'); await p.click('#zoomOut'); }
   await p.click('#menuBtn'); await p.waitForTimeout(650); await p.click('#exportBtn'); await p.waitForTimeout(200);
   const code = await p.evaluate(() => document.getElementById('saveCode').value); const c0 = await p.evaluate(() => S.coins);
   await p.evaluate(() => { S.coins = 1; save(); });
@@ -89,11 +108,16 @@ const { launch, GAME, OUT } = require('./browser');
     ok(tt.playTop >= 0 && tt.howBottom <= h && tt.logoTop >= 0 && tt.logoBottom <= h && tt.logoRight <= tt.menuLeft && tt.scroll <= 0, 'landscape ' + w + 'x' + h + ': title screen fits, Play is on screen (' + JSON.stringify(tt) + ')');
     await lp.click('#playBtn'); await lp.waitForTimeout(800);
     const fit = await lp.evaluate((h) => { const ps = [...document.querySelectorAll('#field .plot')].map(e => e.getBoundingClientRect()), hb = document.getElementById('harvestAll').getBoundingClientRect();
-      const yd = [...document.querySelectorAll('#yard, #yard *')].map(e => e.getBoundingClientRect()), nav = document.querySelector('nav').getBoundingClientRect(), side = document.getElementById('goal').getBoundingClientRect();
+      const yd = [...document.querySelectorAll('#yard, #yard *')].filter(e => !e.closest('.fog')).map(e => e.getBoundingClientRect()), nav = document.querySelector('nav').getBoundingClientRect(), side = document.getElementById('goal').getBoundingClientRect();
       return { bottom: Math.max(...ps.map(r => r.bottom)), minW: Math.min(...ps.map(r => r.width)), hb: hb.bottom, cols: getComputedStyle(document.getElementById('field')).gridTemplateColumns.split(' ').length, over: document.documentElement.scrollWidth - innerWidth,
-        pillars: document.querySelectorAll('.gy-pillar svg').length, yl: Math.round(Math.min(...yd.map(r => r.left)) - nav.right), yr: Math.round(side.left - Math.max(...yd.map(r => r.right))), yb: Math.round(h - Math.max(...yd.map(r => r.bottom))), fill: Math.round(100 * (Math.max(...yd.map(r => r.right)) - Math.min(...yd.map(r => r.left))) / (side.left - nav.right)) }; }, h);
+        walls: document.querySelectorAll('.gy-side, .gy-pillar').length, backFence: document.querySelectorAll('.gy-back').length, yl: Math.round(Math.min(...yd.map(r => r.left)) - nav.right), yr: Math.round(side.left - Math.max(...yd.map(r => r.right))), yb: Math.round(h - Math.max(...yd.map(r => r.bottom))), fill: Math.round(100 * (Math.max(...yd.map(r => r.right)) - Math.min(...yd.map(r => r.left))) / (side.left - nav.right)) }; }, h);
     ok(fit.cols === 5 && fit.bottom <= h && fit.hb <= h && fit.over === 0 && fit.minW >= 50, 'landscape ' + w + 'x' + h + ': graveyard fits, 5 graves across (' + JSON.stringify(fit) + ')');
-    ok(fit.pillars === 2 && fit.yl >= 0 && fit.yr >= 0 && fit.yb >= 0 && fit.fill >= 85, 'landscape ' + w + 'x' + h + ': graveyard and its stone pillars fill the space without touching the buttons');
+    // 80%, not the old 85%: the corner pillars used to stick out past the yard and count toward the width; the yard itself is limited by the screen's height
+    ok(fit.walls === 0 && fit.backFence === 1 && fit.yl >= 0 && fit.yr >= 0 && fit.yb >= 0 && fit.fill >= 80, 'landscape ' + w + 'x' + h + ': graveyard (back fence only) fills the space without touching the buttons');
+    // The zoom buttons sit in the empty sky above the yard: on screen, and not covering any grave or the gate
+    const zb = await lp.evaluate(() => { const R = e => e.getBoundingClientRect(), ov = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top), z = R(document.querySelector('.zoomctl'));
+      return { onScreen: z.top >= 0 && z.bottom <= innerHeight && z.right <= innerWidth, covers: [...document.querySelectorAll('#field .plot, .gy-gate')].some(e => ov(R(e), z)) }; });
+    ok(zb.onScreen && !zb.covers, 'landscape ' + w + 'x' + h + ': zoom buttons on screen and clear of the graves and gate');
     if (w === 844) await lp.screenshot({ path: OUT + '/10-landscape.png' });
     // The mob warning must not push Harvest all, the goal or its Claim button off the screen (that column can't scroll)
     await lp.evaluate(() => { S.beaten = { 0: 1 }; S.horde = [{ id: 1, s: 'shamb' }]; S.stats.planted = 3; S.goal = 0; S.nextMob = Date.now() + 100e3; closeSheet(); refresh(); }); await lp.waitForTimeout(200);

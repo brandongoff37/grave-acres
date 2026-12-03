@@ -3,6 +3,12 @@
 
 
 
+## v19 — zoom in on your graves; only the back fence stays (2026-12-03)
+- **Zoom:** pinch the graveyard to zoom in up to 3×, drag with one finger to look around, and pinch back out. The magnifier buttons do the same (next to Harvest all when upright, in the sky above the graveyard when sideways), and on a computer use ctrl + mouse wheel. The graveyard is re-drawn at the bigger size, so crops stay sharp and the 3D look doesn't change. While your fingers are still moving it only stretches the picture, so pinching stays smooth. Drags and pinches never count as a tap on a grave, and turning the phone goes back to normal.
+- **Simpler graveyard border:** the fences down both sides, the low stone wall along the front, and the two stone pillars with lanterns are gone. Only the back fence, with its gate and the dead oak, is left, to show the depth. Sideways, the space this frees goes to bigger graves (about 4 px wider each).
+- **Smoother:** the drifting ground fog was being repainted from scratch every frame. It now slides as one finished picture and looks the same, roughly doubling the frame rate on the Harvest screen in testing.
+- New magnifier icons (`zoomIn`, `zoomOut`) in `art.js`. Playtest: new checks for pinch, drag, tap-while-zoomed, the zoom buttons, and that only the back fence is drawn.
+
 ## v18 — four fixes from the phone audit (2026-12-03)
 - **Fixed: "Harvest all" vanished when a torch mob was on its way (sideways).** The red warning box pushed the button off the bottom of the screen, and that column can't scroll. Harvest all now sits at the top of the right-hand column, the warning is a short one-liner when the phone is sideways ("A torch mob is coming in 1:39!"), and on very short screens the goal box drops its trophy picture so the Claim button still fits.
 - **Fixed: the Victory card disappeared by itself.** The town list redrew over the battle result within 5 seconds. The result now stays until you tap the button or another tab. After a mob fight you go back to where you were, and the button no longer says "Back to the graveyard" on the next raid. A mob that turns up while a result card or pop-up is open waits for you and is still fought on screen.

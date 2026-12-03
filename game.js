@@ -257,10 +257,8 @@ const remaining = p => (seed(p.seed).time-elapsed(p))/rate(p);
 const witherLeft = p => (readyAt(p)+witherWindow(seed(p.seed))*1000-Date.now())/1000;
 const nextLockedIndex = () => S.plots.findIndex(p=>p===null);
 
-// The side fences need to know how deep the yard is, and the fence picture is handed to the CSS as a background
-let yardH=0;function sizeYard(){const h=$('field').offsetHeight;if(h&&h!==yardH){yardH=h;$('yard').style.setProperty('--fh',h+'px')}}
+// The fence picture is handed to the CSS as a background (the back fence and the title screen use it)
 document.documentElement.style.setProperty('--fence','url("data:image/svg+xml,'+encodeURIComponent(art('fence').replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
-addEventListener('resize',sizeYard);
 // Which headstone each grave keeps: carved stone, weathered wood, and three gargoyles. No crosses.
 const HEADSTONES=['stone0','wood2','stone2','garg0','wood0','stone0','wood2','stone2','stone2','wood0','garg1','stone0','wood0','stone2','stone0','wood2','stone0','garg0','wood2','stone2'];
 function headstone(i){
@@ -305,8 +303,92 @@ function renderField(){
   const hb=$('harvestAll');hb.disabled=!readyN&&!wiltN;
   hb.textContent=readyN?'Harvest all ('+readyN+')':wiltN?'Clear withered ('+wiltN+')':'Harvest all';
   const nb=$('nbFarm');nb.hidden=!readyN;nb.textContent=readyN;
-  sizeYard();
 }
+
+// ================= Zoom: pinch, drag, the magnifier buttons, or ctrl + mouse wheel =================
+// Zooming re-draws the graveyard bigger (CSS zoom on #zoom), so crops stay sharp and the 3D look is unchanged.
+// #fieldWrap keeps its normal size on the page and becomes a window you drag around in.
+// "Local" points are spots on the normal-size graveyard, measured from the top of the space above it (where the fence and tree stand).
+const ZMAX=3,Z={s:1},zWrap=$('fieldWrap'),zEl=$('zoom');
+const zTop=()=>parseFloat(getComputedStyle(zWrap).marginTop)||0;
+const zOn=()=>zWrap.classList.contains('zoomed');
+function zFrame(){const r=zWrap.getBoundingClientRect();return zOn()?{l:r.left,t:r.top}:{l:r.left,t:r.top-zTop()}}
+function zLocal(fx,fy){const f=zFrame();return [(fx-f.l+zWrap.scrollLeft)/Z.s,(fy-f.t+zWrap.scrollTop)/Z.s]}
+// Turn #fieldWrap into a window: fold the space above the yard (where the fence and tree stand) into it, pin the yard to its normal width, and clip
+function zWindow(on){
+  if(on===zOn())return;
+  if(on){
+    const M=zTop(),H=zWrap.offsetHeight,top0=zWrap.getBoundingClientRect().top-M;
+    zWrap.style.marginTop='0px';zWrap.style.height=(M+H)+'px';zEl.style.width=zWrap.offsetWidth+'px';zEl.style.marginTop=M+'px';zWrap.classList.add('zoomed');
+    const shift=zWrap.getBoundingClientRect().top-top0;if(Math.abs(shift)>.5)zWrap.style.marginTop=(-shift)+'px';   // upright, the goal box's bottom margin stops overlapping ours, so take it back out
+  }else{zEl.style.zoom=zEl.style.width=zEl.style.marginTop=zWrap.style.marginTop=zWrap.style.height='';zWrap.classList.remove('zoomed');zWrap.scrollLeft=zWrap.scrollTop=0}
+}
+// Show the graveyard at scale s with local spot (ux,uy) under screen point (fx,fy)
+function zoomAt(s,ux,uy,fx,fy){
+  s=Math.min(ZMAX,Math.max(1,s));if(s<1.01)s=1;
+  const f=zFrame();Z.s=s;
+  if(s===1)zWindow(false);
+  else{zWindow(true);zEl.style.zoom=s;zWrap.scrollLeft=ux*s-(fx-f.l);zWrap.scrollTop=uy*s-(fy-f.t)}   // the window can't slide past the edges
+  $('zoomOut').disabled=s===1;$('zoomIn').disabled=s>=ZMAX;
+}
+function zoomTo(s,fx,fy){const [ux,uy]=zLocal(fx,fy);zoomAt(s,ux,uy,fx,fy)}
+const zMid=()=>{const f=zFrame();return [f.l+zWrap.offsetWidth/2,f.t+(zOn()?zWrap.offsetHeight:zWrap.offsetHeight+zTop())/2]};
+$('zoomIn').onclick=()=>zoomTo(Z.s*1.6,...zMid());
+$('zoomOut').onclick=()=>{const s=Z.s/1.6;zoomTo(s<1.15?1:s,...zMid())};
+// Fingers: two pinch, one drags once zoomed in. A drag or pinch never counts as a tap on a grave.
+// While the fingers move, the picture is only stretched (quick for the phone); it is redrawn sharp at the new size when they let go.
+const zPts=new Map();let zG=null,zNoClick=false,zRaf=0,zJob=null;
+const zLater=fn=>{zJob=fn;if(!zRaf)zRaf=requestAnimationFrame(()=>{zRaf=0;const j=zJob;zJob=null;j&&j()})};   // at most one update per screen frame
+function zCommit(){   // fingers lifted from a pinch: swap the stretched picture for a sharp one at the same size and spot
+  const g=zG;zJob=null;
+  if(g.k!==1)zEl.style.transform='scale('+g.k.toFixed(4)+')';   // in case the last stretch hadn't been drawn yet
+  // the sharp redraw can land a few pixels off the stretched picture, so line it up again on the grave nearest the fingers
+  const c=e=>{const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};
+  const ref=[...$('field').children].map(e=>[e,c(e)]).sort((x,y)=>Math.hypot(x[1][0]-g.m[0],x[1][1]-g.m[1])-Math.hypot(y[1][0]-g.m[0],y[1][1]-g.m[1]))[0];
+  zEl.style.transform=zEl.style.transformOrigin=zEl.style.willChange='';
+  let s=g.s*g.k;if(s<1.08)s=1;   // let go almost all the way out: snap back to normal
+  zoomAt(s,g.u[0],g.u[1],g.m[0],g.m[1]);
+  if(s>1&&ref){const now=c(ref[0]);zWrap.scrollLeft+=now[0]-ref[1][0];zWrap.scrollTop+=now[1]-ref[1][1]}
+}
+function zBegin(){   // (re)start the gesture from where the fingers are right now
+  if(zG&&zG.pinch&&zPts.size<2){zCommit();zG=null}
+  const p=[...zPts.values()];
+  if(p.length>=2){
+    if(zG&&zG.pinch)return;   // a third finger doesn't restart the pinch
+    const [a,b]=p,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,u=zLocal(mx,my);zWindow(true);
+    const r=zEl.getBoundingClientRect();
+    zEl.style.willChange='transform';zEl.style.transformOrigin=(100*(mx-r.left)/r.width).toFixed(3)+'% '+(100*(my-r.top)/r.height).toFixed(3)+'%';
+    zG={pinch:true,d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:Z.s,u,m:[mx,my],k:1};zNoClick=true;
+  }else zG=p.length?{pinch:false,px:p[0].x,py:p[0].y,sl:zWrap.scrollLeft,st:zWrap.scrollTop,moved:false}:null;
+}
+zWrap.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(!zPts.size)zNoClick=false;
+  zPts.set(e.pointerId,{x:e.clientX,y:e.clientY});zBegin();
+});
+addEventListener('pointermove',e=>{
+  const pt=zPts.get(e.pointerId);if(!pt||!zG)return;pt.x=e.clientX;pt.y=e.clientY;
+  if(zG.pinch){
+    const [a,b]=[...zPts.values()],g=zG;if(!b)return;
+    g.k=Math.min(ZMAX,Math.max(1,g.s*Math.hypot(a.x-b.x,a.y-b.y)/g.d))/g.s;
+    zLater(()=>{if(zG===g)zEl.style.transform='scale('+g.k.toFixed(4)+')'});
+  }else if(Z.s>1){
+    const dx=pt.x-zG.px,dy=pt.y-zG.py;
+    if(!zG.moved&&Math.hypot(dx,dy)>8){zG.moved=true;zNoClick=true}
+    if(zG.moved){zWrap.scrollLeft=zG.sl-dx;zWrap.scrollTop=zG.st-dy}
+  }
+});
+const zEnd=e=>{if(zPts.delete(e.pointerId))zBegin()};
+addEventListener('pointerup',zEnd);addEventListener('pointercancel',zEnd);
+zWrap.addEventListener('click',e=>{if(zNoClick){e.stopPropagation();e.preventDefault();zNoClick=false}},true);
+zWrap.addEventListener('wheel',e=>{
+  if(e.ctrlKey){e.preventDefault();const s=Z.s*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.01),x=e.clientX,y=e.clientY;zLater(()=>zoomTo(s,x,y))}   // trackpad pinch, or ctrl + wheel
+  else if(Z.s>1){e.preventDefault();zWrap.scrollLeft+=e.deltaX;zWrap.scrollTop+=e.deltaY}
+},{passive:false});
+['gesturestart','gesturechange'].forEach(ev=>zWrap.addEventListener(ev,e=>e.preventDefault()));   // iPhones: pinching the graveyard zooms the graveyard, not the whole page
+// Turning the phone changes the layout, so start again from normal. (The address bar sliding away also counts as a resize; that one is ignored.)
+addEventListener('resize',()=>{if(zOn()&&Math.abs(zWrap.offsetWidth-parseFloat(zEl.style.width))>1){if(zG&&zG.pinch){zEl.style.transform=zEl.style.transformOrigin=zEl.style.willChange='';zG=null;zPts.clear()}zoomAt(1,0,0,0,0)}});
+zoomAt(1,0,0,0,0);
 
 function tapPlot(i,el){
   const p=S.plots[i];

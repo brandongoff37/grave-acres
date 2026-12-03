@@ -83,6 +83,12 @@ const ART = {
     <rect x="13" y="35" width="15" height="5" rx="2" fill="url(#ga-gd)" transform="rotate(45 20.5 37.5)"/><rect x="36" y="35" width="15" height="5" rx="2" fill="url(#ga-gd)" transform="rotate(-45 43.5 37.5)"/>
     <rect x="11" y="42" width="5" height="12" rx="2" fill="url(#ga-wd)" transform="rotate(45 13.5 48)"/><rect x="48" y="42" width="5" height="12" rx="2" fill="url(#ga-wd)" transform="rotate(-45 50.5 48)"/>
     <circle cx="8.5" cy="55.5" r="3" fill="url(#ga-gd)"/><circle cx="55.5" cy="55.5" r="3" fill="url(#ga-gd)"/></g>`,
+  zoomIn: `<path d="M38.5 38.5 L54 54" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M38.5 38.5 L54 54" stroke="#8a5a2b" stroke-width="6.5" stroke-linecap="round"/>
+    <circle cx="27" cy="27" r="18" fill="url(#ga-gl)" ${O}/><circle cx="27" cy="27" r="13.5" fill="none" stroke="#fff" stroke-width="1.4" opacity=".5"/>${shine(20,19,4.5,2.6,.8,-35)}
+    <path d="M19 27 H35 M27 19 V35" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`,
+  zoomOut: `<path d="M38.5 38.5 L54 54" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M38.5 38.5 L54 54" stroke="#8a5a2b" stroke-width="6.5" stroke-linecap="round"/>
+    <circle cx="27" cy="27" r="18" fill="url(#ga-gl)" ${O}/><circle cx="27" cy="27" r="13.5" fill="none" stroke="#fff" stroke-width="1.4" opacity=".5"/>${shine(20,19,4.5,2.6,.8,-35)}
+    <path d="M19 27 H35" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`,
   gear: `<g fill="url(#ga-mtv)" ${O}><path d="${(()=>{let d='';for(let i=0;i<8;i++){const a=i*Math.PI/4,b=a+.26,c=a-.26;const p=(r,t)=>(32+r*Math.cos(t)).toFixed(1)+' '+(32+r*Math.sin(t)).toFixed(1);d+=(i?'L':'M')+p(19,c-.13)+' L'+p(26,c)+' L'+p(26,b)+' L'+p(19,b+.13)+' ';}return d+'Z'})()}"/></g>
     <circle cx="32" cy="32" r="8" fill="#2a2540" ${O}/><path d="M20 22 a15 15 0 0 1 8 -5" stroke="#fff" stroke-width="2.4" fill="none" opacity=".7" stroke-linecap="round"/>`,
   sparkle: `<path d="M30 3 L35 25 L57 30 L35 35 L30 57 L25 35 L3 30 L25 25 Z" fill="url(#ga-gd)" ${O}/><path d="M52 6 L54 12 L60 14 L54 16 L52 22 L50 16 L44 14 L50 12Z" fill="#fff6c4" ${O2}/>`,

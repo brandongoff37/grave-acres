@@ -69,7 +69,13 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 - Everything animated respects the phone's "reduce motion" setting.
 
 ### The graveyard (farm screen)
-- `#yard` is the leaning ground. Inside it: `.gy-back` (fence, gate, tree standing along the back), two `.gy-side` fences that stand straight up along the edges, `#field` (the 20 plots), two `.gy-pillar` stone pillars with lanterns on top at the front corners, `.fog` and two `.wisp` lights.
+- `#yard` is the leaning ground. Inside it: `.gy-back` (fence, gate, tree standing along the back; the only border, kept so the far edge shows depth), `#field` (the 20 plots), `.fog` and two `.wisp` lights. The side fences, front wall and corner pillars were removed in v19.
+- The fog band slides with a `transform` on `.fog>i` (cheap) rather than by moving its background (which repaints every frame). Keep moving effects to `transform` and `opacity`.
+
+### Zoom
+- `#fieldWrap` (layout, gestures) holds `#zoom` (the camera: it carries `perspective` and the padding) which holds `#yard`. Zooming sets CSS `zoom` on `#zoom`, so it is re-drawn at the larger size: sharp, and the 3D look is identical. `zWindow(true)` turns `#fieldWrap` into a clipped window (the space above the yard where the fence and tree stand is folded into it) and the view is moved with `scrollLeft` / `scrollTop`.
+- Pinch: while the fingers move, `#zoom` is only stretched with `transform: scale()` (fast); `zCommit()` swaps that for a sharp CSS zoom at the same size and lines it up again on the nearest grave. A drag or pinch never counts as a tap (`zNoClick`). Range 1× to 3× (`ZMAX`); the buttons step by 1.6×. Turning the phone resets to 1×.
+- Upright, `#fieldWrap` lets the page scroll (`touch-action: pan-y`) until zoomed; sideways and while zoomed it takes every touch (`touch-action: none`).
 - Each open plot is a grave: `.plot` (the dirt bed) with a `.hs` headstone standing at its head. The headstone design is picked from the plot's position, so it never changes.
 - Locked plots are flat and shorter than open ones so new players don't have to scroll.
 - The camera holds still (the old side-to-side "look" animation was removed in v13). Only the wind moves things: the tree and the wooden markers.
