@@ -3,6 +3,22 @@
 
 
 
+## v22 — the Market, crop upgrades, daily streak and jobs (2026-12-03)
+**The Market** (a new fourth tab) is where you get your soil feeds now.
+- **Buying feeds:** buy bone meal, blood meal, worm castings, bat guano and Moonlit Mulch one bag at a time, or in 5-packs for 10% off. Bags go into your bag, and tapping a watered grave (or *Tend every grave*) uses one. With none left, the button reads **Buy** and takes you to the Market.
+- **Deal of the day:** one feed is 40% off, a different one each day.
+- **Crop upgrades** (permanent): each crop has *Bigger harvest* (+15% sell price per level) and *Faster growth* (10% less time per level), 3 levels each. Graves already growing speed up from the moment you upgrade, keeping their progress.
+
+**Reasons to come back every day**
+- **7-day reward streak:** this replaces the flat daily bonus. Open the game on back-to-back days to climb from 30 coins up to a golden reward on day 7 (200 coins and 3 bones). Miss a day and it starts again at day 1. Coming back shows the day's reward right away.
+- **Today's jobs:** three small jobs each day, picked to suit your level ("Harvest 12 crops", "Win a raid", "Buy 3 bags at the Market"…), each with a reward, plus a bonus for finishing all three. They reset at midnight, even while the game is open.
+- **Something to claim:** a dot on the Market tab.
+- **Ready count:** the browser tab shows how many graves are ready, e.g. "(3) Grave Acres", and installed copies of the game show it on the app icon where the phone supports badges.
+
+**Fixes found in the audits:** a level-1 player's third job had no feed to give as a reward and broke; a damaged save could show a "0-day streak"; damaged or doctored job lists are now thrown away and rolled fresh.
+
+New art: `stall`. Old saves gain `up`, `streak`, `streakDay`, `claimedDay` and `quests` automatically. Bags already in your bag from v21 (compost, loot chests) carry over.
+
 ## v21 — livelier fights, full moons, named zombies, loot chests (2026-12-03)
 **Fights are fully animated now.** Fighters no longer slide around like cut-outs:
 - Between turns, zombies shamble and sway in place and townsfolk bounce on their toes.

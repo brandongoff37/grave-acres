@@ -70,6 +70,13 @@ const FEEDS = [
 ];
 const feed = id => FEEDS.find(f=>f.id===id);
 const BLOOD_SPEED=1.6, WORM_KEEP=3, BONE_SELL=1.5, GUANO_DOUBLE=1/3, GUANO_MUTANT=.3, FED_BOOST=1.1;
+// Crop upgrades, bought in the Market: each crop has a Yield track (sells for 15% more per level) and a Speed track (grows 10% faster per level)
+const UP_MAX=3, UP_YIELD=.15, UP_SPEED=.1;
+const upOf = id => (S.up&&S.up[id])||{y:0,s:0};
+const cropYield = id => 1+UP_YIELD*upOf(id).y;
+const cropSpeed = id => 1/(1-UP_SPEED*upOf(id).s);   // 3 levels: grows in 70% of the time
+const upCost = (s,track,lvl) => Math.round(s.sell*(track==='y'?3:2.4)*2**lvl);
+const sellOf = s => Math.round(s.sell*cropYield(s.id));
 const MULCH_SPEED=1.3, MULCH_SELL=1.25, MULCH_MUTANT=.2, MOON_SPEED=1.25, COMBO_XP=1.25, COMPOST_PER_BAG=3;
 // The real moon: a full moon lasts about three nights (1.5 days either side of the exact moment)
 const MOON_REF=Date.UTC(2000,0,6,18,14), SYNODIC=29.530588853;
@@ -87,7 +94,7 @@ const NAME_B=['do','elda','bert','ina','ox','ly','rick','ette','us','agh','wick'
 const zName = () => NAME_A[Math.floor(Math.random()*NAME_A.length)]+NAME_B[Math.floor(Math.random()*NAME_B.length)];
 const STAR_MAX=3, STAR_BOOST=.05;   // veteran stars: earned by surviving a won fight, +5% attack and health each
 function fresh(){return {coins:50,bones:0,level:1,xp:0,plots:Array.from({length:20},(_,i)=>i<8?{}:null),horde:[],beaten:{},zid:1,goal:0,sound:true,musicVol:.6,sfxVol:.8,fast:false,
-  bags:{},compost:0,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0}}}
+  bags:{},compost:0,up:{},streak:0,streakDay:'',claimedDay:'',quests:null,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0}}}
 let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.plots))S=fresh();
 (function migrate(){
@@ -101,6 +108,10 @@ if(!S||!Array.isArray(S.plots))S=fresh();
   S.horde.forEach(z=>{if(typeof z.n!=='string'||!/^[A-Za-z' -]{1,20}$/.test(z.n))z.n=zName();z.v=Math.min(STAR_MAX,Math.max(0,Math.floor(+z.v||0)))});   // older zombies get their names now
   if(!S.bags||typeof S.bags!=='object'||Array.isArray(S.bags))S.bags={};for(const k in S.bags)S.bags[k]=Math.max(0,Math.floor(+S.bags[k]||0));
   S.compost=Math.max(0,Math.floor(+S.compost||0));
+  if(!S.up||typeof S.up!=='object'||Array.isArray(S.up))S.up={};
+  for(const k of Object.keys(S.up)){const u=S.up[k];if(!SEEDS.some(s=>s.id===k&&s.type==='crop')||!u||typeof u!=='object'){delete S.up[k];continue}S.up[k]={y:Math.min(UP_MAX,Math.max(0,Math.floor(+u.y||0))),s:Math.min(UP_MAX,Math.max(0,Math.floor(+u.s||0)))}}
+  S.streak=Math.max(0,Math.floor(+S.streak||0));if(typeof S.streakDay!=='string')S.streakDay='';if(typeof S.claimedDay!=='string')S.claimedDay='';
+  if(!S.quests||typeof S.quests!=='object'||!Array.isArray(S.quests.list))S.quests=null;
   for(const k in S.beaten) S.beaten[k]=+S.beaten[k]||1;   // old saves stored true/1
   if(S.goal===undefined) S.goal=0;
 })();
@@ -259,20 +270,21 @@ function gainXP(n){
   S.xp+=n;
   while(S.xp>=xpNeed(S.level)){S.xp-=xpNeed(S.level);S.level++;const bonus=25*S.level;S.coins+=bonus;
     const un=SEEDS.filter(s=>s.lvl===S.level).map(s=>s.name);const towns=TOWNS.filter(t=>t.lvl===S.level).map(t=>t.name),feeds=FEEDS.filter(f=>f.lvl===S.level).map(f=>f.name);
-    levelCard(['+'+bonus+' coins · squad size '+squadCap()].concat(un.length?['New seed: '+un.join(', ')]:[],feeds.length?['New soil feed: '+feeds.join(', ')+' (tap a watered grave)']:[],towns.length?['New town: '+towns.join(', ')]:[]));
+    levelCard(['+'+bonus+' coins · squad size '+squadCap()].concat(un.length?['New seed: '+un.join(', ')]:[],feeds.length?['New soil feed in the Market: '+feeds.join(', ')]:[],towns.length?['New town: '+towns.join(', ')]:[]));
     sfx.win();buzz([30,40,30]);}
 }
 function hud(){
   $('lvl').textContent=S.level;$('coins').textContent=fmtN(S.coins);$('bones').textContent=fmtN(S.bones);
   $('xp').style.width=(100*S.xp/xpNeed(S.level))+'%';
   const moon=fullMoon();document.body.classList.toggle('fullmoon',moon);$('moonChip').hidden=!moon;
+  $('nbMarket').hidden=!(streakReady()||jobsReady());   // a dot on the Market tab when there's something to claim
   [['coins',S.coins],['bones',S.bones],['lvl',S.level]].forEach(([id,v])=>{if(hudSeen[id]!==undefined&&hudSeen[id]!==v)bump($(id).parentNode);hudSeen[id]=v});
 }
 const hudSeen={};
 $('moonChip').onclick=()=>toast('Full moon! Anything planted under it grows 25% faster, and Moonlit Mulch is in the shop until it wanes.');
 
 // ================= Farm =================
-const rate = p => (p.w?WATER:1)*(p.f==='blood'?BLOOD_SPEED:p.f==='mulch'?MULCH_SPEED:1)*(p.m?MOON_SPEED:1);   // p.m: planted under a full moon
+const rate = p => cropSpeed(p.seed)*(p.w?WATER:1)*(p.f==='blood'?BLOOD_SPEED:p.f==='mulch'?MULCH_SPEED:1)*(p.m?MOON_SPEED:1);   // p.m: planted under a full moon
 const keepFor = p => witherWindow(seed(p.seed))*(p.f==='worm'?WORM_KEEP:1);   // how long a ripe crop in this grave lasts
 const elapsed = p => (Date.now()-p.t)/1000*rate(p);
 const readyAt = p => p.t + seed(p.seed).time/rate(p)*1000;
@@ -336,6 +348,8 @@ function renderField(){
   const hb=$('harvestAll');hb.disabled=!readyN&&!wiltN;
   hb.textContent=readyN?'Harvest all ('+readyN+')':wiltN?'Clear withered ('+wiltN+')':'Harvest all';
   const nb=$('nbFarm');nb.hidden=!readyN;nb.textContent=readyN;
+  // The browser tab, and the app icon on phones that support badges, show how many graves are ready
+  if(readyN!==lastReady){lastReady=readyN;document.title=(readyN?'('+readyN+') ':'')+'Grave Acres';try{if(navigator.setAppBadge){if(readyN)navigator.setAppBadge(readyN).catch(()=>{});else navigator.clearAppBadge().catch(()=>{})}}catch(e){}}
 }
 
 // ================= Zoom: pinch, drag, the magnifier buttons, or ctrl + mouse wheel =================
@@ -447,7 +461,7 @@ function tapPlot(i,el){
 function harvest(i,el,quiet){
   const p=S.plots[i];const s=seed(p.seed);
   if(s.type==='crop'){
-    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(s.sell*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1))*n;
+    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(sellOf(s)*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1))*n;
     S.coins+=coins;gainXP(Math.round(s.xp*n*combo(p)));S.stats.harvests++;if(dbl)S.stats.doubles++;
     if(el){floatAt(el,(dbl?'×2 ':'')+'+'+coins+mi('coin'));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(5,n+Math.floor(coins/60)))}
     if(!quiet){sfx.coin();if(dbl)toast('Double harvest! The bat guano paid off: +'+coins+' coins')}
@@ -464,25 +478,21 @@ function harvest(i,el,quiet){
 let justDug={i:-1,t:0};
 
 // ---- Tending a growing grave: water and soil feeds ----
+// Feeds are bought in the Market and kept as bags (S.bags). Tending a grave uses a bag you own.
 const combo = p => p.w&&p.f?COMBO_XP:1;   // "Well tended": watered and fed graves give +25% XP at harvest
 const bags = id => S.bags[id]||0;
 const inSeason = f => !f.season||mulchSeason();
-const feedOpen = f => S.level>=f.lvl&&(inSeason(f)||bags(f.id)>0);   // the shop only sells Moonlit Mulch in season, but a free bag works any time
-const canPay = f => bags(f.id)>0||(inSeason(f)&&(f.bones?S.bones>=f.bones:S.coins>=f.coins));
-const feedCost = f => bags(f.id)>0?'Free bag ('+bags(f.id)+')':f.bones?mi('bone')+' '+f.bones:mi('coin')+' '+f.coins;
-function payFeed(f){if(bags(f.id)>0){S.bags[f.id]--;return true}if(!inSeason(f))return false;if(f.bones){if(S.bones<f.bones)return false;S.bones-=f.bones}else{if(S.coins<f.coins)return false;S.coins-=f.coins}return true}
+const feedOpen = f => S.level>=f.lvl;
+const canPay = f => bags(f.id)>0;
+function payFeed(f){if(bags(f.id)<1)return false;S.bags[f.id]--;return true}
 const daysTo = t => Math.max(1,Math.ceil((t-Date.now())/864e5));
-function feedLockText(f){
-  if(S.level<f.lvl)return 'Unlocks at level '+f.lvl;
-  if(!inSeason(f)&&!bags(f.id))return 'Only sold under a full moon and in Halloween week. Next full moon in '+daysTo(nextFullMoon())+' day'+(daysTo(nextFullMoon())>1?'s':'')+'.';
-  return '';
-}
+function goMarket(){closeSheet();if(fighting)return;closeBattle();view='market';setView();refresh()}
 function feedRows(onUse,hasFeed,mineId){
-  return FEEDS.map(f=>{const lockTxt=feedLockText(f),lock=!!lockTxt,mine=mineId===f.id;
-    return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(f.id)+'</div><div class="info"><b>'+f.name+(f.season&&!lock?' <small style="color:var(--gold)">· in season</small>':'')+'</b>'+(lock?lockTxt:f.tip+'. '+f.fx)+'</div>'+
-      '<button class="'+(mine?'':'gold')+'" '+(lock||hasFeed||!canPay(f)?'disabled':'')+' onclick="'+onUse(f)+'">'+(mine?'Fed':feedCost(f))+'</button></div>'}).join('');
+  return FEEDS.map(f=>{const lock=S.level<f.lvl,mine=mineId===f.id,n=bags(f.id);
+    return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(f.id)+'</div><div class="info"><b>'+f.name+(n&&!lock?' <small style="color:var(--gold)">· '+n+' in your bag</small>':'')+'</b>'+(lock?'Unlocks at level '+f.lvl:f.fx)+'</div>'+
+      (mine?'<button disabled>Fed</button>':lock?'<button disabled>Locked</button>':n?'<button class="gold" '+(hasFeed?'disabled':'')+' onclick="'+onUse(f)+'">Use</button>':'<button onclick="goMarket()">'+mi('stall')+' Buy</button>')+'</div>'}).join('');
 }
-const comboNote = '<p style="margin:6px 0 0;font-size:12px">'+'Water <b>and</b> a feed in the same grave = <b style="color:var(--gold)">Well tended</b>: +25% XP when you dig it up.</p>';
+const comboNote = '<p style="margin:6px 0 0;font-size:12px">'+'Water <b>and</b> a feed in the same grave = <b style="color:var(--gold)">Well tended</b>: +25% XP when you dig it up. Feeds are sold in the '+mi('stall')+' Market.</p>';
 function tendSheet(i){
   const p=S.plots[i];if(!p||plotState(p)!=='grow')return;
   const s=seed(p.seed),fd=feed(p.f);
@@ -502,15 +512,14 @@ function feedGrave(i,id){
 const growing = () => S.plots.map((p,i)=>p&&plotState(p)==='grow'?i:-1).filter(i=>i>=0);
 function tendAll(){
   const g=growing(),dry=g.filter(i=>!S.plots[i].w),unfed=g.filter(i=>!S.plots[i].f);
-  const costAll=f=>{let n=0,c=0,b=bags(f.id);for(const _ of unfed){if(b>0){b--;n++;continue}if(!inSeason(f))break;if(f.bones?S.bones>=(c+1)*f.bones:S.coins>=(c+1)*f.coins){c++;n++}else break}return{n,c}};
   openSheet('<h3>'+mi('drop')+'Tend every grave</h3>'+
     '<p style="margin:0 0 8px">'+g.length+' grave'+(g.length===1?'':'s')+' growing · '+dry.length+' dry · '+unfed.length+' without a feed.</p>'+
     '<div class="row"><div class="em">'+art('drop')+'</div><div class="info"><b>Water all</b>Every dry grave grows 35% faster. Free.</div><button class="gold" '+(dry.length?'':'disabled')+' onclick="waterAll()">Water '+dry.length+'</button></div>'+
-    '<h4>Feed every unfed grave</h4>'+
-    FEEDS.map(f=>{const lockTxt=feedLockText(f),{n,c}=costAll(f),free=n-c;
-      return '<div class="row'+(lockTxt?' lock':'')+'"><div class="em">'+art(f.id)+'</div><div class="info"><b>'+f.name+'</b>'+(lockTxt||f.fx+(n<unfed.length&&unfed.length?'<br><small style="color:var(--gold)">Enough for '+n+' of '+unfed.length+'</small>':''))+'</div>'+
-        '<button class="gold" '+(lockTxt||!n?'disabled':'')+' onclick="feedAll(\''+f.id+'\')">'+(n&&!lockTxt?'Feed '+n+(c?' · '+(f.bones?mi('bone')+' '+c*f.bones:mi('coin')+' '+c*f.coins):'')+(free?' · '+free+' free':''):'Feed')+'</button></div>'}).join('')+
-    '<div class="row"><div class="em">'+art('worm')+'</div><div class="info"><b>Compost heap · '+S.compost+' / '+COMPOST_PER_BAG+'</b>Every withered crop you clear goes on the heap. Each '+COMPOST_PER_BAG+' make a free bag of Worm Castings.'+(Object.keys(S.bags).some(k=>S.bags[k]>0)?'<br><small style="color:var(--gold)">Free bags: '+FEEDS.filter(f=>bags(f.id)>0).map(f=>f.name+' ×'+bags(f.id)).join(', ')+'</small>':'')+'</div></div>'+
+    '<h4>Feed every unfed grave from your bags</h4>'+
+    FEEDS.map(f=>{const lock=S.level<f.lvl,have=bags(f.id),n=Math.min(have,unfed.length);
+      return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(f.id)+'</div><div class="info"><b>'+f.name+(have&&!lock?' <small style="color:var(--gold)">· '+have+' in your bag</small>':'')+'</b>'+(lock?'Unlocks at level '+f.lvl:f.fx+(have&&n<unfed.length?'<br><small style="color:var(--gold)">Enough for '+n+' of '+unfed.length+'</small>':''))+'</div>'+
+        (lock?'<button disabled>Locked</button>':have?'<button class="gold" '+(n?'':'disabled')+' onclick="feedAll(\''+f.id+'\')">Use '+n+'</button>':'<button onclick="goMarket()">'+mi('stall')+' Buy</button>')+'</div>'}).join('')+
+    '<div class="row"><div class="em">'+art('worm')+'</div><div class="info"><b>Compost heap · '+S.compost+' / '+COMPOST_PER_BAG+'</b>Every withered crop you clear goes on the heap. Each '+COMPOST_PER_BAG+' make a free bag of Worm Castings.</div></div>'+
     comboNote+'<button style="width:100%;margin-top:8px" onclick="closeSheet()">Done</button>');
 }
 function waterAll(){
@@ -540,7 +549,7 @@ function seedPicker(i){
     SEEDS.filter(s=>s.type===t).map(s=>{
       const lock=S.level<s.lvl;const afford=S.coins>=s.cost;
       return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(s.id)+'</div><div class="info"><b>'+s.name+'</b>'+
-        (lock?'Unlocks at level '+s.lvl:fmt(s.time)+(s.type==='crop'?' · sells for '+s.sell+' · profit +'+(s.sell-s.cost)+'<br>Withers '+fmt(witherWindow(s))+' after ripening':' · attack '+s.atk+' · health '+s.hp+'<br><span class="ab">'+s.abName+'</span> '+s.abTxt))+
+        (lock?'Unlocks at level '+s.lvl:fmt(Math.round(s.time/cropSpeed(s.id)))+(s.type==='crop'?' · sells for '+sellOf(s)+' · profit +'+(sellOf(s)-s.cost)+(upOf(s.id).y||upOf(s.id).s?' '+mi('star')+'upgraded':'')+'<br>Withers '+fmt(witherWindow(s))+' after ripening':' · attack '+s.atk+' · health '+s.hp+'<br><span class="ab">'+s.abName+'</span> '+s.abTxt))+
         (!lock&&empties>1&&S.coins>=s.cost*2?'<br><button class="mini" onclick="plantAll(\''+s.id+'\')">Plant '+Math.min(empties,Math.floor(S.coins/s.cost))+' at once · '+Math.min(empties,Math.floor(S.coins/s.cost))*s.cost+' coins</button>':'')+
         '</div><button '+(lock||!afford?'disabled':'')+' onclick="plant('+i+',\''+s.id+'\')">'+mi('coin')+' '+s.cost+'</button></div>'}).join('')).join('');
   openSheet('<h3>'+mi('sprout')+'Plant in this grave</h3>'+rows);
@@ -554,6 +563,116 @@ function plantAll(id){
   const moon=fullMoon();S.plots.forEach((p,i)=>{if(p&&!p.seed&&S.coins>=s.cost){S.coins-=s.cost;S.plots[i]=Object.assign({seed:id,t:Date.now()},moon?{m:1}:{});n++}});
   S.stats.planted+=n;closeSheet();sfx.plant();toast('Planted '+n+' '+s.name+(n>1?'s':''));save();refresh();
 }
+
+// ================= Market =================
+// Buy soil feeds into your bag (one at a time, or a 5-pack for 10% less), today's deal, and crop upgrades.
+const PACK=5, PACK_OFF=.9, DEAL_OFF=.6;
+// A number that is the same all day and different tomorrow (picks the deal and the day's jobs)
+function dayRand(salt){let h=2166136261;for(const c of today()+'|'+salt){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return ()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return (h>>>0)/4294967296}}
+const dealFeed = () => {const pool=FEEDS.filter(f=>S.level>=f.lvl&&!f.bones&&inSeason(f));return pool.length?pool[Math.floor(dayRand('deal')()*pool.length)]:null};
+function feedPrice(f,qty){
+  if(f.bones)return {bones:f.bones*qty};
+  const each=dealFeed()===f?Math.round(f.coins*DEAL_OFF):f.coins;
+  return {coins:qty>=PACK?Math.round(each*qty*PACK_OFF):each*qty};
+}
+const priceTxt = p => p.bones?mi('bone')+' '+p.bones:mi('coin')+' '+p.coins;
+const afford = p => p.bones?S.bones>=p.bones:S.coins>=p.coins;
+function buyFeed(id,qty){
+  const f=feed(id);if(!f||S.level<f.lvl||!inSeason(f))return;const p=feedPrice(f,qty);if(!afford(p))return toast('Not enough '+(p.bones?'bones':'coins'));
+  if(p.bones)S.bones-=p.bones;else S.coins-=p.coins;S.bags[id]=bags(id)+qty;S.stats.bought=(S.stats.bought||0)+qty;
+  sfx.coin();buzz(10);toast(qty>1?qty+' bags of '+f.name+' in your bag':'A bag of '+f.name+' in your bag');save();refresh();
+}
+function buyUp(id,track){
+  const s=seed(id);if(!s||s.type!=='crop'||S.level<s.lvl)return;const u=upOf(id),lvl=u[track];if(lvl>=UP_MAX)return;const c=upCost(s,track,lvl);if(S.coins<c)return toast('Not enough coins');
+  S.coins-=c;
+  // Growing graves of this crop speed up from now on, keeping the progress they've made: measure them all first, then upgrade
+  const growingNow=S.plots.filter(p=>p&&p.seed===id&&plotState(p)==='grow').map(p=>[p,elapsed(p)]);
+  S.up[id]=Object.assign({y:0,s:0},S.up[id]);S.up[id][track]=lvl+1;
+  growingNow.forEach(([p,done])=>{p.t=Date.now()-done/rate(p)*1000});S.stats.upgrades=(S.stats.upgrades||0)+1;
+  sfx.win();buzz([20,30,20]);toast(s.name+(track==='y'?' now sells for '+sellOf(s)+' coins':' now grows in '+fmt(Math.round(s.time/cropSpeed(id)))));save();refresh();
+}
+const pips = n => '<span class="pips">'+Array.from({length:UP_MAX},(_,i)=>'<i class="'+(i<n?'on':'')+'"></i>').join('')+'</span>';
+function renderMarket(){
+  const d=dealFeed();
+  const feedRow=f=>{const lock=S.level<f.lvl,off=!inSeason(f),one=feedPrice(f,1),five=feedPrice(f,PACK);
+    return '<div class="row'+(lock||off?' lock':'')+'"><div class="em">'+art(f.id)+'</div><div class="info"><b>'+f.name+(bags(f.id)?' <small style="color:var(--gold)">· '+bags(f.id)+' in your bag</small>':'')+(d===f?' <span class="odds" style="background:var(--gold);color:#3a2205">Deal −40%</span>':'')+'</b>'+
+      (lock?'Unlocks at level '+f.lvl:off?'Only sold under a full moon and in Halloween week. Next full moon in '+daysTo(nextFullMoon())+' day'+(daysTo(nextFullMoon())>1?'s':'')+'.':f.tip+'. '+f.fx)+'</div>'+
+      (lock||off?'':'<div class="buy"><button class="gold" '+(afford(one)?'':'disabled')+' onclick="buyFeed(\''+f.id+'\',1)">×1 · '+priceTxt(one)+'</button><button '+(afford(five)?'':'disabled')+' onclick="buyFeed(\''+f.id+'\','+PACK+')">×'+PACK+' · '+priceTxt(five)+'</button></div>')+'</div>'};
+  const upRow=s=>{const u=upOf(s.id),lock=S.level<s.lvl;
+    const btn=t=>u[t]>=UP_MAX?'<button disabled>Maxed</button>':'<button class="gold" '+(S.coins>=upCost(s,t,u[t])?'':'disabled')+' onclick="buyUp(\''+s.id+'\',\''+t+'\')">'+mi('coin')+' '+fmtN(upCost(s,t,u[t]))+'</button>';
+    return '<div class="row up'+(lock?' lock':'')+'"><div class="em">'+art(s.id)+'</div><div class="info"><b>'+s.name+'</b>'+(lock?'Unlocks at level '+s.lvl:
+      '<div class="track"><span>Bigger harvest '+pips(u.y)+'</span><small>sells for '+sellOf(s)+(u.y<UP_MAX?' → '+Math.round(s.sell*(1+UP_YIELD*(u.y+1))):'')+'</small>'+btn('y')+'</div>'+
+      '<div class="track"><span>Faster growth '+pips(u.s)+'</span><small>'+fmt(Math.round(s.time/cropSpeed(s.id)))+(u.s<UP_MAX?' → '+fmt(Math.round(s.time*(1-UP_SPEED*(u.s+1)))):'')+'</small>'+btn('s')+'</div>')+'</div></div>'};
+  $('marketBody').innerHTML=dailyHTML()+
+    (d?'<h4>'+mi('star')+' Deal of the day</h4><div class="deal">'+feedRow(d)+'</div>':'')+
+    '<h4>Soil feeds · '+PACK+'-packs are 10% off</h4>'+FEEDS.map(feedRow).join('')+
+    '<h4>Crop upgrades · permanent</h4>'+SEEDS.filter(s=>s.type==='crop').map(upRow).join('');
+}
+
+// ================= Every day: a reward streak and three jobs =================
+// Seven days of rewards; open the game on back-to-back days to climb, miss a day and it starts again at day 1.
+const STREAK=[{coins:30},{bag:'worm',n:2},{coins:60},{bag:'blood',n:2},{coins:90,bones:1},{bag:'bonemeal',n:2},{gold:true,coins:200,bones:3}];
+const rewardTxt = r => [r.coins?'+'+r.coins+' coins':'',r.bones?'+'+r.bones+' bone'+(r.bones>1?'s':''):'',r.bag?r.n+' '+feed(r.bag).name:''].filter(Boolean).join(', ');
+const rewardIcon = r => r.gold?'chest':r.bag?r.bag:r.coins?'coin':'bone';
+function giveReward(r){if(r.coins)S.coins+=r.coins;if(r.bones)S.bones+=r.bones;if(r.bag)S.bags[r.bag]=bags(r.bag)+r.n}
+function yesterday(){const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+// Called on load and every so often: starts a new day's streak step and jobs when the date changes
+function newDay(){
+  let changed=false;
+  if(S.streakDay!==today()){S.streak=S.streakDay===yesterday()?S.streak+1:1;S.streakDay=today();changed=true}
+  if(S.streak<1){S.streak=1;changed=true}
+  // A saved job list from a damaged or doctored save code is thrown away and rolled fresh
+  const okReward=r=>r&&typeof r==='object'&&(r.bag?!!feed(r.bag)&&Number.isFinite(r.n)&&r.n>0:Number.isFinite(r.coins));
+  const okJobs=q=>q&&typeof q.day==='string'&&Array.isArray(q.list)&&q.list.length===3&&q.list.every(j=>j&&JOBS.some(d=>d.id===j.id)&&Number.isFinite(j.need)&&j.need>0&&Number.isFinite(j.base)&&okReward(j.reward));
+  if(!okJobs(S.quests)||S.quests.day!==today()){S.quests={day:today(),list:rollJobs(),bonus:false};changed=true}
+  if(changed)save();return changed;
+}
+const streakIdx = () => (Math.max(1,S.streak)-1)%STREAK.length;
+const streakReady = () => S.claimedDay!==today();
+function claimStreak(){
+  if(!streakReady())return;const r=STREAK[streakIdx()];giveReward(r);S.claimedDay=today();
+  sfx.win();buzz([20,30,40]);toast('Day '+S.streak+' reward: '+rewardTxt(r));save();refresh();
+  const b=document.querySelector('.streak .now');if(b&&r.coins)coinsFrom(b,r.gold?6:3);
+}
+function streakHTML(){
+  const idx=streakIdx(),ready=streakReady();
+  return '<div class="streak">'+STREAK.map((r,i)=>'<div class="day'+(i<idx||(i===idx&&!ready)?' got':'')+(i===idx?' now':'')+(r.gold?' gold':'')+'"><small>Day '+(i+1)+'</small><span class="mi">'+art(rewardIcon(r))+'</span></div>').join('')+'</div>'+
+    '<p class="sub">'+(ready?'Day '+S.streak+': <b>'+rewardTxt(STREAK[idx])+'</b>':'Come back tomorrow for day '+(S.streak+1)+(STREAK[(idx+1)%STREAK.length].gold?' · the golden chest!':'')+'. Miss a day and the streak starts over.')+'</p>'+
+    (ready?'<button class="gold wide" onclick="claimStreak()">Claim day '+S.streak+'</button>':'');
+}
+// Daily jobs: three small tasks picked fresh each day, sized to your level
+const JOBS=[
+  {id:'harvest',stat:'harvests',need:l=>6+2*Math.min(l,12),txt:n=>'Harvest '+n+' crops'},
+  {id:'plant',  stat:'planted', need:l=>8+Math.min(l,12),  txt:n=>'Plant '+n+' seeds'},
+  {id:'raise',  stat:'raised',  need:l=>2+Math.floor(Math.min(l,12)/3),txt:n=>'Raise '+n+' zombies'},
+  {id:'feed',   stat:'fed',     need:()=>3,lvl:2,txt:n=>'Use '+n+' soil feeds'},
+  {id:'raid',   stat:'wins',    need:()=>1,txt:()=>'Win a raid'},
+  {id:'star',   stat:'stars',   need:()=>2,lvl:2,txt:n=>'Earn '+n+' veteran stars'},
+  {id:'buy',    stat:'bought',  need:()=>3,lvl:2,txt:n=>'Buy '+n+' bags at the Market'},
+];
+function rollJobs(){
+  const r=dayRand('jobs'),pool=JOBS.filter(j=>S.level>=(j.lvl||1)),out=[];
+  while(out.length<3&&pool.length){const j=pool.splice(Math.floor(r()*pool.length),1)[0];
+    const open=FEEDS.filter(f=>S.level>=f.lvl&&!f.season);   // the third job pays in feed once you have any unlocked
+    const reward=out.length===2&&open.length?{bag:open[Math.floor(r()*open.length)].id,n:2}:{coins:25+10*S.level};
+    out.push({id:j.id,need:j.need(S.level),base:S.stats[j.stat]||0,done:false,reward})}
+  return out;
+}
+const jobDef = q => JOBS.find(j=>j.id===q.id);
+const jobHave = q => {const j=jobDef(q);return j?Math.min(q.need,Math.max(0,(S.stats[j.stat]||0)-q.base)):0};
+const jobsReady = () => !!S.quests&&(S.quests.list.some(q=>!q.done&&jobHave(q)>=q.need)||(!S.quests.bonus&&S.quests.list.every(q=>q.done)));
+function claimJob(i){const q=S.quests&&S.quests.list[i];if(!q||q.done||jobHave(q)<q.need)return;q.done=true;giveReward(q.reward);S.stats.jobs=(S.stats.jobs||0)+1;sfx.win();buzz([20,30,20]);toast('Job done! '+rewardTxt(q.reward));save();refresh()}
+const JOB_BONUS={bones:2,coins:50};
+function claimBonus(){if(!S.quests||S.quests.bonus||!S.quests.list.every(q=>q.done))return;S.quests.bonus=true;giveReward(JOB_BONUS);sfx.win();toast('All three jobs done! '+rewardTxt(JOB_BONUS));save();refresh()}
+function jobsHTML(){
+  if(!S.quests)return '';
+  return S.quests.list.map((q,i)=>{const j=jobDef(q);if(!j)return '';const have=jobHave(q),ok=have>=q.need;
+    return '<div class="row job'+(q.done?' done':'')+'"><div class="em">'+art(rewardIcon(q.reward))+'</div><div class="info"><b>'+j.txt(q.need)+'</b>Reward: '+rewardTxt(q.reward)+
+      '<div class="gbar"><div style="width:'+(100*have/q.need)+'%"></div></div></div>'+(q.done?'<button disabled>Done</button>':'<button class="gold" '+(ok?'':'disabled')+' onclick="claimJob('+i+')">'+(ok?'Claim':have+' / '+q.need)+'</button>')+'</div>'}).join('')+
+    '<div class="row job'+(S.quests.bonus?' done':'')+'"><div class="em">'+art('chest')+'</div><div class="info"><b>Finish all three</b>Bonus: '+rewardTxt(JOB_BONUS)+'</div>'+(S.quests.bonus?'<button disabled>Done</button>':'<button class="gold" '+(S.quests.list.every(q=>q.done)?'':'disabled')+' onclick="claimBonus()">Claim</button>')+'</div>'+
+    '<p class="sub">New jobs every day at midnight.</p>';
+}
+const dailyHTML = () => '<h4>'+mi('gift')+' Daily reward · '+S.streak+'-day streak</h4>'+streakHTML()+'<h4>'+mi('trophy')+" Today's jobs</h4>"+jobsHTML();
 
 // ================= Goals =================
 function renderGoal(){
@@ -1038,9 +1157,11 @@ $('menuBtn').onclick=()=>{
 let view='farm';
 function setView(){document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('show',v.id==='v-'+view))}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(fighting)return toast('Battle in progress!');closeBattle();view=b.dataset.v;setView();refresh()});
-function refresh(){hud();if(view==='farm'){renderGoal();renderField()}if(view==='horde')renderHorde();if(view==='raid')renderRaid();mobTick()}
+function refresh(){hud();if(view==='farm'){renderGoal();renderField()}if(view==='horde')renderHorde();if(view==='raid')renderRaid();if(view==='market')renderMarket();mobTick()}
 setInterval(()=>{if(document.hidden)return;if(view==='farm'){renderField();renderGoal()}mobTick()},500);
 setInterval(()=>{if(!document.hidden&&view==='raid'&&!fighting&&!battleOpen&&!$('sheet').classList.contains('show'))renderRaid()},5000);
+// Past midnight with the game open: a new streak step and new jobs
+setInterval(()=>{if(!document.hidden&&newDay()){hud();if(view==='market'&&!$('sheet').classList.contains('show'))renderMarket();toast('A new day: fresh jobs and your next streak reward are in the Market')}},30000);
 
 // ================= Title screen, welcome, daily bonus, away summary =================
 const HOWTO='<p>Grow spooky crops to earn coins — but harvest them before they wither. Plant zombie seeds to raise a horde, pick your best squad, and raid nearby towns for coins, bones and XP.</p><p>Careful: towns you raid will send torch mobs back at your graveyard. Keep a strong horde at home!</p>';
@@ -1080,11 +1201,16 @@ function greet(){
   if(!S.seen){
     S.seen=1;S.lastDay=today();save();
     setTimeout(()=>openSheet('<h3>'+mi('hand')+'Welcome to Grave Acres</h3>'+HOWTO+'<p>Follow the goals at the top of the Harvest screen to get started.</p><button class="gold" style="width:100%" onclick="closeSheet()">Start farming</button>'),300);
-  }else if(S.lastDay!==today()){
-    const bonus=20+5*S.level;S.coins+=bonus;S.lastDay=today();save();hud();
-    setTimeout(()=>openSheet('<h3>'+mi('gift')+'Daily bonus</h3><p>Welcome back! The crows left you <b style="color:var(--gold)">'+bonus+' coins</b>.'+(readyN?' '+readyN+' plot'+(readyN>1?'s are':' is')+' ready to harvest.':'')+(wiltN?' '+wiltN+' crop'+(wiltN>1?'s':'')+' withered while you were gone.':'')+'</p><button class="gold" style="width:100%" onclick="closeSheet()">Thanks!</button>'),300);
+  }else if(streakReady()){
+    S.lastDay=today();save();hud();
+    // Welcome back: today's streak reward and jobs, right away
+    setTimeout(()=>openSheet('<h3>'+mi('gift')+'Welcome back! Day '+S.streak+'</h3>'+
+      '<p style="margin:0 0 6px">'+(readyN?readyN+' grave'+(readyN>1?'s are':' is')+' ready to harvest. ':'')+(wiltN?wiltN+' crop'+(wiltN>1?'s':'')+' withered while you were gone. ':'')+'Open the game every day to climb the streak.</p>'+
+      streakHTML().replace('onclick="claimStreak()"','onclick="claimStreak();closeSheet()"')+
+      '<button class="wide" style="margin-top:8px" onclick="goMarket()">'+mi('stall')+" Today's jobs and the Market</button>"),300);
   }else if(readyN||wiltN){setTimeout(()=>toast((readyN?readyN+' ready to harvest':'')+(readyN&&wiltN?' · ':'')+(wiltN?wiltN+' withered':'')),400)}
 }
-refresh();showTitle();
+let lastReady=-1;
+newDay();refresh();showTitle();
 
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}

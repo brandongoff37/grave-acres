@@ -87,14 +87,14 @@ const { launch, GAME, OUT } = require('./browser');
     ok(await p.evaluate(() => Z.s === 1 && !zWrap.className && !zWrap.style.height && !zEl.style.zoom), 'zoom out button returns the graveyard to normal');
     await p.click('#zoomIn'); ok(await p.evaluate(() => Z.s > 1.5), 'zoom in button'); await p.click('#zoomOut'); }
   // Soil feeds: tapping a watered grave opens the Tend sheet; a feed keeps progress, changes growth, and only one fits per grave
-  { await p.evaluate(() => { window.fullMoon = () => false; window.halloween = () => false; closeSheet(); S.level = 5; S.coins = 500; S.bones = 3; S.plots[2] = { seed: 'mush', t: Date.now() - 60e3, w: 1 }; refresh(); window.scrollTo(0, 0); }); await p.waitForTimeout(200);
+  { await p.evaluate(() => { window.fullMoon = () => false; window.halloween = () => false; closeSheet(); S.level = 5; S.coins = 500; S.bones = 3; S.bags = { worm: 1, blood: 1 }; S.plots[2] = { seed: 'mush', t: Date.now() - 60e3, w: 1 }; refresh(); window.scrollTo(0, 0); }); await p.waitForTimeout(200);
     const pr0 = await p.evaluate(() => progress(S.plots[2]));
     await p.tap('#field .plot:nth-child(3)'); await p.waitForTimeout(650);
-    const rows = await p.evaluate(() => [...document.querySelectorAll('#sheetBody .row')].map(r => r.querySelector('b').textContent + (r.querySelector('button').disabled ? ':off' : ':on')).join(','));
-    ok(rows === 'Water:off,Worm Castings:on,Blood Meal:on,Bone Meal:on,Moonlit Mulch:off,Bat Guano:off', 'tend sheet lists water and the four soil feeds, locked by level (' + rows + ')');
+    const rows = await p.evaluate(() => [...document.querySelectorAll('#sheetBody .row')].map(r => r.querySelector('b').firstChild.textContent.trim() + (r.querySelector('button').disabled ? ':off' : ':on')).join(','));
+    ok(rows === 'Water:off,Worm Castings:on,Blood Meal:on,Bone Meal:on,Moonlit Mulch:on,Bat Guano:off', 'tend sheet: Use for bags you own, Buy (opens the Market) for the rest, locked by level (' + rows + ')');
     await p.click('#sheetBody .row:nth-of-type(3) button'); await p.waitForTimeout(250);
-    ok(await p.evaluate(p0 => S.plots[2].f === 'blood' && S.coins === 485 && Math.abs(progress(S.plots[2]) - p0) < .01 && Math.abs(rate(S.plots[2]) - 2.16) < .001 && !!document.querySelector('#field .plot:nth-child(3) .feed svg'), pr0), 'blood meal: paid for, progress kept, grows faster, sack shown on the grave');
-    ok(await p.evaluate(() => { feedGrave(2, 'worm'); return S.plots[2].f === 'blood' && S.coins === 485; }), 'only one soil feed per grave');
+    ok(await p.evaluate(p0 => S.plots[2].f === 'blood' && S.coins === 500 && S.bags.blood === 0 && Math.abs(progress(S.plots[2]) - p0) < .01 && Math.abs(rate(S.plots[2]) - 2.16) < .001 && !!document.querySelector('#field .plot:nth-child(3) .feed svg'), pr0), 'blood meal: a bag used up, progress kept, grows faster, sack shown on the grave');
+    ok(await p.evaluate(() => { feedGrave(2, 'worm'); return S.plots[2].f === 'blood' && S.bags.worm === 1; }), 'only one soil feed per grave');
     ok(await p.evaluate(() => { S.plots[4] = { seed: 'mush', t: Date.now() - 400e3, f: 'bonemeal' }; const c = S.coins; harvest(4, null, true); return S.coins - c === 345; }), 'bone meal: crop sells for 50% more');
     ok(await p.evaluate(() => { S.plots[4] = { seed: 'corn', t: Date.now() - 645e3, f: 'worm' }; const a = plotState(S.plots[4]); S.plots[4].f = undefined; const b = plotState(S.plots[4]); S.plots[4] = {}; return a === 'ready' && b === 'withered'; }), 'worm castings: ripe crop lasts longer before withering');
     ok(await p.evaluate(() => { const z = { id: 99, s: 'brute', f: 'bonemeal' }, w = { id: 98, s: 'brute', f: 'worm' }; return zStats(z).atk === 5.5 && zStats(w).hp === 33; }), 'fed zombies: bone meal +10% attack, worm castings +10% health');
@@ -104,17 +104,32 @@ const { launch, GAME, OUT } = require('./browser');
   { const r = await p.evaluate(() => { closeSheet(); const o = {}; const T = Date.now();
       S.bags = {}; S.compost = 0; for (let i = 0; i < 3; i++) S.plots[i] = { seed: 'radish', t: T - 9e6 }; refresh(); document.getElementById('harvestAll').click(); o.compost = S.bags.worm === 1;
       S.plots[0] = { seed: 'corn', t: T - 5e3 }; S.plots[1] = { seed: 'corn', t: T - 5e3 }; waterAll(); o.water = S.plots[0].w === 1 && S.plots[1].w === 1;
-      const c = S.coins; feedAll('worm'); o.feed = S.plots[0].f === 'worm' && S.plots[1].f === 'worm' && S.bags.worm === 0 && S.coins < c;   // the free bag went first, then it paid for the rest
+      S.bags.worm = 2; const c = S.coins; feedAll('worm'); o.feed = S.plots[0].f === 'worm' && S.plots[1].f === 'worm' && S.bags.worm === 0 && S.coins === c;   // Feed all only uses bags you own
       S.plots[2] = { seed: 'mush', t: T - 9e5, w: 1, f: 'blood' }; const x = S.xp + S.level * 1e5; harvest(2, null, true); o.combo = S.xp + S.level * 1e5 - x === 25;
-      window.fullMoon = () => true; S.plots[3] = {}; plant(3, 'radish'); o.moon = S.plots[3].m === 1 && rate(S.plots[3]) === 1.25 && feedOpen(feed('mulch')); window.fullMoon = () => false; o.mulchOff = !feedOpen(feed('mulch'));
+      window.fullMoon = () => true; S.plots[3] = {}; plant(3, 'radish'); o.moon = S.plots[3].m === 1 && rate(S.plots[3]) === 1.25 && inSeason(feed('mulch')); window.fullMoon = () => false; o.mulchOff = !inSeason(feed('mulch'));
       S.plots[4] = { seed: 'shamb', t: T - 60e3 }; harvest(4, null, true); const z = S.horde[S.horde.length - 1]; o.name = typeof z.n === 'string' && z.n.length > 2 && !z.v; S.horde.pop();
       o.star = zStats({ id: 990, s: 'brute', v: 3 }).hp === Math.round(30 * 1.15);
       [0, 1, 2, 3, 4].forEach(i => S.plots[i] = {}); refresh(); return o; });
     ok(r.compost, 'three withered crops on the compost heap make a free bag of Worm Castings');
-    ok(r.water && r.feed, 'Water all and Feed all (free bag used first, then paid)');
+    ok(r.water && r.feed, 'Water all and Feed all (from your bags)');
     ok(r.combo, 'Well tended: water + feed gives +25% XP at harvest');
     ok(r.moon && r.mulchOff, 'full moon: planting grows 25% faster and Moonlit Mulch is in the shop only then');
     ok(r.name && r.star, 'new zombies get a name; veteran stars add 5% each'); }
+  // v22: the Market, crop upgrades, the daily streak and jobs
+  { await p.evaluate(() => { view = 'market'; setView(); S.coins = 3000; S.bones = 2; S.bags = {}; S.level = 7; refresh(); }); await p.waitForTimeout(300);
+    const r = await p.evaluate(() => { const o = {}; o.shown = /Deal of the day|Soil feeds/.test(document.getElementById('marketBody').innerText) && /Crop upgrades/.test(document.getElementById('marketBody').innerText);
+      const each = dealFeed() === feed('blood') ? 9 : 15; let c = S.coins; buyFeed('blood', 1); o.one = c - S.coins === each; c = S.coins; buyFeed('blood', 5); o.pack = c - S.coins === Math.round(each * 5 * .9) && S.bags.blood === 6;
+      const b = S.bones; buyFeed('bonemeal', 1); o.bone = S.bones === b - 1 && S.bags.bonemeal === 1;
+      c = S.coins; buyUp('corn', 'y'); o.up = c - S.coins === 90 && sellOf(seed('corn')) === 35;
+      S.plots[5] = { seed: 'corn', t: Date.now() - 20e3 }; const pr = progress(S.plots[5]); buyUp('corn', 's'); o.speed = Math.abs(progress(S.plots[5]) - pr) < .01 && cropSpeed('corn') > 1.1; S.plots[5] = {};
+      S.claimedDay = ''; o.dot = !document.getElementById('nbMarket').hidden || (hud(), !document.getElementById('nbMarket').hidden); const cc = S.coins; claimStreak(); o.streak = S.claimedDay === today() && (S.coins > cc || Object.values(S.bags).some(n => n > 0)); claimStreak();
+      o.jobs = !!S.quests && S.quests.list.length === 3 && S.quests.day === today();
+      return o; });
+    ok(r.shown, 'Market shows the daily reward, jobs, feeds and crop upgrades');
+    ok(r.one && r.pack && r.bone, 'buy a feed, a 5-pack 10% off, and bone meal for a bone');
+    ok(r.up && r.speed, 'crop upgrades: bigger harvest, and faster growth that keeps progress');
+    ok(r.streak && r.jobs, 'daily reward claims once a day; three jobs for today');
+    await p.evaluate(() => { view = 'farm'; setView(); refresh(); }); }
   await p.click('#menuBtn'); await p.waitForTimeout(650); await p.click('#exportBtn'); await p.waitForTimeout(200);
   const code = await p.evaluate(() => document.getElementById('saveCode').value); const c0 = await p.evaluate(() => S.coins);
   await p.evaluate(() => { S.coins = 1; save(); });

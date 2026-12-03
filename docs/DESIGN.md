@@ -18,6 +18,16 @@ All numbers below come straight from `game.js`. If you change them there, update
 | Gloom Plum (`egg`) | 5 | 45 | 3m 0s | 125 | +80 | 12 | 12m 0s |
 | Spook Cap (`mush`) | 7 | 80 | 5m 0s | 230 | +150 | 20 | 20m 0s |
 
+## Market (v22)
+Fourth tab (`renderMarket()`). Feeds are bought into `S.bags`; tending only *uses* bags. Prices: the feed's `coins` (bone meal: 1 bone each). A `PACK` (5) costs 10% less. `dealFeed()` picks one coin-priced, unlocked, in-season feed per day at 40% off (`DEAL_OFF` .6). Moonlit Mulch is only sold in season, but bags of it work any time.
+
+Crop upgrades (`S.up[cropId] = {y, s}`, 0 to `UP_MAX` 3): Yield ×(1 + 0.15·y) on the sell price; Speed: time ×(1 − 0.1·s). Cost `round(sell × (3 for yield, 2.4 for speed) × 2^level)`, e.g. Spook Cap yield 690 / 1380 / 2760.
+
+## Every day (v22)
+- **Streak:** `newDay()` runs on load and every 30 seconds. A new date increments `S.streak` if the last day was yesterday, otherwise resets it to 1. `STREAK` holds 7 rewards (day 7 golden: 200 coins and 3 bones), repeating. Claim once per date (`S.claimedDay`).
+- **Jobs:** `rollJobs()` picks 3 of `JOBS` with a per-date seed (`dayRand`), so they stay the same all day. Progress = the stat's growth since the day started (`base`). Rewards: 25 + 10 × level coins, the third pays 2 bags of an unlocked feed. Finishing all three: +50 coins, +2 bones.
+- The Market tab shows a dot when something can be claimed; the tab title and the app badge show the number of ready graves.
+
 ## Loot chest
 Every raid victory rolls a chest (`rollChest()`), adding the prize at once: 40% bonus coins (30 to 60% of the raid's coins), 25% 1 to 2 bones, 30% a free bag of an unlocked feed, 5% golden (the raid's coins again, plus 2 bones). Tapping the chest only reveals it.
 
@@ -39,6 +49,7 @@ A zombie keeps its feed in its save entry (`f: 'worm'` or `'bonemeal'`). A squad
 
 ### Farm extras (v21)
 - **Tend every grave** (watering-can button): Water all, and Feed all with any feed you can use. Feed all spends free bags first, then pays per grave until money runs out.
+- **Feeds come from your bag** (v22): bought in the Market; *Tend* and *Feed all* only use bags you own.
 - **Compost:** each withered crop cleared adds 1 to `S.compost`; every `COMPOST_PER_BAG` (3) turn into a free bag in `S.bags.worm`. Free bags (`S.bags[id]`) work for any feed you have unlocked, even Moonlit Mulch out of season.
 - **Well tended:** watered + fed = `COMBO_XP` (×1.25) XP at harvest.
 - **Full moon:** `fullMoon()` uses the real lunar cycle (±1.5 days of the exact full moon). A grave planted then gets `m: 1` and grows `MOON_SPEED` (×1.25) faster for that planting. `mulchSeason()` is a full moon or Halloween week (Oct 25 to Nov 1).

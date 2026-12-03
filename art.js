@@ -69,6 +69,13 @@ const ART = {
     <rect x="9" y="30" width="46" height="27" rx="3" fill="url(#ga-wd)" ${O}/><path d="M9 30 H55" stroke="#ffe58a" stroke-width="2.4" opacity=".9"/>
     <path d="M18 30 V57 M46 30 V57" stroke="url(#ga-gd)" stroke-width="5"/><rect x="26.5" y="28" width="11" height="13" rx="2" fill="url(#ga-gd)" ${O2}/><circle cx="32" cy="33.5" r="1.8" fill="${INK}"/><path d="M32 34 v3.5" stroke="${INK}" stroke-width="1.6"/>
     <path d="M13 44 h1 M50 44 h1 M13 50 h1 M50 50 h1" stroke="#3b2414" stroke-width="2" stroke-linecap="round" opacity=".5"/>${shine(15,21,4,2.6,.4,-25)}`,
+  // The Market: a wooden stall with a striped awning and sacks on the counter
+  stall: `${shadow(32,60,26,3)}<path d="M12 30 V56 M52 30 V56" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M12 30 V56 M52 30 V56" stroke="url(#ga-wd)" stroke-width="3.4" stroke-linecap="round"/>
+    <rect x="9" y="42" width="46" height="12" rx="2" fill="url(#ga-wd)" ${O}/><path d="M9 47 H55" stroke="#6b4426" stroke-width="1.4"/>
+    <path d="M17 42 q-1 -8 5 -9 q6 1 5 9Z" fill="url(#ga-br)" ${O2}/><path d="M31 42 q-1 -7 4 -8 q5 1 4 8Z" fill="url(#ga-gd)" ${O2}/><circle cx="46" cy="38" r="4.2" fill="url(#ga-or)" ${O2}/>
+    <path d="M6 22 L10 10 H54 L58 22 Z" fill="#f2ecd9" ${O}/><path d="M17 10 L15 22 M30 10 V22 M43 10 L45 22" stroke="none"/>
+    <path d="M10 10 H17 L15 22 H6Z M30 10 H40 L42 22 H30Z M54 10 L58 22 H50 L47 10Z" fill="url(#ga-rd)"/><path d="M6 22 L10 10 H54 L58 22 Z" fill="none" ${O}/>
+    <path d="M6 22 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 4 0" fill="#f2ecd9" ${O2}/>${shine(14,14,3,1.8,.5,-20)}`,
   coin: `${shadow(32,59,17,2.6)}<circle cx="32" cy="31" r="26" fill="url(#ga-gd)" ${O}/><circle cx="32" cy="31" r="20.5" fill="none" stroke="#c07f10" stroke-width="2"/>
     <path d="M24 45 V29 a8 8 0 0 1 16 0 V45 Z" fill="#e4a522" stroke="#a96c0c" stroke-width="1.6"/>
     <path d="M32 29 v10 M28 33 h8" stroke="#fff3b8" stroke-width="2.6" stroke-linecap="round"/>

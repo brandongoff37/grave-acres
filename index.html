@@ -231,6 +231,31 @@ body.fullmoon .gy-moon{display:block}
 #result p{margin:6px 0 0;font-size:13px;color:#ffffffcc;line-height:1.4}
 .loot{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .loot .chip{background:#00000047}
+/* ---------- Market ---------- */
+#marketBody h4 .mi{width:18px;height:18px;vertical-align:-3px}
+#marketBody .row .buy{display:flex;flex-direction:column;gap:6px;flex:none}
+#marketBody .row .buy button{padding:7px 10px;font-size:13px;white-space:nowrap}
+#marketBody .row.up .info{flex:1}
+#marketBody .track{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+#marketBody .track span{flex:1 1 120px;font-weight:700;color:var(--ink)}
+#marketBody .track small{flex:1 1 90px;color:var(--muted)}
+#marketBody .track button{padding:6px 10px;font-size:13px}
+.pips{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle}
+.pips i{width:9px;height:9px;border-radius:50%;background:#0000004d;box-shadow:inset 0 0 0 1.5px #ffffff33}
+.pips i.on{background:var(--gold);box-shadow:0 0 6px #ffcf4a88}
+.deal .row{box-shadow:0 0 0 2px var(--gold),0 0 18px #ffcf4a44}
+.sub{margin:6px 0 4px;font-size:13px;color:var(--muted)}
+button.wide{width:100%}
+.streak{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.streak .day{background:var(--panel);border-radius:10px;padding:5px 2px 6px;text-align:center;font-size:10px;color:var(--muted);position:relative}
+.streak .day .mi{display:block;width:26px;height:26px;margin:3px auto 0}
+.streak .day.got{opacity:.45}
+.streak .day.got::after{content:"✓";position:absolute;right:4px;top:2px;color:var(--green);font-weight:900;font-size:12px}
+.streak .day.now{box-shadow:0 0 0 2px var(--gold);color:var(--ink);opacity:1;animation:pulse 1.6s ease-in-out infinite}
+.streak .day.gold{background:linear-gradient(#5a4520,#3a2c16)}
+.row.job.done{opacity:.55}
+.row.job .gbar{margin-top:5px}
+@media (max-width:520px) and (orientation:portrait){nav button{flex-direction:column;gap:2px;font-size:12px;padding:7px 2px}}
 /* The loot chest on the victory card: it bounces until you open it, then bursts with light */
 .chest{display:flex;align-items:center;gap:8px;margin:10px auto 0;background:#0000003d;border:0;border-radius:999px;padding:6px 14px 6px 8px;font:inherit;font-weight:800;color:var(--ink);cursor:pointer}
 .chest .lid{width:44px;height:44px;display:block;animation:chestBob 1s ease-in-out infinite}
@@ -401,7 +426,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 .rotate-hint .ph{width:22px;height:14px;border:2px solid currentColor;border-radius:3px;animation:turn 2.4s ease-in-out infinite}
 @keyframes turn{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
 /* People who ask their phone for less motion keep the 3D look but nothing moves on its own */
-@media (prefers-reduced-motion:reduce){.t-logo,.t-hand,.t-star,#playBtn,.rotate-hint .ph{animation:none}#title{transition:none}#fieldWrap,.gy-tree,.plot .hs.wood,.fog>i,.wisp,.plot.fresh .hs,.ring,.u .a svg,.chest .lid,.moonchip{animation:none}.wisp{display:none}.plot .art,.plot.ready .art,.plot.warn .art,.plot.warn,.plot .wet.dry,#hordeList .zcard .e,.u.cheer .b,.stage.shake,.sheet>div,#result .card,.chip.bump,.chip.bump .mi,nav button.bump,#lvlUp .st{animation:none}#lvlUp .card{animation:lvlStill 3.2s both}.u .b{transition:none}}
+@media (prefers-reduced-motion:reduce){.t-logo,.t-hand,.t-star,#playBtn,.rotate-hint .ph{animation:none}#title{transition:none}#fieldWrap,.gy-tree,.plot .hs.wood,.fog>i,.wisp,.plot.fresh .hs,.ring,.u .a svg,.chest .lid,.moonchip,.streak .day.now{animation:none}.wisp{display:none}.plot .art,.plot.ready .art,.plot.warn .art,.plot.warn,.plot .wet.dry,#hordeList .zcard .e,.u.cheer .b,.stage.shake,.sheet>div,#result .card,.chip.bump,.chip.bump .mi,nav button.bump,#lvlUp .st{animation:none}#lvlUp .card{animation:lvlStill 3.2s both}.u .b{transition:none}}
 @keyframes lvlStill{0%,90%{opacity:1}100%{opacity:0}}
 </style>
 </head>
@@ -420,6 +445,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
     <button data-v="farm" class="on"><span class="mi" data-art="sprout"></span>Harvest<span class="nb gold" id="nbFarm" hidden></span></button>
     <button data-v="horde"><span class="mi" data-art="shamb"></span>Horde</button>
     <button data-v="raid"><span class="mi" data-art="swords"></span>Raid<span class="nb" id="nbRaid" hidden>!</span></button>
+    <button data-v="market"><span class="mi" data-art="stall"></span>Market<span class="nb" id="nbMarket" hidden>!</span></button>
   </nav>
 
   <section class="view show" id="v-farm">
@@ -434,7 +460,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
       <button id="harvestAll" class="gold">Harvest all</button>
       <span class="zoomctl"><button id="tendAllBtn" aria-label="Tend every grave: water all and feed all"><span class="mi" data-art="drop"></span></button><button id="zoomOut" aria-label="Zoom out"><span class="mi" data-art="zoomOut"></span></button><button id="zoomIn" aria-label="Zoom in"><span class="mi" data-art="zoomIn"></span></button></span>
     </div>
-    <div class="hint">Tap an open grave (<b>+</b>) to plant. Tap something growing to water it once, so it grows faster; from level 2, tap it again to add a soil feed. Harvest crops before they wither. Flashing red means hurry! Pinch or tap the magnifiers to zoom in on your graves, then drag to look around.</div>
+    <div class="hint">Tap an open grave (<b>+</b>) to plant. Tap something growing to water it once, so it grows faster; from level 2, tap it again to use a soil feed from the Market. Harvest crops before they wither. Flashing red means hurry! Pinch or tap the magnifiers to zoom in on your graves, then drag to look around.</div>
   </section>
 
   <section class="view" id="v-horde">
@@ -443,6 +469,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
     <div id="serumWrap"></div>
   </section>
 
+  <section class="view" id="v-market"><div id="marketBody"></div></section>
   <section class="view" id="v-raid">
     <div id="raidPick"></div>
     <div id="battle" style="display:none">
@@ -484,7 +511,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="lvlUp" role="status" aria-live="polite"></div>
 
-<script src="art.js?v=21"></script>
-<script src="game.js?v=21"></script>
+<script src="art.js?v=22"></script>
+<script src="game.js?v=22"></script>
 </body>
 </html>
