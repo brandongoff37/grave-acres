@@ -26,7 +26,7 @@ const { launch, GAME, OUT } = require('./browser');
   ok(await p.evaluate(() => AC.state === 'running'), 'sound wakes back up with a tap after the phone pauses it');
   await p.evaluate(() => { plant(0, 'radish'); plant(1, 'radish'); plant(2, 'shamb'); }); await p.waitForTimeout(600);
   await p.click('#goal button'); ok(await p.evaluate(() => S.goal === 1), 'goal claim');
-  await p.evaluate(() => { S.plots[0].t = Date.now() - 3600e3; S.plots[1].t = Date.now() - 280e3; refresh(); }); await p.waitForTimeout(700);
+  await p.evaluate(() => { S.plots[0].t = Date.now() - 3600e3; S.plots[1].t = Date.now() - 580e3; refresh(); }); await p.waitForTimeout(700);   // Ghost Carrots keep twice as long (cold-hardy root), 612s in all
   ok(await p.evaluate(() => plotState(S.plots[0]) === 'withered'), 'crops wither');
   ok(await p.evaluate(() => document.querySelector('#field .plot:nth-child(2)').classList.contains('warn')), 'wither warning flash');
   await shot('02-farm');
@@ -93,7 +93,8 @@ const { launch, GAME, OUT } = require('./browser');
     const rows = await p.evaluate(() => [...document.querySelectorAll('#sheetBody .row')].map(r => r.querySelector('b').firstChild.textContent.trim() + (r.querySelector('button').disabled ? ':off' : ':on')).join(','));
     ok(rows === 'Water:off,Worm Castings:on,Blood Meal:on,Bone Meal:on,Moonlit Mulch:on,Bat Guano:off', 'tend sheet: Use for bags you own, Buy (opens the Market) for the rest, locked by level (' + rows + ')');
     await p.click('#sheetBody .row:nth-of-type(3) button'); await p.waitForTimeout(250);
-    ok(await p.evaluate(p0 => S.plots[2].f === 'blood' && S.coins === 500 && S.bags.blood === 0 && Math.abs(progress(S.plots[2]) - p0) < .01 && Math.abs(rate(S.plots[2]) - 2.16) < .001 && !!document.querySelector('#field .plot:nth-child(3) .feed svg'), pr0), 'blood meal: a bag used up, progress kept, grows faster, sack shown on the grave');
+    // progress keeps growing in real time while the test taps (about 0.01); a reset or jump would be 0.25 or more
+    ok(await p.evaluate(p0 => S.plots[2].f === 'blood' && S.coins === 500 && S.bags.blood === 0 && Math.abs(progress(S.plots[2]) - p0) < .02 && Math.abs(rate(S.plots[2]) - 2.16) < .001 && !!document.querySelector('#field .plot:nth-child(3) .feed svg'), pr0), 'blood meal: a bag used up, progress kept, grows faster, sack shown on the grave');
     ok(await p.evaluate(() => { feedGrave(2, 'worm'); return S.plots[2].f === 'blood' && S.bags.worm === 1; }), 'only one soil feed per grave');
     ok(await p.evaluate(() => { S.plots[4] = { seed: 'mush', t: Date.now() - 400e3, f: 'bonemeal' }; const c = S.coins; harvest(4, null, true); return S.coins - c === 345; }), 'bone meal: crop sells for 50% more');
     ok(await p.evaluate(() => { S.plots[4] = { seed: 'corn', t: Date.now() - 645e3, f: 'worm' }; const a = plotState(S.plots[4]); S.plots[4].f = undefined; const b = plotState(S.plots[4]); S.plots[4] = {}; return a === 'ready' && b === 'withered'; }), 'worm castings: ripe crop lasts longer before withering');
@@ -139,6 +140,53 @@ const { launch, GAME, OUT } = require('./browser');
   await p.reload(); await p.waitForTimeout(800);
   ok(await p.evaluate(() => S.musicVol === 0.6 && S.sfxVol === 0.8), 'old save gets default volumes');
   ok(await p.evaluate(() => S.beaten[0] === 1 && S.plots.length === 20 && S.stats.planted === 0), 'old save migrates');
+  // ---- v24: new crops and zombies, and every crop's real-garden trait ----
+  if (await p.evaluate(() => !document.getElementById('title').hidden)) { await p.click('#playBtn'); await p.waitForTimeout(700); }
+  await p.evaluate(() => { closeSheet(); S.level = 10; S.coins = 1e6; S.horde = []; S.up = {}; S.bags = {}; S.plots = Array.from({ length: 20 }, () => ({})); save(); refresh(); });
+  ok(await p.evaluate(() => { const c = SEEDS.filter(s => s.type === 'crop'), z = SEEDS.filter(s => s.type === 'zom');
+    return c.length === 9 && z.length === 7 && c.every(s => s.trait && s.traitTxt) && ['moonfl', 'pepper', 'trap', 'lily', 'moss', 'spore'].every(k => /^<svg/.test(art(k)) && art(k).length > 400) && new Set(SEEDS.map(s => s.id)).size === SEEDS.length; }), 'nine crops (each with a garden trait) and seven zombies, all drawn');
+  // Ripe = planted (time + a little) seconds ago, with no water or feed
+  const ripe = 'const ripe=(i,id)=>{S.plots[i]={seed:id,t:Date.now()-(seed(id).time+2)*1000}};';
+  ok(await p.evaluate(() => keepFor({ seed: 'radish' }) === 2 * witherWindow(seed('radish')) && keepFor({ seed: 'corn' }) === witherWindow(seed('corn'))), 'Ghost Carrot: lasts twice as long before it withers');
+  ok(await p.evaluate(new Function(ripe + `for(let i=0;i<5;i++)ripe(i,'corn');const c0=S.coins;harvest(0,null,true);const one=S.coins-c0;
+    const c1=S.coins;S.plots=Array.from({length:20},()=>({}));for(let i=0;i<10;i++)ripe(i,'corn');refresh();$('harvestAll').onclick();const all=S.coins-c1;
+    S.plots=Array.from({length:20},()=>({}));ripe(0,'corn');const c2=S.coins;harvest(0,null,true);const alone=S.coins-c2;
+    return {ok:one===Math.round(30*1.2)&&all===10*Math.round(30*1.4)&&alone===30,one,all,alone}`)).then(r => r.ok ? true : (console.log(r), false)), 'Moon Corn: +5% per other corn (capped at +40%), and Harvest all pays every ear the same');
+  ok(await p.evaluate(new Function(ripe + `const real=Date.prototype.getHours;let out={};
+    try{for(const h of [23,14]){Date.prototype.getHours=()=>h;S.plots=Array.from({length:20},()=>({}));ripe(0,'moonfl');const c=S.coins;harvest(0,null,true);out[h]=S.coins-c}}finally{Date.prototype.getHours=real}
+    return out[23]===63&&out[14]===42`)), 'Moonflower: sells 50% more when picked at night');
+  ok(await p.evaluate(() => { S.plots = Array.from({ length: 20 }, () => ({})); plant(0, 'pump'); const lone = S.plots[0].sis; plant(1, 'corn'); plant(2, 'pump');
+    const a = S.plots[0], b = S.plots[2]; return !lone && b.sis === 1 && Math.abs(rate(b) / rate(a) - 1.25) < 1e-9; }), 'Grin Gourd: planted beside Moon Corn grows 25% faster (Three Sisters)');
+  ok(await p.evaluate(new Function(ripe + `S.plots=Array.from({length:20},()=>({}));ripe(0,'egg');let c=S.coins;harvest(0,null,true);const plain=S.coins-c;
+    ripe(0,'egg');S.plots[5]={seed:'moonfl',t:Date.now()};c=S.coins;harvest(0,null,true);const moth=S.coins-c;return plain===125&&moth===Math.round(125*1.25)`)), 'Gloom Plum: +25% while a Moonflower grows in the graveyard');
+  ok(await p.evaluate(() => { S.plots = Array.from({ length: 20 }, () => ({})); plant(0, 'trap'); delete S.plots[0].m; S.bags = { blood: 3, worm: 3 }; const t = S.plots[0], speed = rate(t);
+    feedGrave(0, 'blood'); feedAll('blood'); feedAll('worm'); tendSheet(0); const sheet = document.getElementById('sheet').innerText; closeSheet();
+    return !t.f && S.bags.blood === 3 && S.bags.worm === 3 && Math.abs(speed / cropSpeed('trap') - BLOOD_SPEED) < 1e-9 && /Carnivorous/.test(sheet) && !/Worm Castings|Blood Meal \(/.test(sheet) && !/Soil feeds ·|<h4>Soil/.test(document.getElementById('sheetBody').innerHTML); }), 'Venus Snaptrap: always grows as if fed Blood Meal, and no bags are wasted on it');
+  ok(await p.evaluate(new Function(ripe + `const real=Math.random;let spread,none;
+    try{Math.random=()=>0;S.plots=Array.from({length:20},()=>({}));ripe(0,'mush');harvest(0,null,true);spread=S.plots.filter(q=>q.seed==='mush').length;
+      S.plots=Array.from({length:20},()=>({seed:'radish',t:Date.now()}));ripe(0,'mush');harvest(0,null,true);none=S.plots.filter(q=>q.seed==='mush').length}finally{Math.random=real}
+    return spread===1&&none===0&&S.plots[0].seed===undefined`)), 'Spook Cap: mycelium sends up a free Spook Cap in an empty grave (and never overwrites a crop)');
+  ok(await p.evaluate(new Function(ripe + `const real=Math.random;let bloom,plain;
+    try{S.plots=Array.from({length:20},()=>({}));Math.random=()=>0;ripe(0,'lily');let c=S.coins;harvest(0,null,true);bloom=S.coins-c;
+      Math.random=()=>.99;ripe(0,'lily');c=S.coins;harvest(0,null,true);plain=S.coins-c}finally{Math.random=real}
+    return bloom===420*5&&plain===420`)), 'Corpse Lily: a rare bloom sells for 5×');
+  ok(await p.evaluate(() => { S.horde = []; S.plots = Array.from({ length: 20 }, (q, i) => i < 4 ? { seed: 'pepper', t: Date.now() } : {}); S.plots[4] = { seed: 'corn', t: Date.now() };
+    for (let k = 0; k < 3; k++) resolveMob(true); closeSheet(); return S.plots.filter(q => q.seed === 'pepper').length === 4 && !S.plots[4].seed; }), 'Ghost Pepper: torch mobs never trample it (they still trample other crops)');
+  ok(await p.evaluate(() => { let heals = 0, splash = 0, bad = 0;
+    for (let n = 0; n < 40; n++) { const mine = [makeZ({ id: 1, s: 'moss' }, 0), makeZ({ id: 2, s: 'spore' }, 1)], foes = [makeFoe(['knight', 7, 30], 0), makeFoe(['guard', 5, 20], 1), makeFoe(['farmer', 3, 12], 2)];
+      const r = simulate(mine, foes); for (const st of r.steps) { if (st.kind === 'heal' && st.a[1] === 0 && st.a[0] === 'm') heals++; if (st.kind === 'splash') { splash++; if (st.t[0] !== 'f') bad++; } } }
+    return heals > 0 && splash > 0 && !bad && unitPower(4, 34, { regen: 3 }) > unitPower(4, 34) && unitPower(11, 26, { splash: .5 }) > unitPower(11, 26); }), 'Mossback heals each turn and Sporeling spores splash a second foe');
+  // Watch a fight with both new zombies all the way through: no errors, and it finishes
+  await p.evaluate(() => { S.horde = [{ id: 901, s: 'moss', n: 'Mossy' }, { id: 902, s: 'spore', n: 'Fungus' }]; S.beaten = S.beaten || []; save(); });
+  await p.tap('nav button[data-v=raid]'); await p.waitForTimeout(300);
+  await p.evaluate(() => { squadSel = [901, 902]; raid(1); });
+  await p.waitForTimeout(2500);
+  ok(await p.evaluate(() => fighting || battleOpen), 'a fight with Mossback and Sporeling plays out');
+  await p.evaluate(() => { if (battleSkip) battleSkip(); }); await p.waitForTimeout(600);
+  await p.evaluate(() => { const d = document.getElementById('battleDone'); if (d && d.offsetParent) d.click(); });
+  await p.tap('nav button[data-v=farm]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => { S.plots = Array.from({ length: 20 }, () => ({})); refresh(); seedPicker(0); const t = document.getElementById('sheet').innerText; closeSheet();
+    return /Wind-pollinated/.test(t) && /Night bloomer/.test(t) && /Carnivorous/.test(t) && /Photosynthesis/.test(t) && /Spores/.test(t); }), 'seed list explains every trait and ability');
   // The version numbers in index.html and sw.js must agree, or phones keep serving the old files
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);

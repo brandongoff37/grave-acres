@@ -27,6 +27,9 @@ for game art, so the game stays tiny, sharp at any size, and works offline.
 ## Graveyard pieces
 Headstones are drawn standing on the bottom edge of the canvas so they sit on the dirt: `stone0` and `stone2` are carved stone, `wood0` and `wood2` are the same shapes in weathered planks (`ga-ow`), and `garg0` and `garg1` are gargoyles on plinths. No crosses. Which grave gets which is the `HEADSTONES` list in `game.js`; wooden ones rock in the wind. `dirt` is a zombie seed stirring, `weeds` covers locked plots, and `fence`, `gate`, `tree` and `pillar` are the scenery. `fence` is used as a repeating background, so it uses flat colors (no shared gradients) and its rails run edge to edge. `pillar` is a stone pillar in the gate's stone (`ga-ts`) with a small lantern on top; its light sits in a `<g class="lit">` group so CSS flickers only the light, not the stone.
 
+## Crops and zombies added in v24
+`moonfl` (pale trumpet bloom on a twining vine), `pepper` (wrinkled red pod with heat waves), `trap` (two-lobed snapping trap with bristle teeth), `lily` (ruffled maroon bloom around a tall pale spike, with a couple of flies), `moss` (big zombie with moss over its head and shoulders) and `spore` (olive-skinned zombie with orange mushroom caps and drifting spores). All original, in the house style: ink outlines, shared gradients, glow ellipse behind crops, cute faces. Note that the art key `moon` is the moon icon, which is why Moonflower's id is `moonfl`.
+
 ## Soil feeds
 `worm`, `blood`, `bonemeal` and `guano` are burlap feed sacks drawn with the shared `sack(mark)` helper: tied neck with twine, cream label, and a mark on the label (worm, blood drop, bone, bat). They show on the Tend sheet and, small, on a fed grave.
 

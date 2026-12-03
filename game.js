@@ -2,17 +2,24 @@
 'use strict';
 
 // ================= Data =================
+// Every crop has a trait based on a real garden fact (shown in the seed list); the rules for each are in the Farm section.
 const SEEDS = [
-  {id:'radish', type:'crop', name:'Ghost Carrot', cost:5,  time:12,  sell:12,  xp:2,  lvl:1},
-  {id:'corn',   type:'crop', name:'Moon Corn',    cost:12, time:27,  sell:30,  xp:4,  lvl:1},
-  {id:'pump',   type:'crop', name:'Grin Gourd',   cost:25, time:54,  sell:65,  xp:7,  lvl:3},
-  {id:'egg',    type:'crop', name:'Gloom Plum',   cost:45, time:108, sell:125, xp:12, lvl:5},
-  {id:'mush',   type:'crop', name:'Spook Cap',    cost:80, time:180, sell:230, xp:20, lvl:7},
+  {id:'radish', type:'crop', name:'Ghost Carrot', cost:5,  time:12,  sell:12,  xp:2,  lvl:1, trait:'Cold-hardy root', traitTxt:'Carrots keep for weeks in cool ground: ripe Ghost Carrots last twice as long before they wither.'},
+  {id:'corn',   type:'crop', name:'Moon Corn',    cost:12, time:27,  sell:30,  xp:4,  lvl:1, trait:'Wind-pollinated', traitTxt:'Corn pollen rides the wind, so corn does best in a crowd: +5% for every other Moon Corn in your graveyard (up to +40%).'},
+  {id:'moonfl', type:'crop', name:'Moonflower',   cost:18, time:40,  sell:42,  xp:5,  lvl:2, trait:'Night bloomer', traitTxt:'Moonflowers open at dusk and close by morning: harvested between 8 pm and 6 am, they sell for 50% more.'},
+  {id:'pump',   type:'crop', name:'Grin Gourd',   cost:25, time:54,  sell:65,  xp:7,  lvl:3, trait:'Three Sisters', traitTxt:'Squash has been grown alongside corn for centuries: planted while Moon Corn is in your graveyard, it grows 25% faster.'},
+  {id:'pepper', type:'crop', name:'Ghost Pepper', cost:35, time:75,  sell:95,  xp:9,  lvl:4, trait:'Capsaicin', traitTxt:'The burn in hot peppers drives off mammals (birds can\'t taste it and spread the seeds): torch mobs won\'t trample a Ghost Pepper.'},
+  {id:'egg',    type:'crop', name:'Gloom Plum',   cost:45, time:108, sell:125, xp:12, lvl:5, trait:'Pollinator buddy', traitTxt:'Fruit sets better when pollinators are around, and Moonflowers draw big night-flying sphinx moths: +25% while a Moonflower is in your graveyard.'},
+  {id:'trap',   type:'crop', name:'Venus Snaptrap',cost:60,time:190, sell:160, xp:15, lvl:6, trait:'Carnivorous', traitTxt:'Grows in poor bog soil and catches bugs for its nitrogen (real fertilizer burns its roots): always grows as if fed Blood Meal, and soil feeds can\'t be used on it.'},
+  {id:'mush',   type:'crop', name:'Spook Cap',    cost:80, time:180, sell:230, xp:20, lvl:7, trait:'Mycelium', traitTxt:'A mushroom is just the fruit of a fungus spreading underground: 1 in 4 Spook Caps sends up a free Spook Cap in an empty grave when harvested.'},
+  {id:'lily',   type:'crop', name:'Corpse Lily',  cost:150,time:360, sell:420, xp:35, lvl:9, trait:'Rare bloom', traitTxt:'Corpse flowers bloom only once every few years, smelling of rot to lure carrion beetles: 1 in 10 harvests blooms and sells for 5×.'},
   {id:'shamb',  type:'zom', name:'Shambler',    cost:20,  time:40,  atk:3,  hp:13, xp:5,  lvl:1, sell:8,  ab:null,          abName:'Steady', abTxt:'Cheap and reliable'},
   {id:'sprint', type:'zom', name:'Dasher',      cost:45,  time:75,  atk:5,  hp:9,  xp:8,  lvl:2, sell:18, ab:{quick:.35},   abName:'Quick',  abTxt:'35% chance to strike twice'},
   {id:'brute',  type:'zom', name:'Lugnut',      cost:90,  time:150, atk:5,  hp:30, xp:14, lvl:4, sell:35, ab:{armor:2},     abName:'Tough',  abTxt:'Takes 2 less damage from every hit'},
+  {id:'moss',   type:'zom', name:'Mossback',    cost:110, time:180, atk:5,  hp:34, xp:16, lvl:5, sell:45, ab:{regen:3},     abName:'Photosynthesis', abTxt:'The moss on its back turns light into food: heals 3 health at the start of each turn'},
   {id:'mummy',  type:'zom', name:'Wrapster',    cost:140, time:220, atk:7,  hp:24, xp:20, lvl:6, sell:55, ab:{stun:.3},     abName:'Wrap',   abTxt:'30% chance to wrap up its target so it loses a turn'},
   {id:'vamp',   type:'zom', name:'Night Count', cost:220, time:320, atk:11, hp:28, xp:30, lvl:8, sell:90, ab:{drain:.5},    abName:'Drain',  abTxt:'Heals half the damage it deals'},
+  {id:'spore',  type:'zom', name:'Sporeling',   cost:240, time:340, atk:12, hp:28, xp:34, lvl:9, sell:100,ab:{splash:.5},   abName:'Spores', abTxt:'Like a real body-snatching fungus, its spores drift: each hit also lands half damage on a second townsperson'},
 ];
 const FOES = {
   farmer:   {name:'Farmer',        ab:{rally:1},             abName:'Rally',        abTxt:'When knocked down, the other townsfolk get +1 attack'},
@@ -95,7 +102,7 @@ const NAME_B=['do','elda','bert','ina','ox','ly','rick','ette','us','agh','wick'
 const zName = () => NAME_A[Math.floor(Math.random()*NAME_A.length)]+NAME_B[Math.floor(Math.random()*NAME_B.length)];
 const STAR_MAX=3, STAR_BOOST=.05;   // veteran stars: earned by surviving a won fight, +5% attack and health each
 function fresh(){return {coins:50,bones:0,level:1,xp:0,plots:Array.from({length:20},(_,i)=>i<8?{}:null),horde:[],beaten:{},zid:1,goal:0,sound:true,musicVol:.6,sfxVol:.8,fast:false,
-  bags:{},compost:0,up:{},streak:0,streakDay:'',claimedDay:'',quests:null,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0}}}
+  bags:{},compost:0,up:{},streak:0,streakDay:'',claimedDay:'',quests:null,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0,blooms:0,spread:0}}}
 let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.plots))S=fresh();
 (function migrate(){
@@ -104,6 +111,7 @@ if(!S||!Array.isArray(S.plots))S=fresh();
   for(const k of Object.keys(f.stats)) if(S.stats[k]===undefined) S.stats[k]=0;
   while(S.plots.length<20)S.plots.push(null);
   S.plots=S.plots.map(p=>p&&p.seed&&!SEEDS.some(s=>s.id===p.seed)?{}:p);
+  S.plots.forEach(p=>{if(!p)return;if(p.seed!=='pump')delete p.sis;if(p.seed==='trap')delete p.f});   // trait flags only where they belong
   S.horde=(S.horde||[]).filter(z=>SEEDS.some(s=>s.id===z.s));
   // Names go on screen, so only plain letters are kept (a damaged or doctored save code gets a fresh name)
   S.horde.forEach(z=>{if(typeof z.n!=='string'||!/^[A-Za-z' -]{1,20}$/.test(z.n))z.n=zName();z.v=Math.min(STAR_MAX,Math.max(0,Math.floor(+z.v||0)))});   // older zombies get their names now
@@ -285,8 +293,24 @@ const hudSeen={};
 $('moonChip').onclick=()=>toast('Full moon! Anything planted under it grows 25% faster, and Moonlit Mulch is in the shop until it wanes.');
 
 // ================= Farm =================
-const rate = p => cropSpeed(p.seed)*(p.w?WATER:1)*(p.f==='blood'?BLOOD_SPEED:p.f==='mulch'?MULCH_SPEED:1)*(p.m?MOON_SPEED:1);   // p.m: planted under a full moon
-const keepFor = p => witherWindow(seed(p.seed))*(p.f==='worm'?WORM_KEEP:1);   // how long a ripe crop in this grave lasts
+// Crop traits (see SEEDS): the numbers
+const CARROT_KEEP=2, CORN_EACH=.05, CORN_MAX=.4, MOONFL_NIGHT=1.5, SISTERS_SPEED=1.25, MOTH_SELL=1.25, MYCELIUM=.25, BLOOM_CHANCE=.1, BLOOM_SELL=5;
+const isNight = (d=new Date()) => {const h=d.getHours();return h>=20||h<6};   // 8 pm to 6 am, the player's own clock
+const inYard = (id,skip) => S.plots.filter((q,j)=>j!==skip&&q&&q.seed===id&&plotState(q)!=='withered').length;
+// How much a harvested crop sells for because of its trait (plot index i)
+// During "Harvest all" the yard is counted once before anything is dug up, so the order of harvesting doesn't matter
+let yardSnap=null,bloomToastAt=0;
+const yardCount = (id,i) => yardSnap?yardSnap[id]-(S.plots[i]&&S.plots[i].seed===id?1:0):inYard(id,i);
+function traitSell(p,i){
+  if(p.seed==='corn')return 1+Math.min(CORN_MAX,CORN_EACH*yardCount('corn',i));
+  if(p.seed==='moonfl')return isNight()?MOONFL_NIGHT:1;
+  if(p.seed==='egg')return yardCount('moonfl',i)?MOTH_SELL:1;
+  return 1;
+}
+// Facts decided when something is planted (they stay with that planting)
+function plantFlags(id,i){const f={};if(fullMoon())f.m=1;if(id==='pump'&&inYard('corn',i))f.sis=1;return f}
+const rate = p => (p.seed==='trap'?BLOOD_SPEED:1)*(p.sis?SISTERS_SPEED:1)*cropSpeed(p.seed)*(p.w?WATER:1)*(p.f==='blood'?BLOOD_SPEED:p.f==='mulch'?MULCH_SPEED:1)*(p.m?MOON_SPEED:1);   // p.m: planted under a full moon
+const keepFor = p => witherWindow(seed(p.seed))*(p.f==='worm'?WORM_KEEP:1)*(p.seed==='radish'?CARROT_KEEP:1);   // how long a ripe crop in this grave lasts
 const elapsed = p => (Date.now()-p.t)/1000*rate(p);
 const readyAt = p => p.t + seed(p.seed).time/rate(p)*1000;
 function plotState(p){
@@ -462,10 +486,16 @@ function tapPlot(i,el){
 function harvest(i,el,quiet){
   const p=S.plots[i];const s=seed(p.seed);
   if(s.type==='crop'){
-    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(sellOf(s)*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1))*n;
+    const bloom=p.seed==='lily'&&Math.random()<BLOOM_CHANCE;
+    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(sellOf(s)*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1)*traitSell(p,i)*(bloom?BLOOM_SELL:1))*n;
+    if(bloom){S.stats.blooms=(S.stats.blooms||0)+1;if(Date.now()-bloomToastAt>2000){bloomToastAt=Date.now();toast('A Corpse Lily bloomed! What a smell… +'+coins+' coins')}}   // one message, even during Harvest all
     S.coins+=coins;gainXP(Math.round(s.xp*n*combo(p)));S.stats.harvests++;if(dbl)S.stats.doubles++;
-    if(el){floatAt(el,(dbl?'×2 ':'')+'+'+coins+mi('coin'));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(5,n+Math.floor(coins/60)))}
+    const tb=traitSell(p,i),why=bloom?'In bloom! ×5':tb>1?s.trait+' +'+Math.round((tb-1)*100)+'%':'';   // tell the player when a trait paid off
+    if(el){floatAt(el,(dbl?'×2 ':'')+'+'+coins+mi('coin')+(why?'<small>'+why+'</small>':''));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(5,n+Math.floor(coins/60)))}
     if(!quiet){sfx.coin();if(dbl)toast('Double harvest! The bat guano paid off: +'+coins+' coins')}
+    // Mycelium: the fungus spreads to an empty grave
+    if(p.seed==='mush'&&Math.random()<MYCELIUM){const empty=S.plots.map((q,j)=>q&&!q.seed&&j!==i?j:-1).filter(j=>j>=0);
+      if(empty.length){const j=pick(empty);S.plots[j]=Object.assign({seed:'mush',t:Date.now()},plantFlags('mush',j));S.stats.spread=(S.stats.spread||0)+1;if(!quiet)toast('Mycelium spread! A free Spook Cap popped up in another grave');const fl=$('field');if(fl&&fl.children[j])floatAt(fl.children[j],mi('mush'))}}
   }
   else{
     if(S.horde.length>=hordeCap()){if(!quiet){toast('Your horde is full ('+hordeCap()+'). Raid a town or release a zombie.');sfx.bad()}return false}
@@ -498,13 +528,14 @@ function tendSheet(i){
   const p=S.plots[i];if(!p||plotState(p)!=='grow')return;
   const s=seed(p.seed),fd=feed(p.f);
   openSheet('<h3>'+mi(s.id)+'Tend this '+s.name+'</h3>'+
-    '<p style="margin:0 0 8px">Ready in <b style="color:var(--ink)">'+fmt(remaining(p))+'</b>'+(p.m?' · '+mi('moon')+' planted under the full moon':'')+'. Each grave takes water once and one soil feed per planting.</p>'+
+    '<p style="margin:0 0 8px">Ready in <b style="color:var(--ink)">'+fmt(remaining(p))+'</b>'+(p.m?' · '+mi('moon')+' planted under the full moon':'')+(p.sis?' · '+mi('corn')+' growing beside Moon Corn (Three Sisters)':'')+'. Each grave takes water once and one soil feed per planting.</p>'+
+    (s.trait&&p.seed!=='trap'?'<p style="margin:0 0 8px"><span class="ab trait">'+s.trait+'</span> '+s.traitTxt+'</p>':'')+
     '<div class="row"><div class="em">'+art('drop')+'</div><div class="info"><b>Water</b>Grows 35% faster. Free.</div><button disabled>'+(p.w?'Watered':'Water')+'</button></div>'+
-    '<h4>Soil feeds'+(fd?' · this grave has '+fd.name:'')+'</h4>'+feedRows(f=>'feedGrave('+i+',\''+f.id+'\')',!!fd,fd&&fd.id)+comboNote+
+    (p.seed==='trap'?'<p style="margin:8px 0">'+mi('trap')+' <b>Carnivorous:</b> the Snaptrap catches its own food, so it already grows as if fed Blood Meal. Soil feeds would burn its roots, so they can\'t be used on it.</p>':'<h4>Soil feeds'+(fd?' · this grave has '+fd.name:'')+'</h4>'+feedRows(f=>'feedGrave('+i+',\''+f.id+'\')',!!fd,fd&&fd.id)+comboNote)+
     '<button style="width:100%;margin-top:8px" onclick="closeSheet()">Done</button>');
 }
 function feedGrave(i,id){
-  const p=S.plots[i],f=feed(id);if(!p||!f||p.f||!feedOpen(f)||!canPay(f)||plotState(p)!=='grow')return;
+  const p=S.plots[i],f=feed(id);if(!p||!f||p.f||p.seed==='trap'||!feedOpen(f)||!canPay(f)||plotState(p)!=='grow')return;
   if(!payFeed(f))return;
   regrow(p,()=>{p.f=id});S.stats.fed++;
   closeSheet();const el=$('field').children[i];if(el)floatAt(el,mi(id));sfx.plant();buzz(10);toast(f.name+' worked into the soil'+(p.w?' · Well tended!':''));save();refresh();
@@ -512,7 +543,7 @@ function feedGrave(i,id){
 // ---- Tend every grave at once ----
 const growing = () => S.plots.map((p,i)=>p&&plotState(p)==='grow'?i:-1).filter(i=>i>=0);
 function tendAll(){
-  const g=growing(),dry=g.filter(i=>!S.plots[i].w),unfed=g.filter(i=>!S.plots[i].f);
+  const g=growing(),dry=g.filter(i=>!S.plots[i].w),unfed=g.filter(i=>!S.plots[i].f&&S.plots[i].seed!=='trap');   // Snaptraps feed themselves
   openSheet('<h3>'+mi('drop')+'Tend every grave</h3>'+
     '<p style="margin:0 0 8px">'+g.length+' grave'+(g.length===1?'':'s')+' growing · '+dry.length+' dry · '+unfed.length+' without a feed.</p>'+
     '<div class="row"><div class="em">'+art('drop')+'</div><div class="info"><b>Water all</b>Every dry grave grows 35% faster. Free.</div><button class="gold" '+(dry.length?'':'disabled')+' onclick="waterAll()">Water '+dry.length+'</button></div>'+
@@ -530,14 +561,15 @@ function waterAll(){
 }
 function feedAll(id){
   const f=feed(id);if(!f||!feedOpen(f))return;let n=0;const fl=$('field');
-  for(const i of growing()){const p=S.plots[i];if(p.f)continue;if(!payFeed(f))break;regrow(p,()=>{p.f=id});n++;S.stats.fed++;floatAt(fl.children[i],mi(id))}
+  for(const i of growing()){const p=S.plots[i];if(p.f||p.seed==='trap')continue;if(!payFeed(f))break;regrow(p,()=>{p.f=id});n++;S.stats.fed++;floatAt(fl.children[i],mi(id))}
   closeSheet();if(n){sfx.plant();buzz(10);toast(f.name+' worked into '+n+' grave'+(n>1?'s':''))}save();refresh();
 }
 // Withered crops go on the compost heap; every few make a free bag of Worm Castings. Returns how many bags were made.
 function compost(n){if(!n)return 0;S.stats.withered+=n;S.compost+=n;let made=0;while(S.compost>=COMPOST_PER_BAG){S.compost-=COMPOST_PER_BAG;S.bags.worm=bags('worm')+1;made++}return made}
 $('harvestAll').onclick=()=>{
   let n=0,blocked=0,cleared=0;const f=$('field');
-  S.plots.forEach((p,i)=>{const st=plotState(p);if(st==='ready'){if(harvest(i,f.children[i],true))n++;else blocked++}else if(st==='withered'){S.plots[i]={};cleared++}});const bags=compost(cleared);
+  yardSnap={corn:inYard('corn',-1),moonfl:inYard('moonfl',-1)};
+  try{S.plots.forEach((p,i)=>{const st=plotState(p);if(st==='ready'){if(harvest(i,f.children[i],true))n++;else blocked++}else if(st==='withered'){S.plots[i]={};cleared++}})}finally{yardSnap=null}const bags=compost(cleared);
   if(n)sfx.coin();
   const parts=[];if(n)parts.push('Harvested '+n);if(cleared)parts.push('composted '+cleared+' withered'+(bags?' (+'+bags+' free Worm Castings)':''));if(blocked)parts.push(blocked+' zombie'+(blocked>1?'s':'')+' left in the ground (horde full)');
   if(parts.length){const m=parts.join(' · ');toast(m[0].toUpperCase()+m.slice(1))}
@@ -550,18 +582,18 @@ function seedPicker(i){
     SEEDS.filter(s=>s.type===t).map(s=>{
       const lock=S.level<s.lvl;const afford=S.coins>=s.cost;
       return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(s.id)+'</div><div class="info"><b>'+s.name+'</b>'+
-        (lock?'Unlocks at level '+s.lvl:fmt(Math.round(s.time/cropSpeed(s.id)))+(s.type==='crop'?' · sells for '+sellOf(s)+' · profit +'+(sellOf(s)-s.cost)+(upOf(s.id).y||upOf(s.id).s?' '+mi('star')+'upgraded':'')+'<br>Withers '+fmt(witherWindow(s))+' after ripening':' · attack '+s.atk+' · health '+s.hp+'<br><span class="ab">'+s.abName+'</span> '+s.abTxt))+
+        (lock?'Unlocks at level '+s.lvl:fmt(Math.round(s.time/cropSpeed(s.id)))+(s.type==='crop'?' · sells for '+sellOf(s)+' · profit +'+(sellOf(s)-s.cost)+(upOf(s.id).y||upOf(s.id).s?' '+mi('star')+'upgraded':'')+(s.trait?'<br><span class="ab trait">'+s.trait+'</span> '+s.traitTxt:'')+'<br>Withers '+fmt(keepFor({seed:s.id}))+' after ripening':' · attack '+s.atk+' · health '+s.hp+'<br><span class="ab">'+s.abName+'</span> '+s.abTxt))+
         (!lock&&empties>1&&S.coins>=s.cost*2?'<br><button class="mini" onclick="plantAll(\''+s.id+'\')">Plant '+Math.min(empties,Math.floor(S.coins/s.cost))+' at once · '+Math.min(empties,Math.floor(S.coins/s.cost))*s.cost+' coins</button>':'')+
         '</div><button '+(lock||!afford?'disabled':'')+' onclick="plant('+i+',\''+s.id+'\')">'+mi('coin')+' '+s.cost+'</button></div>'}).join('')).join('');
   openSheet('<h3>'+mi('sprout')+'Plant in this grave</h3>'+rows);
 }
 function plant(i,id){
   const s=seed(id);if(S.coins<s.cost)return;
-  S.coins-=s.cost;S.plots[i]=Object.assign({seed:id,t:Date.now()},fullMoon()?{m:1}:{});S.stats.planted++;closeSheet();sfx.plant();buzz(10);save();refresh();
+  S.coins-=s.cost;S.plots[i]=Object.assign({seed:id,t:Date.now()},plantFlags(id,i));S.stats.planted++;closeSheet();sfx.plant();buzz(10);save();refresh();
 }
 function plantAll(id){
   const s=seed(id);let n=0;
-  const moon=fullMoon();S.plots.forEach((p,i)=>{if(p&&!p.seed&&S.coins>=s.cost){S.coins-=s.cost;S.plots[i]=Object.assign({seed:id,t:Date.now()},moon?{m:1}:{});n++}});
+  S.plots.forEach((p,i)=>{if(p&&!p.seed&&S.coins>=s.cost){S.coins-=s.cost;S.plots[i]=Object.assign({seed:id,t:Date.now()},plantFlags(id,i));n++}});
   S.stats.planted+=n;closeSheet();sfx.plant();toast('Planted '+n+' '+s.name+(n>1?'s':''));save();refresh();
 }
 
@@ -695,7 +727,7 @@ const n1 = n => String(Math.round(n*10)/10);   // 5.5, but 6 rather than 6.0
 // Bone meal's +10% attack stays exact: rounding 5.5 up to 6 would make it +20%
 function zStats(z){const s=seed(z.s);const m=z.mut?1.5:1,v=1+STAR_BOOST*(z.v||0);return{atk:Math.round(s.atk*m)*(z.f==='bonemeal'?FED_BOOST:1)*v,hp:Math.round(s.hp*m*(z.f==='worm'?FED_BOOST:1)*v),name:s.name,nick:z.n||s.name,ab:s.ab,abName:s.abName}}
 const stars = z => z.v?'<span class="stars" aria-label="'+z.v+' veteran star'+(z.v>1?'s':'')+'">'+'★'.repeat(z.v)+'</span>':'';
-function unitPower(atk,hp,ab){ab=ab||{};return atk*2*(1+(ab.quick||0))*(1+(ab.crit||0))*(ab.cleave?1.6:1)+hp/2*(1+(ab.armor||0)*.18)+(ab.drain?atk*.6:0)+(ab.stun?atk*.8:0)+(ab.heal?ab.heal*1.2:0)+(ab.rally?3:0)+(ab.shield?atk*.8+2:0)+(ab.backup?12:0)+(ab.taunt?4:0)}
+function unitPower(atk,hp,ab){ab=ab||{};return atk*2*(1+(ab.quick||0))*(1+(ab.crit||0))*(ab.cleave?1.6:1)*(1+(ab.splash||0)*.7)+hp/2*(1+(ab.armor||0)*.18)+(ab.drain?atk*.6:0)+(ab.stun?atk*.8:0)+(ab.heal?ab.heal*1.2:0)+(ab.regen?ab.regen*4:0)+(ab.rally?3:0)+(ab.shield?atk*.8+2:0)+(ab.backup?12:0)+(ab.taunt?4:0)}
 const zPower = z => {const s=zStats(z);return unitPower(s.atk,s.hp,s.ab)};
 const power = list => list.reduce((a,z)=>a+zPower(z),0);
 const strongest = n => [...S.horde].sort((a,b)=>zPower(b)-zPower(a)).slice(0,n);
@@ -738,6 +770,7 @@ function simulate(mine,foes){
       if(!them.some(alive))break;
       if(a.stunned){a.stunned=false;rec(a,null,a.name+' is wrapped up and loses a turn','stun');continue}
       const ab=a.ab;
+      if(ab.regen&&a.hp<a.max){const h=Math.min(ab.regen,a.max-a.hp);a.hp+=h;rec(a,a,a.name+' soaks up the light and heals '+h,'heal')}   // Photosynthesis, then it still attacks
       if(ab.heal){const hurt=us.filter(u=>alive(u)&&u.hp<u.max*.6).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];
         if(hurt&&Math.random()<.6){const h=Math.min(ab.heal,hurt.max-hurt.hp);hurt.hp+=h;rec(a,hurt,a.name+' heals '+hurt.name+' for '+h,'heal');continue}}
       const swings=1+(ab.quick&&Math.random()<ab.quick?1:0);
@@ -756,6 +789,9 @@ function simulate(mine,foes){
           if(ab.stun&&t.hp>0&&Math.random()<ab.stun){t.stunned=true;txt+=' and wraps them up'}
           if(t.hp<=0)txt+=' — down!';
           rec(a,t,txt,'hit');
+          if(ab.splash){const near=them.filter(u=>alive(u)&&u!==t);if(near.length){const o=pick(near);const sd=Math.max(1,Math.round(dmg*ab.splash)-(o.ab.armor||0));o.hp-=sd;
+            rec(a,o,'Spores drift onto '+o.name+' for '+sd+(o.hp<=0?' — down!':''),'splash');
+            if(o.hp<=0&&o.ab.rally){const os=o.side==='m'?mine:foes;os.filter(alive).forEach(u=>u.atk+=o.ab.rally);if(os.some(alive))rec(o,null,'The '+o.name+"'s rallying cry gives the others +"+o.ab.rally+' attack!','info')}}}
           const tside=t.side==='m'?mine:foes;
           if(t.hp<=0&&t.ab.rally){tside.filter(alive).forEach(u=>u.atk+=t.ab.rally);if(tside.some(alive))rec(t,null,'The '+t.name+"'s rallying cry gives the others +"+t.ab.rally+' attack!','info')}
           if(t.hp>0&&wasAbove&&t.hp<=t.max/2&&t.ab.backup&&!t.called){t.called=true;
@@ -824,7 +860,7 @@ const stepTime = () => S.fast?260:560;
 let battleSkip=null;
 // How each fighter attacks: how it gets there (move) and what the hit looks like (fx)
 const MOVES = {
-  shamb:{move:'lurch',fx:'claw'}, sprint:{move:'dash',fx:'claw2'}, brute:{move:'leap',fx:'slam'}, mummy:{move:'lurch',fx:'whip'}, vamp:{move:'glide',fx:'bite'},
+  shamb:{move:'lurch',fx:'claw'}, moss:{move:'lurch',fx:'slam'}, spore:{move:'glide',fx:'claw2'}, sprint:{move:'dash',fx:'claw2'}, brute:{move:'leap',fx:'slam'}, mummy:{move:'lurch',fx:'whip'}, vamp:{move:'glide',fx:'bite'},
   farmer:{move:'run',fx:'stab'}, farmhand:{move:'run',fx:'shove'}, dog:{move:'pounce',fx:'bite'}, constable:{move:'run',fx:'bonk'}, sheriff:{move:'shoot',fx:'pebble'},
   guard:{move:'run',fx:'stab'}, knight:{move:'run',fx:'sword'}, wizard:{move:'shoot',fx:'zap'}, robot:{move:'spin',fx:'sword'},
 };
@@ -990,10 +1026,13 @@ function playBattle(title,mine,foes,result,onDone,atHome){
       const dur=d*1.05;attack(A,T,au,dur);
       timer=setTimeout(()=>{if(over)return;bale(T);pop(T,'Blocked!','txt');sfx.hit();
         A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,18px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:300});apply(st.hp,false);timer=setTimeout(step,d*.62)},dur*hitAt);
+    }else if(st.kind==='splash'&&A&&T){   // a cloud of spores drifts over from the last hit
+      stream(A,T,['#f3d38a','#d8a46a','#fff3b8'],10,d*.45);
+      timer=setTimeout(()=>{if(over)return;struck(A,T,{k:'spore'},list(st.t[0])[st.t[1]],false,st.hp[st.t[0]==='m'?0:1][st.t[1]]<=0);apply(st.hp,false);timer=setTimeout(step,d*.5)},d*.45);
     }else if(st.kind==='heal'&&A&&T){
       A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,22px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:d*.7});
       A_(body(A),[{transform:'none'},{transform:'scale(.9,1.12) rotate(-6deg)',offset:.35},{transform:'none'}],{duration:d*.7});
-      shot(A,T,'heal',d*.5);
+      if(A!==T)shot(A,T,'heal',d*.5);   // Photosynthesis heals itself, so there's nothing to throw
       timer=setTimeout(()=>{if(over)return;apply(st.hp,false);timer=setTimeout(step,d*.55)},d*.5);
     }else{
       if(A&&st.kind==='stun'){pop(A,'Wrapped!','txt');A_(body(A),[{transform:'none'},{transform:'rotate(-9deg) scale(1.04,.96)'},{transform:'rotate(9deg) scale(1.04,.96)'},{transform:'rotate(-7deg)'},{transform:'none'}],{duration:d*.8});wrap(A)}
@@ -1097,14 +1136,14 @@ function resolveMob(away){
     const {lost,crawled}=settleLosses(mine);const o={win:res.win,lost,crawled,any:def.length>0};
     if(res.win){o.bones=1+Math.floor(S.level/3);o.coins=10*S.level;S.bones+=o.bones;S.coins+=o.coins;S.stats.mobWins++;gainXP(5*S.level);sfx.win();o.up=promote(mine)}
     else{
-      const victims=shuffle(S.plots.map((p,i)=>p&&p.seed?i:-1).filter(i=>i>=0)).slice(0,2);
-      victims.forEach(i=>S.plots[i]={});o.trampled=victims.length;
+      const victims=shuffle(S.plots.map((p,i)=>p&&p.seed&&p.seed!=='pepper'?i:-1).filter(i=>i>=0)).slice(0,2);   // Capsaicin: the mob won't touch a Ghost Pepper
+      victims.forEach(i=>S.plots[i]={});o.trampled=victims.length;o.peppers=S.plots.filter(q=>q&&q.seed==='pepper').length;
       o.stolen=Math.round(S.coins*.15);S.coins-=o.stolen;S.stats.mobLosses++;sfx.lose();
     }
     scheduleMob();save();buzz([60,40,60]);return o;
   };
   const story=o=>(o.win?'<p><b style="color:var(--green)">Your horde drove the mob off!</b> You scavenged '+o.coins+' coins and '+o.bones+' bones.</p>'
-      :'<p><b style="color:var(--red)">'+(o.any?'The mob broke through!':'No zombies were home to stop the mob!')+'</b> They trampled '+o.trampled+' grave'+(o.trampled===1?'':'s')+' and made off with '+o.stolen+' coins.</p>')+
+      :'<p><b style="color:var(--red)">'+(o.any?'The mob broke through!':'No zombies were home to stop the mob!')+'</b> They trampled '+o.trampled+' grave'+(o.trampled===1?'':'s')+' and made off with '+o.stolen+' coins.'+(o.peppers?' Your Ghost Pepper'+(o.peppers>1?'s were':' was')+' too hot to touch.':'')+'</p>')+
     (o.up&&o.up.length?'<p>'+mi('star')+' Veteran star'+(o.up.length>1?'s':'')+' for '+o.up.map(z=>z.n).join(', ')+'</p>':'')+
     (o.lost?'<p>'+o.lost+' defender'+(o.lost>1?'s':'')+' fell for good'+(o.crawled?', and '+o.crawled+' crawled back':'')+'.</p>':o.crawled?'<p>'+o.crawled+' fallen defender'+(o.crawled>1?'s':'')+' crawled back home.</p>':'');
   if(away||!def.length){

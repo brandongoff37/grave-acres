@@ -12,11 +12,32 @@ All numbers below come straight from `game.js`. If you change them there, update
 ## Crops
 | Crop | Level | Cost | Grows | Sells | Profit | XP | Withers after ripe |
 |---|---|---|---|---|---|---|---|
-| Ghost Carrot (`radish`) | 1 | 5 | 12s | 12 | +7 | 2 | 5m 0s |
+| Ghost Carrot (`radish`) | 1 | 5 | 12s | 12 | +7 | 2 | 10m 0s (trait) |
 | Moon Corn (`corn`) | 1 | 12 | 27s | 30 | +18 | 4 | 5m 0s |
+| Moonflower (`moonfl`) | 2 | 18 | 40s | 42 | +24 | 5 | 5m 0s |
 | Grin Gourd (`pump`) | 3 | 25 | 54s | 65 | +40 | 7 | 6m 0s |
+| Ghost Pepper (`pepper`) | 4 | 35 | 1m 15s | 95 | +60 | 9 | 8m 20s |
 | Gloom Plum (`egg`) | 5 | 45 | 1m 48s | 125 | +80 | 12 | 12m 0s |
+| Venus Snaptrap (`trap`) | 6 | 60 | 3m 10s (1m 59s, always "fed") | 160 | +100 | 15 | 21m 7s |
 | Spook Cap (`mush`) | 7 | 80 | 3m 0s | 230 | +150 | 20 | 20m 0s |
+| Corpse Lily (`lily`) | 9 | 150 | 6m 0s | 420 | +270 | 35 | 40m 0s |
+
+### Crop traits (v24)
+Every crop has one trait based on a real garden fact (`trait` / `traitTxt` in `SEEDS`, shown in the seed list and the Tend sheet). The numbers are constants at the top of the Farm section in `game.js`. When a trait pays off at harvest, the floating coins say so (e.g. "Wind-pollinated +20%").
+
+| Crop | Trait | Real fact | Rule |
+|---|---|---|---|
+| Ghost Carrot | Cold-hardy root | Carrots keep in cool ground | Ripe carrots last 2× as long before withering (`CARROT_KEEP`) |
+| Moon Corn | Wind-pollinated | Corn pollinates best in blocks | +5% sell per other living Moon Corn in the graveyard, max +40% (`CORN_EACH`, `CORN_MAX`). Harvest all counts the yard once first (`yardSnap`) so order doesn't matter |
+| Moonflower | Night bloomer | *Ipomoea alba* opens at dusk | ×1.5 sell when harvested 8 pm–6 am on the phone's clock (`MOONFL_NIGHT`) |
+| Grin Gourd | Three Sisters | Squash grown with corn and beans | Planted while a living Moon Corn is in the yard: grows ×1.25 faster. Decided at planting (`p.sis`) |
+| Ghost Pepper | Capsaicin | Burns mammals; birds can't taste it | Torch mobs never trample it; the loss card says it was "too hot to touch" |
+| Gloom Plum | Pollinator buddy | Pollinators help fruit set; moonflowers draw sphinx moths | +25% sell while a living Moonflower is in the yard (`MOTH_SELL`) |
+| Venus Snaptrap | Carnivorous | Bog plant that gets nitrogen from bugs; fertilizer burns its roots | Always grows at Blood Meal speed (×1.6); soil feeds can't be used on it (Feed all skips it, no bags spent). Water still works |
+| Spook Cap | Mycelium | A mushroom is the fruit of an underground fungus | 25% on harvest: a free Spook Cap in a random empty grave (`MYCELIUM`). Never overwrites a planted grave |
+| Corpse Lily | Rare bloom | Corpse flowers bloom once every few years, smelling of rot | 10% of harvests sell for ×5 (`BLOOM_CHANCE`, `BLOOM_SELL`) |
+
+Multipliers stack: crop upgrade × feed (Bone Meal / Mulch) × trait × bloom, then ×2 for a Bat Guano double. `S.stats.blooms` and `S.stats.spread` count blooms and mycelium spreads. `migrate()` removes `sis` from anything that isn't a Grin Gourd and any feed from a Snaptrap.
 
 ## Market (v22)
 Fourth tab (`renderMarket()`). Feeds are bought into `S.bags`; tending only *uses* bags. Prices: the feed's `coins` (bone meal: 1 bone each). A `PACK` (5) costs 10% less. `dealFeed()` picks one coin-priced, unlocked, in-season feed per day at 40% off (`DEAL_OFF` .6). Moonlit Mulch is only sold in season, but bags of it work any time.
@@ -65,6 +86,10 @@ Mutants (10% when harvested, or via Mutation Serum for 6 bones) get +50% attack 
 | Lugnut (`brute`) | 4 | 90 | 2m 30s | 5 | 30 | **Tough** — Takes 2 less damage from every hit | 35 |
 | Wrapster (`mummy`) | 6 | 140 | 3m 40s | 7 | 24 | **Wrap** — 30% chance to wrap up its target so it loses a turn | 55 |
 | Night Count (`vamp`) | 8 | 220 | 5m 20s | 11 | 28 | **Drain** — Heals half the damage it deals | 90 |
+| Mossback (`moss`) | 5 | 110 | 3m 0s | 5 | 34 | **Photosynthesis** — heals 3 at the start of each of its turns (below full health), then still attacks | 45 |
+| Sporeling (`spore`) | 9 | 240 | 5m 40s | 12 | 28 | **Spores** — each hit also lands half its damage (minus armor, at least 1) on a second living foe; a fight step of kind `splash` | 100 |
+
+Mossback and Sporeling were tuned in fights, not just on paper: 4 Mossbacks beat Fort Turnip about 39% of the time (4 Lugnuts: 29%), and 4 Sporelings beat Castle Kale about 32% (4 Night Counts: 22%). `unitPower` counts `regen` as +4 power per point and `splash` as ×(1 + 0.7·splash) on attack.
 
 ## Townsfolk
 | Townsperson | Ability |

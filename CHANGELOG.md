@@ -3,6 +3,30 @@
 
 
 
+## v24 — new crops and zombies, and garden-science traits (2026-12-03)
+**Four new crops**, each with a hand-drawn picture:
+- **Moonflower** (level 2): a night bloomer. Picked between 8 pm and 6 am, it sells for 50% more.
+- **Ghost Pepper** (level 4): hot enough that torch mobs won't trample it.
+- **Venus Snaptrap** (level 6): carnivorous, so it always grows at Blood Meal speed for free. Soil feeds would burn its roots, so they can't be used on it.
+- **Corpse Lily** (level 9): 1 harvest in 10 is a rare bloom that sells for 5×.
+
+**Every older crop has a trait too, based on real gardening:**
+- Ghost Carrots keep in cold ground: they last twice as long before withering.
+- Moon Corn is wind-pollinated: +5% for every other Moon Corn in the graveyard (up to +40%).
+- Grin Gourds planted alongside Moon Corn grow 25% faster (the "Three Sisters").
+- Gloom Plums sell for 25% more while a Moonflower is growing (it draws the pollinators).
+- Spook Caps spread through their mycelium: 1 in 4 sends up a free Spook Cap in an empty grave.
+
+Traits are explained in the seed list and the Tend sheet, and the floating coins say when one paid off (e.g. "Wind-pollinated +20%").
+
+**Two new zombies:**
+- **Mossback** (level 5): the moss on its back photosynthesizes, healing 3 health every turn.
+- **Sporeling** (level 9): a fungus zombie whose spores splash half of each hit onto a second townsperson. It has its own drifting-spore animation in fights.
+
+**Fixes found in the audits:** both new zombies were first weaker in real fights than the zombie a level below them, so they were strengthened (Mossback attack 4 → 5, Sporeling attack 11 → 12 and health 26 → 28). The seed list now shows the Ghost Carrot's longer wither time. Harvest all counts the corn and Moonflowers once before digging anything up, so every ear of corn gets the same bonus. A doctored save can't give the Three Sisters bonus to other crops or put a feed on a Snaptrap. A burst of Corpse Lily blooms during Harvest all shows one message instead of a stack.
+
+New art: `moonfl`, `pepper`, `trap`, `lily`, `moss`, `spore`. Old saves need nothing: new fields are filled in automatically.
+
 ## v23 — crops grow 40% faster (2026-12-03)
 - Every crop now grows in 60% of the time: Ghost Carrot 12s (was 20s), Moon Corn 27s (45s), Grin Gourd 54s (1m 30s), Gloom Plum 1m 48s (3m), Spook Cap 3m (5m). Prices, XP and coins per harvest are unchanged, so crops pay about 1.7× as much per minute.
 - How long a ripe crop lasts before it withers is unchanged (5m, 5m, 6m, 12m, 20m), so faster crops aren't less forgiving.

@@ -76,6 +76,66 @@ const ART = {
     <path d="M6 22 L10 10 H54 L58 22 Z" fill="#f2ecd9" ${O}/><path d="M17 10 L15 22 M30 10 V22 M43 10 L45 22" stroke="none"/>
     <path d="M10 10 H17 L15 22 H6Z M30 10 H40 L42 22 H30Z M54 10 L58 22 H50 L47 10Z" fill="url(#ga-rd)"/><path d="M6 22 L10 10 H54 L58 22 Z" fill="none" ${O}/>
     <path d="M6 22 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 4 0" fill="#f2ecd9" ${O2}/>${shine(14,14,3,1.8,.5,-20)}`,
+  // Moonflower: a pale trumpet bloom that opens at night, on a twining vine with heart-shaped leaves
+  moonfl: `<ellipse cx="32" cy="32" rx="27" ry="27" fill="url(#ga-glow)"/>${shadow(32,61,13,2.2)}
+    <path d="M32 62 Q27 52 33 44 Q38 37 31 30" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M32 62 Q27 52 33 44 Q38 37 31 30" stroke="#4f9a44" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    <path d="M30 52 Q18 46 14 53 Q20 60 30 52Z" fill="url(#ga-lf)" ${O2}/><path d="M34 45 Q47 38 51 45 Q45 53 34 45Z" fill="url(#ga-lf2)" ${O2}/><path d="M29.5 52 Q22 52 17 53 M34.5 45 Q42 45 48 45" stroke="#2f6e2c" stroke-width=".9" fill="none"/>
+    <path d="M27 31 L22 16 Q32 9 42 16 L37 31Z" fill="#eef2ff" ${O}/>
+    <path d="M8 17 Q12 3 32 3 Q52 3 56 17 Q49 25 41 21 Q37 27 32 22 Q27 27 23 21 Q15 25 8 17Z" fill="url(#ga-gh)" ${O}/>
+    <path d="M32 6 V20 M17 9 L25 19 M47 9 L39 19" stroke="#c9d2f0" stroke-width="1.4" fill="none"/><circle cx="32" cy="15" r="4.2" fill="#fff6c9" ${O2}/>
+    <path d="M27 15.5 q2 1.6 4 0 M33 15.5 q2 1.6 4 0" stroke="${INK}" stroke-width="1.2" fill="none" stroke-linecap="round"/>${shine(18,9,4,1.8,.6,-15)}
+    <circle cx="51" cy="29" r="1.3" fill="#fff6c9"/><circle cx="12" cy="31" r="1" fill="#fff6c9"/>`,
+  // Ghost Pepper: a wrinkled, fiery pod with a green cap, steaming hot
+  pepper: `<ellipse cx="32" cy="34" rx="26" ry="27" fill="url(#ga-glow)"/>${shadow(32,61,12,2.2)}
+    <path d="M30 17 Q31 9 36 6" stroke="${INK}" stroke-width="4.6" fill="none" stroke-linecap="round"/><path d="M30 17 Q31 9 36 6" stroke="#4f9a44" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M18 22 Q24 14 31 17 Q38 13 46 21 Q43 26 37 24 Q32 28 27 24 Q22 27 18 22Z" fill="url(#ga-lf)" ${O}/>
+    <path d="M19 24 Q13 40 22 52 Q28 60 33 59 Q30 52 34 47 Q44 39 45 24 Q32 30 19 24Z" fill="url(#ga-rd)" ${O}/>
+    <path d="M24 30 Q22 40 26 48 M33 30 Q36 37 33 44" stroke="#7a1a16" stroke-width="1.2" fill="none" opacity=".7"/>${shine(24,33,2.4,7,.45,8)}
+    <path d="M25 34.5 l5 2 M39 33.5 l-5 2.4" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>${dot(28.5,38.5,1.7)}${dot(36,38,1.7)}
+    <path d="M28 44 Q32 41.5 36 44" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M49 30 q3 -4 0 -8 q-3 -4 0 -8 M54 36 q3 -3 0 -6" stroke="#ffb56a" stroke-width="2" fill="none" stroke-linecap="round" opacity=".85"/>`,
+  // Venus Snaptrap: a hungry two-lobed trap with bristly teeth on a short stalk
+  trap: `<ellipse cx="32" cy="32" rx="27" ry="27" fill="url(#ga-glow)"/>${shadow(32,61,16,2.4)}
+    <path d="M14 60 Q12 50 22 50 Q28 54 30 60Z M50 60 Q52 50 42 50 Q36 54 34 60Z" fill="url(#ga-lf2)" ${O2}/>
+    <path d="M32 61 V40" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M32 61 V40" stroke="#4f9a44" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M10 30 Q10 47 32 46 Q54 47 54 30 Q32 39 10 30Z" fill="url(#ga-lf)" ${O}/>
+    <path d="M10 26 Q10 8 32 8 Q54 8 54 26 Q32 33 10 26Z" fill="url(#ga-lf)" ${O}/>
+    <path d="M14 27 Q32 33 50 27 Q50 35 32 37 Q14 35 14 27Z" fill="url(#ga-pk)" ${O2}/>
+    <path d="M12 27 l-2 5 M17 29.5 l-1 5 M23 31 l0 5 M29 32 v5 M35 32 v5 M41 31 l0 5 M47 29.5 l1 5 M52 27 l2 5" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M12 27 l-2 5 M17 29.5 l-1 5 M23 31 l0 5 M29 32 v5 M35 32 v5 M41 31 l0 5 M47 29.5 l1 5 M52 27 l2 5" stroke="#e9f7c9" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M12 25 l-2 -4 M17 27.5 l-1 -4 M47 27.5 l1 -4 M52 25 l2 -4" stroke="#e9f7c9" stroke-width="1.3" stroke-linecap="round"/>
+    ${eye(25,17,4.6,.8,.6)}${eye(39,17,4.6,-.8,.6)}<path d="M20 11 l7 3 M44 11 l-7 3" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>${shine(18,13,2,4,.45,40)}`,
+  // Corpse Lily: a huge ruffled maroon bloom with a tall pale spike in the middle; famous for its smell
+  lily: `<ellipse cx="32" cy="33" rx="28" ry="28" fill="url(#ga-glow)"/>${shadow(32,61,18,2.6)}
+    <path d="M13 60 Q18 52 32 52 Q46 52 51 60Z" fill="url(#ga-lf2)" ${O}/>
+    <path d="M6 30 Q4 50 20 56 Q32 59 44 56 Q60 50 58 30 Q52 40 46 34 Q42 44 36 36 Q32 46 28 36 Q22 44 18 34 Q12 40 6 30Z" fill="url(#ga-mr)" ${O}/>
+    <path d="M12 40 Q20 50 32 50 Q44 50 52 40" stroke="#4a1030" stroke-width="1.4" fill="none"/><path d="M18 46 l2 -6 M27 49 l1 -7 M37 49 l-1 -7 M46 46 l-2 -6" stroke="#ff9ab8" stroke-width="1" opacity=".5"/>
+    <path d="M25 48 Q22 22 32 5 Q42 22 39 48Z" fill="url(#ga-straw)" ${O}/><path d="M29 44 Q28 25 32 12" stroke="#fff3b8" stroke-width="1.6" fill="none" opacity=".8"/>
+    ${dot(29,30,1.8)}${dot(35.5,30,1.8)}<path d="M29.5 36 Q32.5 38.5 35.5 36" stroke="${INK}" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+    <path d="M47 14 q3 2 1 5 M51 22 q3 1 2 4 M14 16 q-3 2 -1 5" stroke="#9bd17e" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".7"/>
+    <circle cx="50" cy="12" r="1.2" fill="${INK}"/><circle cx="12" cy="22" r="1" fill="${INK}"/>`,
+  // Mossback: a big, slow zombie with moss growing over its shoulders and head
+  moss: `${bust('url(#ga-ow)',24,44)}<path d="M8 64 Q9 50 20 48 Q16 56 18 64Z M56 64 Q55 50 44 48 Q48 56 46 64Z" fill="url(#ga-gr)" ${O2}/>
+    <path d="M11 52 q3 -3 5 0 q3 -3 5 1 M43 51 q3 -3 5 0 q3 -3 5 1" stroke="#9be886" stroke-width="2" fill="none" stroke-linecap="round"/>
+    ${neck('#8fa58a',32,11,37,10)}
+    <rect x="13" y="11" width="38" height="33" rx="13" fill="url(#ga-zt)" ${O}/>
+    <path d="M13 24 Q12 6 32 6 Q52 6 51 24 Q46 15 40 18 Q34 11 28 17 Q20 13 13 24Z" fill="url(#ga-gr)" ${O}/>
+    <circle cx="20" cy="12" r="2.4" fill="#9be886" ${O2}/><circle cx="43" cy="9.5" r="2" fill="#9be886" ${O2}/><path d="M32 7 q-1 -5 3 -6 M32 7 q4 -3 6 0" stroke="#4f9a44" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M19 32 Q21 29 25 31" stroke="${INK}" stroke-width="1.6" fill="none"/>${eye(24.5,30.5,3.6,.4,.6)}${eye(40,29.5,4.4,-.4,.8)}
+    <path d="M23 39 Q32 36.5 41 39.5" stroke="${INK}" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M27 37.8 v2.6 M35 37.6 v2.8" stroke="#fff" stroke-width="1.6"/>
+    <ellipse cx="44" cy="35" rx="4" ry="2.4" fill="#6fae58" opacity=".55"/>`,
+  // Sporeling: a fungus-ridden zombie with mushroom caps sprouting from its head and spores drifting off
+  spore: `${bust('url(#ga-pu)',22,46)}<path d="M24 46 L32 54 L40 46" fill="#4a2a6a" ${O2}/><path d="M17 64 l2 -6 l3 4 l2 -5 l3 7" fill="#1d1a2b" opacity=".35"/>
+    ${neck('#c9b39a',32,9,38,10)}
+    <rect x="15" y="14" width="34" height="31" rx="13" fill="#bdbb8e" ${O}/>
+    <path d="M17 22 Q15 12 22 9 Q30 7 32 13 Q36 8 44 10 Q50 13 47 22Z" fill="#6a4a3a" ${O2}/>
+    <path d="M8 15 Q9 4 19 6 Q22 13 8 15Z" fill="url(#ga-or)" ${O}/><path d="M13 11 L14 18" stroke="#f3e2c2" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M28 4 Q31 -3 38 2 Q37 8 28 4Z" fill="url(#ga-or2)" ${O}/><path d="M33 4 L33 11" stroke="#f3e2c2" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M44 13 Q50 4 58 9 Q55 16 44 13Z" fill="url(#ga-or)" ${O}/><path d="M50 11 L48 17" stroke="#f3e2c2" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="11" cy="10" r=".9" fill="#fff3b8"/><circle cx="52" cy="8.5" r=".9" fill="#fff3b8"/>${eye(25,30,4.6,.6,.4)}${eye(39.5,30,4.6,-.6,.4)}
+    <circle cx="22" cy="38" r="1.6" fill="#d8a46a" opacity=".7"/><circle cx="43" cy="37" r="2.2" fill="#d8a46a" opacity=".7"/>
+    <path d="M26 40 Q32 37 38 40.5" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <circle cx="6" cy="26" r="1.4" fill="#f3d38a" opacity=".8"/><circle cx="58" cy="24" r="1.7" fill="#f3d38a" opacity=".8"/><circle cx="55" cy="33" r="1.1" fill="#f3d38a" opacity=".8"/><circle cx="9" cy="35" r="1" fill="#f3d38a" opacity=".8"/>`,
   coin: `${shadow(32,59,17,2.6)}<circle cx="32" cy="31" r="26" fill="url(#ga-gd)" ${O}/><circle cx="32" cy="31" r="20.5" fill="none" stroke="#c07f10" stroke-width="2"/>
     <path d="M24 45 V29 a8 8 0 0 1 16 0 V45 Z" fill="#e4a522" stroke="#a96c0c" stroke-width="1.6"/>
     <path d="M32 29 v10 M28 33 h8" stroke="#fff3b8" stroke-width="2.6" stroke-linecap="round"/>

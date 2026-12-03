@@ -273,6 +273,8 @@ button.wide{width:100%}
 #toast.show{opacity:1}
 .float{position:fixed;pointer-events:none;font-weight:900;color:var(--gold);animation:up .9s forwards;z-index:15;text-shadow:0 2px 4px #000;display:flex;align-items:center;gap:3px}
 .float .mi{width:18px;height:18px}
+.float:has(small){flex-wrap:wrap;width:110px;margin-left:-31px;justify-content:center;animation-duration:1.3s}
+.float small{flex-basis:100%;text-align:center;font-size:11px;color:#c9f2b8;white-space:nowrap}
 @keyframes up{to{transform:translateY(-40px);opacity:0}}
 .fly{position:fixed;pointer-events:none;z-index:18}
 .chip.bump,nav button.bump{animation:bump .4s}
@@ -301,6 +303,7 @@ nav button{position:relative}
 .zcard.sel{box-shadow:0 0 0 3px var(--green),0 4px 0 #0000005c}
 .zcard.off{opacity:.45}
 .ab{display:inline-block;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:#ffffff1a;color:var(--ink);margin-top:3px}
+.ab.trait{background:#7bd36b2e;color:#c9f2b8}
 textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044;color:var(--ink);font:12px ui-monospace,monospace;padding:8px;user-select:text;-webkit-user-select:text}
 .sheet .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
 .sumrow{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:6px 0}
@@ -511,7 +514,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="lvlUp" role="status" aria-live="polite"></div>
 
-<script src="art.js?v=23"></script>
-<script src="game.js?v=23"></script>
+<script src="art.js?v=24"></script>
+<script src="game.js?v=24"></script>
 </body>
 </html>
