@@ -43,6 +43,8 @@ const { launch, GAME, OUT } = require('./browser');
   await p.click('#skipBtn'); await p.waitForTimeout(400);
   ok(/rebuild stronger|held them off/.test(await p.evaluate(() => document.getElementById('log').innerText)), 'battle resolves');
   ok(await p.evaluate(() => document.getElementById('result').classList.contains('show') && document.querySelectorAll('#mine .u, #foes .u').length >= 2), 'battle result card shows');
+  ok(await p.evaluate(() => !!document.querySelector('#stage .fxl') && !!document.querySelector('#mine .u .a svg') && getComputedStyle(document.querySelector('#mine .u .a svg')).animationName !== 'none'), 'fight effects layer set up; fighters have idle motion');
+  ok(await p.evaluate(() => /Victory/.test(document.getElementById('result').innerText) ? !!document.getElementById('chestBtn') : true), 'a won raid drops a loot chest');
   // The result card stays until the player leaves it (the town list used to redraw over it within 5 seconds)
   await p.waitForTimeout(5600);
   ok(await p.evaluate(() => battleOpen && document.getElementById('result').classList.contains('show') && document.getElementById('battle').style.display !== 'none' && document.getElementById('raidPick').style.display === 'none'), 'battle result stays on screen until dismissed');
@@ -85,11 +87,11 @@ const { launch, GAME, OUT } = require('./browser');
     ok(await p.evaluate(() => Z.s === 1 && !zWrap.className && !zWrap.style.height && !zEl.style.zoom), 'zoom out button returns the graveyard to normal');
     await p.click('#zoomIn'); ok(await p.evaluate(() => Z.s > 1.5), 'zoom in button'); await p.click('#zoomOut'); }
   // Soil feeds: tapping a watered grave opens the Tend sheet; a feed keeps progress, changes growth, and only one fits per grave
-  { await p.evaluate(() => { closeSheet(); S.level = 5; S.coins = 500; S.bones = 3; S.plots[2] = { seed: 'mush', t: Date.now() - 60e3, w: 1 }; refresh(); window.scrollTo(0, 0); }); await p.waitForTimeout(200);
+  { await p.evaluate(() => { window.fullMoon = () => false; window.halloween = () => false; closeSheet(); S.level = 5; S.coins = 500; S.bones = 3; S.plots[2] = { seed: 'mush', t: Date.now() - 60e3, w: 1 }; refresh(); window.scrollTo(0, 0); }); await p.waitForTimeout(200);
     const pr0 = await p.evaluate(() => progress(S.plots[2]));
     await p.tap('#field .plot:nth-child(3)'); await p.waitForTimeout(650);
     const rows = await p.evaluate(() => [...document.querySelectorAll('#sheetBody .row')].map(r => r.querySelector('b').textContent + (r.querySelector('button').disabled ? ':off' : ':on')).join(','));
-    ok(rows === 'Water:off,Worm Castings:on,Blood Meal:on,Bone Meal:on,Bat Guano:off', 'tend sheet lists water and the four soil feeds, locked by level (' + rows + ')');
+    ok(rows === 'Water:off,Worm Castings:on,Blood Meal:on,Bone Meal:on,Moonlit Mulch:off,Bat Guano:off', 'tend sheet lists water and the four soil feeds, locked by level (' + rows + ')');
     await p.click('#sheetBody .row:nth-of-type(3) button'); await p.waitForTimeout(250);
     ok(await p.evaluate(p0 => S.plots[2].f === 'blood' && S.coins === 485 && Math.abs(progress(S.plots[2]) - p0) < .01 && Math.abs(rate(S.plots[2]) - 2.16) < .001 && !!document.querySelector('#field .plot:nth-child(3) .feed svg'), pr0), 'blood meal: paid for, progress kept, grows faster, sack shown on the grave');
     ok(await p.evaluate(() => { feedGrave(2, 'worm'); return S.plots[2].f === 'blood' && S.coins === 485; }), 'only one soil feed per grave');
@@ -98,6 +100,21 @@ const { launch, GAME, OUT } = require('./browser');
     ok(await p.evaluate(() => { const z = { id: 99, s: 'brute', f: 'bonemeal' }, w = { id: 98, s: 'brute', f: 'worm' }; return zStats(z).atk === 5.5 && zStats(w).hp === 33; }), 'fed zombies: bone meal +10% attack, worm castings +10% health');
     ok(await p.evaluate(() => { const r = S.stats.raised, x = S.xp + S.level * 1e4, m = S.stats.mutants; S.plots[4] = { seed: 'shamb', t: Date.now() - 60e3, f: 'guano' }; harvest(4, null, true); const z = S.horde[S.horde.length - 1]; const ok = S.stats.raised === r + 1 && S.xp + S.level * 1e4 > x && S.stats.mutants === m + (z.mut ? 1 : 0); S.horde.pop(); return ok; }), 'raising a fed zombie still gives XP and counts toward goals');
     await p.evaluate(() => { S.level = 5; refresh(); }); }
+  // v21: compost, Water all / Feed all, the Well tended bonus, the full moon, named veteran zombies
+  { const r = await p.evaluate(() => { closeSheet(); const o = {}; const T = Date.now();
+      S.bags = {}; S.compost = 0; for (let i = 0; i < 3; i++) S.plots[i] = { seed: 'radish', t: T - 9e6 }; refresh(); document.getElementById('harvestAll').click(); o.compost = S.bags.worm === 1;
+      S.plots[0] = { seed: 'corn', t: T - 5e3 }; S.plots[1] = { seed: 'corn', t: T - 5e3 }; waterAll(); o.water = S.plots[0].w === 1 && S.plots[1].w === 1;
+      const c = S.coins; feedAll('worm'); o.feed = S.plots[0].f === 'worm' && S.plots[1].f === 'worm' && S.bags.worm === 0 && S.coins < c;   // the free bag went first, then it paid for the rest
+      S.plots[2] = { seed: 'mush', t: T - 9e5, w: 1, f: 'blood' }; const x = S.xp + S.level * 1e5; harvest(2, null, true); o.combo = S.xp + S.level * 1e5 - x === 25;
+      window.fullMoon = () => true; S.plots[3] = {}; plant(3, 'radish'); o.moon = S.plots[3].m === 1 && rate(S.plots[3]) === 1.25 && feedOpen(feed('mulch')); window.fullMoon = () => false; o.mulchOff = !feedOpen(feed('mulch'));
+      S.plots[4] = { seed: 'shamb', t: T - 60e3 }; harvest(4, null, true); const z = S.horde[S.horde.length - 1]; o.name = typeof z.n === 'string' && z.n.length > 2 && !z.v; S.horde.pop();
+      o.star = zStats({ id: 990, s: 'brute', v: 3 }).hp === Math.round(30 * 1.15);
+      [0, 1, 2, 3, 4].forEach(i => S.plots[i] = {}); refresh(); return o; });
+    ok(r.compost, 'three withered crops on the compost heap make a free bag of Worm Castings');
+    ok(r.water && r.feed, 'Water all and Feed all (free bag used first, then paid)');
+    ok(r.combo, 'Well tended: water + feed gives +25% XP at harvest');
+    ok(r.moon && r.mulchOff, 'full moon: planting grows 25% faster and Moonlit Mulch is in the shop only then');
+    ok(r.name && r.star, 'new zombies get a name; veteran stars add 5% each'); }
   await p.click('#menuBtn'); await p.waitForTimeout(650); await p.click('#exportBtn'); await p.waitForTimeout(200);
   const code = await p.evaluate(() => document.getElementById('saveCode').value); const c0 = await p.evaluate(() => S.coins);
   await p.evaluate(() => { S.coins = 1; save(); });
@@ -122,7 +139,7 @@ const { launch, GAME, OUT } = require('./browser');
     ok(tt.playTop >= 0 && tt.howBottom <= h && tt.logoTop >= 0 && tt.logoBottom <= h && tt.logoRight <= tt.menuLeft && tt.scroll <= 0, 'landscape ' + w + 'x' + h + ': title screen fits, Play is on screen (' + JSON.stringify(tt) + ')');
     await lp.click('#playBtn'); await lp.waitForTimeout(800);
     const fit = await lp.evaluate((h) => { const ps = [...document.querySelectorAll('#field .plot')].map(e => e.getBoundingClientRect()), hb = document.getElementById('harvestAll').getBoundingClientRect();
-      const yd = [...document.querySelectorAll('#yard, #yard *')].filter(e => !e.closest('.fog')).map(e => e.getBoundingClientRect()), nav = document.querySelector('nav').getBoundingClientRect(), side = document.getElementById('goal').getBoundingClientRect();
+      const yd = [...document.querySelectorAll('#yard, #yard *')].filter(e => !e.closest('.fog')).map(e => e.getBoundingClientRect()).filter(r => r.width), nav = document.querySelector('nav').getBoundingClientRect(), side = document.getElementById('goal').getBoundingClientRect();
       return { bottom: Math.max(...ps.map(r => r.bottom)), minW: Math.min(...ps.map(r => r.width)), hb: hb.bottom, cols: getComputedStyle(document.getElementById('field')).gridTemplateColumns.split(' ').length, over: document.documentElement.scrollWidth - innerWidth,
         walls: document.querySelectorAll('.gy-side, .gy-pillar').length, backFence: document.querySelectorAll('.gy-back').length, yl: Math.round(Math.min(...yd.map(r => r.left)) - nav.right), yr: Math.round(side.left - Math.max(...yd.map(r => r.right))), yb: Math.round(h - Math.max(...yd.map(r => r.bottom))), fill: Math.round(100 * (Math.max(...yd.map(r => r.right)) - Math.min(...yd.map(r => r.left))) / (side.left - nav.right)) }; }, h);
     ok(fit.cols === 5 && fit.bottom <= h && fit.hb <= h && fit.over === 0 && fit.minW >= 50, 'landscape ' + w + 'x' + h + ': graveyard fits, 5 graves across (' + JSON.stringify(fit) + ')');

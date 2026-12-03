@@ -65,15 +65,29 @@ const FEEDS = [
   {id:'worm',     name:'Worm Castings', lvl:2, coins:8,  tip:'Rich, crumbly soil that holds water', fx:'Ripe crops last 3× as long before they wither. Zombies rise with +10% health.'},
   {id:'blood',    name:'Blood Meal',    lvl:3, coins:15, tip:'A fast hit of nitrogen',               fx:'Grows 60% faster, on top of water.'},
   {id:'bonemeal', name:'Bone Meal',     lvl:4, bones:1,  tip:'Phosphorus for roots and fruit',       fx:'Crops sell for 50% more. Zombies rise with +10% attack.'},
+  {id:'mulch',    name:'Moonlit Mulch', lvl:3, coins:25, season:true, tip:'Leaf mold raked up under the full moon', fx:'Grows 30% faster, crops sell for 25% more, and zombie seeds are twice as likely to rise as mutants.'},
   {id:'guano',    name:'Bat Guano',     lvl:6, coins:40, tip:'The strong stuff',                     fx:'Crops have a 1 in 3 chance of a double harvest. Zombie seeds are 3× as likely to rise as mutants.'},
 ];
 const feed = id => FEEDS.find(f=>f.id===id);
 const BLOOD_SPEED=1.6, WORM_KEEP=3, BONE_SELL=1.5, GUANO_DOUBLE=1/3, GUANO_MUTANT=.3, FED_BOOST=1.1;
+const MULCH_SPEED=1.3, MULCH_SELL=1.25, MULCH_MUTANT=.2, MOON_SPEED=1.25, COMBO_XP=1.25, COMPOST_PER_BAG=3;
+// The real moon: a full moon lasts about three nights (1.5 days either side of the exact moment)
+const MOON_REF=Date.UTC(2000,0,6,18,14), SYNODIC=29.530588853;
+const moonPhase = (t=Date.now()) => (((t-MOON_REF)/864e5/SYNODIC)%1+1)%1;   // 0 new moon, 0.5 full moon
+function fullMoon(t=Date.now()){return Math.abs(moonPhase(t)-.5)*SYNODIC<1.5}
+function halloween(d=new Date()){const m=d.getMonth(),day=d.getDate();return (m===9&&day>=25)||(m===10&&day<=1)}
+const mulchSeason = () => fullMoon()||halloween();
+function nextFullMoon(t=Date.now()){for(let h=1;h<24*31;h++){const u=t+h*36e5;if(fullMoon(u)&&!fullMoon(u-36e5))return u}return t}
 
 // ================= State =================
 const KEY='graveacres.v1';
+// Every zombie gets a name of its own, put together from two spooky halves
+const NAME_A=['Mol','Grav','Rot','Skul','Morb','Gris','Bon','Mur','Gul','Dread','Crypt','Fes','Lurk','Gnaw','Mildew','Grub','Sod','Clod','Wisp','Moss'];
+const NAME_B=['do','elda','bert','ina','ox','ly','rick','ette','us','agh','wick','o','ella','by','gus','nik','ilda','ton'];
+const zName = () => NAME_A[Math.floor(Math.random()*NAME_A.length)]+NAME_B[Math.floor(Math.random()*NAME_B.length)];
+const STAR_MAX=3, STAR_BOOST=.05;   // veteran stars: earned by surviving a won fight, +5% attack and health each
 function fresh(){return {coins:50,bones:0,level:1,xp:0,plots:Array.from({length:20},(_,i)=>i<8?{}:null),horde:[],beaten:{},zid:1,goal:0,sound:true,musicVol:.6,sfxVol:.8,fast:false,
-  stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0}}}
+  bags:{},compost:0,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0}}}
 let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.plots))S=fresh();
 (function migrate(){
@@ -83,6 +97,10 @@ if(!S||!Array.isArray(S.plots))S=fresh();
   while(S.plots.length<20)S.plots.push(null);
   S.plots=S.plots.map(p=>p&&p.seed&&!SEEDS.some(s=>s.id===p.seed)?{}:p);
   S.horde=(S.horde||[]).filter(z=>SEEDS.some(s=>s.id===z.s));
+  // Names go on screen, so only plain letters are kept (a damaged or doctored save code gets a fresh name)
+  S.horde.forEach(z=>{if(typeof z.n!=='string'||!/^[A-Za-z' -]{1,20}$/.test(z.n))z.n=zName();z.v=Math.min(STAR_MAX,Math.max(0,Math.floor(+z.v||0)))});   // older zombies get their names now
+  if(!S.bags||typeof S.bags!=='object'||Array.isArray(S.bags))S.bags={};for(const k in S.bags)S.bags[k]=Math.max(0,Math.floor(+S.bags[k]||0));
+  S.compost=Math.max(0,Math.floor(+S.compost||0));
   for(const k in S.beaten) S.beaten[k]=+S.beaten[k]||1;   // old saves stored true/1
   if(S.goal===undefined) S.goal=0;
 })();
@@ -247,12 +265,14 @@ function gainXP(n){
 function hud(){
   $('lvl').textContent=S.level;$('coins').textContent=fmtN(S.coins);$('bones').textContent=fmtN(S.bones);
   $('xp').style.width=(100*S.xp/xpNeed(S.level))+'%';
+  const moon=fullMoon();document.body.classList.toggle('fullmoon',moon);$('moonChip').hidden=!moon;
   [['coins',S.coins],['bones',S.bones],['lvl',S.level]].forEach(([id,v])=>{if(hudSeen[id]!==undefined&&hudSeen[id]!==v)bump($(id).parentNode);hudSeen[id]=v});
 }
 const hudSeen={};
+$('moonChip').onclick=()=>toast('Full moon! Anything planted under it grows 25% faster, and Moonlit Mulch is in the shop until it wanes.');
 
 // ================= Farm =================
-const rate = p => (p.w?WATER:1)*(p.f==='blood'?BLOOD_SPEED:1);
+const rate = p => (p.w?WATER:1)*(p.f==='blood'?BLOOD_SPEED:p.f==='mulch'?MULCH_SPEED:1)*(p.m?MOON_SPEED:1);   // p.m: planted under a full moon
 const keepFor = p => witherWindow(seed(p.seed))*(p.f==='worm'?WORM_KEEP:1);   // how long a ripe crop in this grave lasts
 const elapsed = p => (Date.now()-p.t)/1000*rate(p);
 const readyAt = p => p.t + seed(p.seed).time/rate(p)*1000;
@@ -346,6 +366,7 @@ function zoomAt(s,ux,uy,fx,fy){
 }
 function zoomTo(s,fx,fy){const [ux,uy]=zLocal(fx,fy);zoomAt(s,ux,uy,fx,fy)}
 const zMid=()=>{const f=zFrame();return [f.l+zWrap.offsetWidth/2,f.t+(zOn()?zWrap.offsetHeight:zWrap.offsetHeight+zTop())/2]};
+$('tendAllBtn').onclick=()=>tendAll();
 $('zoomIn').onclick=()=>zoomTo(Z.s*1.6,...zMid());
 $('zoomOut').onclick=()=>{const s=Z.s/1.6;zoomTo(s<1.15?1:s,...zMid())};
 // Fingers: two pinch, one drags once zoomed in. A drag or pinch never counts as a tap on a grave.
@@ -413,7 +434,7 @@ function tapPlot(i,el){
   }
   const st=plotState(p);
   if(st==='empty'){if(justDug.i===i&&performance.now()-justDug.t<350)return;return seedPicker(i)}   // a second quick tap on a grave you just harvested does nothing
-  if(st==='withered'){S.plots[i]={};toast('Cleared the withered '+seed(p.seed).name);sfx.plant();save();return refresh()}
+  if(st==='withered'){S.plots[i]={};const bag=compost(1);toast(bag?'The compost heap made a free bag of Worm Castings!':'Cleared the withered '+seed(p.seed).name+' onto the compost heap ('+S.compost+'/'+COMPOST_PER_BAG+')');sfx.plant();save();return refresh()}
   if(st==='grow'){
     if(justDug.i===i&&performance.now()-justDug.t<350)return;   // a quick double-tap waters once and stops there
     if(p.w){if(S.level>=FEEDS[0].lvl)return tendSheet(i);return toast(seed(p.seed).name+': '+fmt(remaining(p))+' left')}
@@ -426,15 +447,15 @@ function tapPlot(i,el){
 function harvest(i,el,quiet){
   const p=S.plots[i];const s=seed(p.seed);
   if(s.type==='crop'){
-    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(s.sell*(p.f==='bonemeal'?BONE_SELL:1))*n;
-    S.coins+=coins;gainXP(s.xp*n);S.stats.harvests++;if(dbl)S.stats.doubles++;
+    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(s.sell*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1))*n;
+    S.coins+=coins;gainXP(Math.round(s.xp*n*combo(p)));S.stats.harvests++;if(dbl)S.stats.doubles++;
     if(el){floatAt(el,(dbl?'×2 ':'')+'+'+coins+mi('coin'));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(5,n+Math.floor(coins/60)))}
     if(!quiet){sfx.coin();if(dbl)toast('Double harvest! The bat guano paid off: +'+coins+' coins')}
   }
   else{
     if(S.horde.length>=hordeCap()){if(!quiet){toast('Your horde is full ('+hordeCap()+'). Raid a town or release a zombie.');sfx.bad()}return false}
-    const mut=Math.random()<(p.f==='guano'?GUANO_MUTANT:MUTANT);   // worm- and bone-fed zombies keep their boost (f) in the horde
-    S.horde.push(Object.assign({id:S.zid++,s:s.id,mut},p.f==='worm'||p.f==='bonemeal'?{f:p.f}:{}));gainXP(s.xp);S.stats.raised++;if(mut)S.stats.mutants++;
+    const mut=Math.random()<(p.f==='guano'?GUANO_MUTANT:p.f==='mulch'?MULCH_MUTANT:MUTANT);   // worm- and bone-fed zombies keep their boost (f) in the horde
+    S.horde.push(Object.assign({id:S.zid++,s:s.id,mut},p.f==='worm'||p.f==='bonemeal'?{f:p.f}:{},{n:zName()}));gainXP(Math.round(s.xp*combo(p)));S.stats.raised++;if(mut)S.stats.mutants++;
     if(el){floatAt(el,mut?mi('sparkle')+'Mutant!':'+1 '+mi(s.id));const tab=document.querySelector('nav button[data-v=horde]');flyArt(s.id,el,tab,{spin:180,dur:780,done:()=>bump(tab)})}
     if(!quiet){sfx.raise();if(mut)toast('A mutant '+s.name+' rose from the dirt! +50% stats')}
   }
@@ -443,33 +464,73 @@ function harvest(i,el,quiet){
 let justDug={i:-1,t:0};
 
 // ---- Tending a growing grave: water and soil feeds ----
-const feedCost = f => f.bones?mi('bone')+' '+f.bones:mi('coin')+' '+f.coins;
-const canPay = f => f.bones?S.bones>=f.bones:S.coins>=f.coins;
+const combo = p => p.w&&p.f?COMBO_XP:1;   // "Well tended": watered and fed graves give +25% XP at harvest
+const bags = id => S.bags[id]||0;
+const inSeason = f => !f.season||mulchSeason();
+const feedOpen = f => S.level>=f.lvl&&(inSeason(f)||bags(f.id)>0);   // the shop only sells Moonlit Mulch in season, but a free bag works any time
+const canPay = f => bags(f.id)>0||(inSeason(f)&&(f.bones?S.bones>=f.bones:S.coins>=f.coins));
+const feedCost = f => bags(f.id)>0?'Free bag ('+bags(f.id)+')':f.bones?mi('bone')+' '+f.bones:mi('coin')+' '+f.coins;
+function payFeed(f){if(bags(f.id)>0){S.bags[f.id]--;return true}if(!inSeason(f))return false;if(f.bones){if(S.bones<f.bones)return false;S.bones-=f.bones}else{if(S.coins<f.coins)return false;S.coins-=f.coins}return true}
+const daysTo = t => Math.max(1,Math.ceil((t-Date.now())/864e5));
+function feedLockText(f){
+  if(S.level<f.lvl)return 'Unlocks at level '+f.lvl;
+  if(!inSeason(f)&&!bags(f.id))return 'Only sold under a full moon and in Halloween week. Next full moon in '+daysTo(nextFullMoon())+' day'+(daysTo(nextFullMoon())>1?'s':'')+'.';
+  return '';
+}
+function feedRows(onUse,hasFeed,mineId){
+  return FEEDS.map(f=>{const lockTxt=feedLockText(f),lock=!!lockTxt,mine=mineId===f.id;
+    return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(f.id)+'</div><div class="info"><b>'+f.name+(f.season&&!lock?' <small style="color:var(--gold)">· in season</small>':'')+'</b>'+(lock?lockTxt:f.tip+'. '+f.fx)+'</div>'+
+      '<button class="'+(mine?'':'gold')+'" '+(lock||hasFeed||!canPay(f)?'disabled':'')+' onclick="'+onUse(f)+'">'+(mine?'Fed':feedCost(f))+'</button></div>'}).join('');
+}
+const comboNote = '<p style="margin:6px 0 0;font-size:12px">'+'Water <b>and</b> a feed in the same grave = <b style="color:var(--gold)">Well tended</b>: +25% XP when you dig it up.</p>';
 function tendSheet(i){
   const p=S.plots[i];if(!p||plotState(p)!=='grow')return;
   const s=seed(p.seed),fd=feed(p.f);
-  const row=(icon,name,body,btn)=>'<div class="row'+(btn.lock?' lock':'')+'"><div class="em">'+art(icon)+'</div><div class="info"><b>'+name+'</b>'+body+'</div>'+btn.html+'</div>';
   openSheet('<h3>'+mi(s.id)+'Tend this '+s.name+'</h3>'+
-    '<p style="margin:0 0 8px">Ready in <b style="color:var(--ink)">'+fmt(remaining(p))+'</b>. Each grave takes water once and one soil feed per planting.</p>'+
-    row('drop','Water','Grows 35% faster. Free.',{html:'<button disabled>'+(p.w?'Watered':'Water')+'</button>'})+
-    '<h4>Soil feeds'+(fd?' · this grave has '+fd.name:'')+'</h4>'+
-    FEEDS.map(f=>{const lock=S.level<f.lvl,mine=fd&&fd.id===f.id;
-      return row(f.id,f.name,(lock?'Unlocks at level '+f.lvl:f.tip+'. '+f.fx),{lock,
-        html:'<button class="'+(mine?'':'gold')+'" '+(lock||fd||!canPay(f)?'disabled':'')+' onclick="feedGrave('+i+',\''+f.id+'\')">'+(mine?'Fed':feedCost(f))+'</button>'})}).join('')+
-    '<button style="width:100%;margin-top:4px" onclick="closeSheet()">Done</button>');
+    '<p style="margin:0 0 8px">Ready in <b style="color:var(--ink)">'+fmt(remaining(p))+'</b>'+(p.m?' · '+mi('moon')+' planted under the full moon':'')+'. Each grave takes water once and one soil feed per planting.</p>'+
+    '<div class="row"><div class="em">'+art('drop')+'</div><div class="info"><b>Water</b>Grows 35% faster. Free.</div><button disabled>'+(p.w?'Watered':'Water')+'</button></div>'+
+    '<h4>Soil feeds'+(fd?' · this grave has '+fd.name:'')+'</h4>'+feedRows(f=>'feedGrave('+i+',\''+f.id+'\')',!!fd,fd&&fd.id)+comboNote+
+    '<button style="width:100%;margin-top:8px" onclick="closeSheet()">Done</button>');
 }
 function feedGrave(i,id){
-  const p=S.plots[i],f=feed(id);if(!p||!f||p.f||S.level<f.lvl||!canPay(f)||plotState(p)!=='grow')return;
-  if(f.bones)S.bones-=f.bones;else S.coins-=f.coins;
+  const p=S.plots[i],f=feed(id);if(!p||!f||p.f||!feedOpen(f)||!canPay(f)||plotState(p)!=='grow')return;
+  if(!payFeed(f))return;
   regrow(p,()=>{p.f=id});S.stats.fed++;
-  closeSheet();const el=$('field').children[i];if(el)floatAt(el,mi(id));sfx.plant();buzz(10);toast(f.name+' worked into the soil');save();refresh();
+  closeSheet();const el=$('field').children[i];if(el)floatAt(el,mi(id));sfx.plant();buzz(10);toast(f.name+' worked into the soil'+(p.w?' · Well tended!':''));save();refresh();
 }
+// ---- Tend every grave at once ----
+const growing = () => S.plots.map((p,i)=>p&&plotState(p)==='grow'?i:-1).filter(i=>i>=0);
+function tendAll(){
+  const g=growing(),dry=g.filter(i=>!S.plots[i].w),unfed=g.filter(i=>!S.plots[i].f);
+  const costAll=f=>{let n=0,c=0,b=bags(f.id);for(const _ of unfed){if(b>0){b--;n++;continue}if(!inSeason(f))break;if(f.bones?S.bones>=(c+1)*f.bones:S.coins>=(c+1)*f.coins){c++;n++}else break}return{n,c}};
+  openSheet('<h3>'+mi('drop')+'Tend every grave</h3>'+
+    '<p style="margin:0 0 8px">'+g.length+' grave'+(g.length===1?'':'s')+' growing · '+dry.length+' dry · '+unfed.length+' without a feed.</p>'+
+    '<div class="row"><div class="em">'+art('drop')+'</div><div class="info"><b>Water all</b>Every dry grave grows 35% faster. Free.</div><button class="gold" '+(dry.length?'':'disabled')+' onclick="waterAll()">Water '+dry.length+'</button></div>'+
+    '<h4>Feed every unfed grave</h4>'+
+    FEEDS.map(f=>{const lockTxt=feedLockText(f),{n,c}=costAll(f),free=n-c;
+      return '<div class="row'+(lockTxt?' lock':'')+'"><div class="em">'+art(f.id)+'</div><div class="info"><b>'+f.name+'</b>'+(lockTxt||f.fx+(n<unfed.length&&unfed.length?'<br><small style="color:var(--gold)">Enough for '+n+' of '+unfed.length+'</small>':''))+'</div>'+
+        '<button class="gold" '+(lockTxt||!n?'disabled':'')+' onclick="feedAll(\''+f.id+'\')">'+(n&&!lockTxt?'Feed '+n+(c?' · '+(f.bones?mi('bone')+' '+c*f.bones:mi('coin')+' '+c*f.coins):'')+(free?' · '+free+' free':''):'Feed')+'</button></div>'}).join('')+
+    '<div class="row"><div class="em">'+art('worm')+'</div><div class="info"><b>Compost heap · '+S.compost+' / '+COMPOST_PER_BAG+'</b>Every withered crop you clear goes on the heap. Each '+COMPOST_PER_BAG+' make a free bag of Worm Castings.'+(Object.keys(S.bags).some(k=>S.bags[k]>0)?'<br><small style="color:var(--gold)">Free bags: '+FEEDS.filter(f=>bags(f.id)>0).map(f=>f.name+' ×'+bags(f.id)).join(', ')+'</small>':'')+'</div></div>'+
+    comboNote+'<button style="width:100%;margin-top:8px" onclick="closeSheet()">Done</button>');
+}
+function waterAll(){
+  const dry=growing().filter(i=>!S.plots[i].w);dry.forEach(i=>regrow(S.plots[i],()=>{S.plots[i].w=1}));
+  const f=$('field');dry.forEach(i=>floatAt(f.children[i],mi('drop')));
+  closeSheet();if(dry.length){sfx.water();buzz(10);toast('Watered '+dry.length+' grave'+(dry.length>1?'s':''))}save();refresh();
+}
+function feedAll(id){
+  const f=feed(id);if(!f||!feedOpen(f))return;let n=0;const fl=$('field');
+  for(const i of growing()){const p=S.plots[i];if(p.f)continue;if(!payFeed(f))break;regrow(p,()=>{p.f=id});n++;S.stats.fed++;floatAt(fl.children[i],mi(id))}
+  closeSheet();if(n){sfx.plant();buzz(10);toast(f.name+' worked into '+n+' grave'+(n>1?'s':''))}save();refresh();
+}
+// Withered crops go on the compost heap; every few make a free bag of Worm Castings. Returns how many bags were made.
+function compost(n){if(!n)return 0;S.stats.withered+=n;S.compost+=n;let made=0;while(S.compost>=COMPOST_PER_BAG){S.compost-=COMPOST_PER_BAG;S.bags.worm=bags('worm')+1;made++}return made}
 $('harvestAll').onclick=()=>{
   let n=0,blocked=0,cleared=0;const f=$('field');
-  S.plots.forEach((p,i)=>{const st=plotState(p);if(st==='ready'){if(harvest(i,f.children[i],true))n++;else blocked++}else if(st==='withered'){S.plots[i]={};cleared++}});
+  S.plots.forEach((p,i)=>{const st=plotState(p);if(st==='ready'){if(harvest(i,f.children[i],true))n++;else blocked++}else if(st==='withered'){S.plots[i]={};cleared++}});const bags=compost(cleared);
   if(n)sfx.coin();
-  const parts=[];if(n)parts.push('Harvested '+n);if(cleared)parts.push('cleared '+cleared+' withered');if(blocked)parts.push(blocked+' zombie'+(blocked>1?'s':'')+' left in the ground (horde full)');
-  if(parts.length)toast(parts.join(' · '));
+  const parts=[];if(n)parts.push('Harvested '+n);if(cleared)parts.push('composted '+cleared+' withered'+(bags?' (+'+bags+' free Worm Castings)':''));if(blocked)parts.push(blocked+' zombie'+(blocked>1?'s':'')+' left in the ground (horde full)');
+  if(parts.length){const m=parts.join(' · ');toast(m[0].toUpperCase()+m.slice(1))}
   save();refresh();
 };
 
@@ -486,11 +547,11 @@ function seedPicker(i){
 }
 function plant(i,id){
   const s=seed(id);if(S.coins<s.cost)return;
-  S.coins-=s.cost;S.plots[i]={seed:id,t:Date.now()};S.stats.planted++;closeSheet();sfx.plant();buzz(10);save();refresh();
+  S.coins-=s.cost;S.plots[i]=Object.assign({seed:id,t:Date.now()},fullMoon()?{m:1}:{});S.stats.planted++;closeSheet();sfx.plant();buzz(10);save();refresh();
 }
 function plantAll(id){
   const s=seed(id);let n=0;
-  S.plots.forEach((p,i)=>{if(p&&!p.seed&&S.coins>=s.cost){S.coins-=s.cost;S.plots[i]={seed:id,t:Date.now()};n++}});
+  const moon=fullMoon();S.plots.forEach((p,i)=>{if(p&&!p.seed&&S.coins>=s.cost){S.coins-=s.cost;S.plots[i]=Object.assign({seed:id,t:Date.now()},moon?{m:1}:{});n++}});
   S.stats.planted+=n;closeSheet();sfx.plant();toast('Planted '+n+' '+s.name+(n>1?'s':''));save();refresh();
 }
 
@@ -512,7 +573,8 @@ function claimGoal(){
 // ================= Horde =================
 const n1 = n => String(Math.round(n*10)/10);   // 5.5, but 6 rather than 6.0
 // Bone meal's +10% attack stays exact: rounding 5.5 up to 6 would make it +20%
-function zStats(z){const s=seed(z.s);const m=z.mut?1.5:1;return{atk:Math.round(s.atk*m)*(z.f==='bonemeal'?FED_BOOST:1),hp:Math.round(s.hp*m*(z.f==='worm'?FED_BOOST:1)),name:s.name,ab:s.ab,abName:s.abName}}
+function zStats(z){const s=seed(z.s);const m=z.mut?1.5:1,v=1+STAR_BOOST*(z.v||0);return{atk:Math.round(s.atk*m)*(z.f==='bonemeal'?FED_BOOST:1)*v,hp:Math.round(s.hp*m*(z.f==='worm'?FED_BOOST:1)*v),name:s.name,nick:z.n||s.name,ab:s.ab,abName:s.abName}}
+const stars = z => z.v?'<span class="stars" aria-label="'+z.v+' veteran star'+(z.v>1?'s':'')+'">'+'★'.repeat(z.v)+'</span>':'';
 function unitPower(atk,hp,ab){ab=ab||{};return atk*2*(1+(ab.quick||0))*(1+(ab.crit||0))*(ab.cleave?1.6:1)+hp/2*(1+(ab.armor||0)*.18)+(ab.drain?atk*.6:0)+(ab.stun?atk*.8:0)+(ab.heal?ab.heal*1.2:0)+(ab.rally?3:0)+(ab.shield?atk*.8+2:0)+(ab.backup?12:0)+(ab.taunt?4:0)}
 const zPower = z => {const s=zStats(z);return unitPower(s.atk,s.hp,s.ab)};
 const power = list => list.reduce((a,z)=>a+zPower(z),0);
@@ -521,7 +583,7 @@ function renderHorde(){
   $('hordeInfo').innerHTML='Horde: <b style="color:var(--ink)">'+S.horde.length+' / '+hordeCap()+'</b> · Raid squad: up to <b style="color:var(--ink)">'+squadCap()+'</b><br>Tap a zombie to see what it does, or to release it for coins. Glowing ones are mutants.';
   const sorted=[...S.horde].sort((a,b)=>zPower(b)-zPower(a));
   $('hordeList').innerHTML=sorted.length?sorted.map(z=>{const st=zStats(z);
-    return '<div class="zcard'+(z.mut?' mut':'')+'" onclick="releaseZ('+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e">'+art(z.s)+'</div>'+st.name+'<br><small style="color:var(--muted)">atk '+n1(st.atk)+' · hp '+st.hp+'</small>'+(st.ab?'<br><span class="ab">'+st.abName+'</span>':'')+'</div>'}).join('')
+    return '<div class="zcard'+(z.mut?' mut':'')+'" onclick="releaseZ('+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e">'+art(z.s)+'</div><b class="zn">'+z.n+'</b>'+stars(z)+'<br><small style="color:var(--muted)">'+st.name+' · atk '+n1(st.atk)+' · hp '+st.hp+'</small>'+(st.ab?'<br><span class="ab">'+st.abName+'</span>':'')+'</div>'}).join('')
     :'<div class="hint" style="grid-column:1/-1">No zombies yet. Plant a Shambler on the Harvest tab!</div>';
   const plain=S.horde.filter(z=>!z.mut);
   $('serumWrap').innerHTML='<div class="row" style="margin-top:12px"><div class="em">'+art('flask')+'</div><div class="info"><b>Mutation Serum</b>Turns a random regular zombie into a mutant (+50% stats). Earn bones from raids and mobs.</div><button class="gold" '+(S.bones<SERUM_COST||!plain.length?'disabled':'')+' onclick="serum()">'+mi('bone')+' '+SERUM_COST+'</button></div>';
@@ -529,18 +591,20 @@ function renderHorde(){
 function releaseZ(id){
   const z=S.horde.find(z=>z.id===id);if(!z)return;const st=zStats(z);const val=seed(z.s).sell*(z.mut?2:1);
   const sd=seed(z.s);
-  openSheet('<h3>'+mi(z.s)+st.name+(z.mut?' (mutant)':'')+'</h3>'+
+  openSheet('<h3>'+mi(z.s)+z.n+' <small style="color:var(--muted);font-weight:600">the '+(z.mut?'mutant ':'')+st.name+'</small>'+stars(z)+'</h3>'+
     '<div class="stats"><div><b>'+n1(st.atk)+'</b>attack</div><div><b>'+st.hp+'</b>health</div></div>'+
-    '<p style="margin:6px 0"><span class="ab">'+sd.abName+'</span> '+sd.abTxt+(z.mut?'<br>'+mi('sparkle')+' Mutant: +50% attack and health.':'')+(z.f==='bonemeal'?'<br>'+mi('bonemeal')+' Raised on bone meal: +10% attack.':z.f==='worm'?'<br>'+mi('worm')+' Raised in worm castings: +10% health.':'')+'</p>'+
+    '<p style="margin:6px 0"><span class="ab">'+sd.abName+'</span> '+sd.abTxt+(z.mut?'<br>'+mi('sparkle')+' Mutant: +50% attack and health.':'')+(z.f==='bonemeal'?'<br>'+mi('bonemeal')+' Raised on bone meal: +10% attack.':z.f==='worm'?'<br>'+mi('worm')+' Raised in worm castings: +10% health.':'')+'<br>'+mi('star')+(z.v?' Veteran: '+z.v+' star'+(z.v>1?'s':'')+', +'+5*z.v+'% attack and health.'+(z.v<STAR_MAX?' Survive another won fight for the next one.':''):' Earns a veteran star (+5% attack and health) for each won fight it survives, up to 3.')+'</p>'+
     '<p style="margin:6px 0">You can release this zombie back into the soil for '+val+' coins.</p>'+
     '<div class="toolbar"><button onclick="closeSheet()">Keep</button><button class="gold" onclick="doRelease('+id+','+val+')">Release</button></div>');
 }
 function doRelease(id,val){S.horde=S.horde.filter(z=>z.id!==id);S.coins+=val;closeSheet();sfx.coin();save();refresh()}
-function serum(){const plain=S.horde.filter(z=>!z.mut);if(S.bones<SERUM_COST||!plain.length)return;const z=pick(plain);z.mut=true;S.bones-=SERUM_COST;S.stats.mutants++;toast('Your '+seed(z.s).name+' mutated!');sfx.win();buzz([20,30,20]);save();refresh()}
+function serum(){const plain=S.horde.filter(z=>!z.mut);if(S.bones<SERUM_COST||!plain.length)return;const z=pick(plain);z.mut=true;S.bones-=SERUM_COST;S.stats.mutants++;toast(z.n+' the '+seed(z.s).name+' mutated!');sfx.win();buzz([20,30,20]);save();refresh()}
 
 // ================= Battle engine =================
 const alive = u => u.hp>0;
-function makeZ(z,i){const s=zStats(z);return{side:'m',idx:i,k:z.s,atk:s.atk,hp:s.hp,max:s.hp,zid:z.id,name:s.name,ab:s.ab||{},mut:z.mut}}
+function makeZ(z,i){const s=zStats(z);return{side:'m',idx:i,k:z.s,atk:s.atk,hp:s.hp,max:s.hp,zid:z.id,name:z.n||s.name,ab:s.ab||{},mut:z.mut,v:z.v||0}}
+// Every zombie still standing after a won fight earns a veteran star (up to 3). Returns the ones promoted.
+function promote(mine){const up=[];mine.filter(alive).forEach(u=>{const z=S.horde.find(z=>z.id===u.zid);if(z&&(z.v||0)<STAR_MAX){z.v=(z.v||0)+1;S.stats.stars++;up.push(z)}});return up}
 function makeFoe(f,i,mult=1){const d=FOES[f[0]];const hp=Math.round(f[2]*mult);return{side:'f',idx:i,k:f[0],atk:Math.round(f[1]*mult),hp,max:hp,name:d.name,ab:d.ab||{},scale:mult}}
 function simulate(mine,foes){
   const steps=[];const snap=()=>[mine.map(u=>u.hp),foes.map(u=>u.hp)];
@@ -623,7 +687,7 @@ function drawSquad(ti){
     '<div class="sumrow">'+t.foes.map(f=>'<div class="s" title="'+FOES[f[0]].name+'">'+art(f[0])+'</div>').join('')+'</div>'+
     '<div style="font-size:12px;color:var(--muted);line-height:1.5">'+[...new Set(t.foes.map(f=>f[0]))].map(k=>'<b style="color:var(--ink)">'+FOES[k].name+'</b> <span class="ab">'+FOES[k].abName+'</span> '+FOES[k].abTxt).join('<br>')+'</div>'+
     '<div class="grid4">'+sorted.map(z=>{const st=zStats(z);const on=squadSel.includes(z.id);
-      return '<div class="zcard '+(on?'sel':'off')+(z.mut?' mut':'')+'" onclick="toggleSquad('+ti+','+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e" style="width:40px;height:40px">'+art(z.s)+'</div>'+st.name+'<br><small style="color:var(--muted)">'+n1(st.atk)+' / '+st.hp+'</small></div>'}).join('')+'</div>'+
+      return '<div class="zcard '+(on?'sel':'off')+(z.mut?' mut':'')+'" onclick="toggleSquad('+ti+','+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e" style="width:40px;height:40px">'+art(z.s)+'</div><b class="zn">'+z.n+'</b>'+stars(z)+'<br><small style="color:var(--muted)">'+n1(st.atk)+' / '+st.hp+'</small></div>'}).join('')+'</div>'+
     '<div class="toolbar"><button onclick="closeSheet()">Cancel</button><button class="gold" '+(sel.length?'':'disabled')+' onclick="raid('+ti+')">Attack with '+sel.length+'</button></div>');
 }
 function toggleSquad(ti,id){
@@ -634,57 +698,157 @@ function toggleSquad(ti,id){
 }
 
 // Each fighter is a small upright picture standing on the tilted battlefield, with a health bar over its head.
-function unitHTML(u,i,side){return '<div class="u'+(side==='f'?' foe':'')+(u.mut?' mut':'')+'" id="'+side+i+'"><div class="b"><div class="hp"><div></div></div><div class="a">'+art(u.k)+'</div></div><div class="fx"></div></div>'}
-const stepTime = () => S.fast?250:520;
+// The picture itself (the svg) is what moves like a body: it sways while idle, squashes, stretches, leans and spins.
+function unitHTML(u,i,side){return '<div class="u'+(side==='f'?' foe':'')+(u.mut?' mut':'')+'" id="'+side+i+'" data-k="'+u.k+'" style="--idel:-'+(Math.random()*1.4).toFixed(2)+'s"><div class="b"><div class="hp"><div></div></div><div class="a">'+art(u.k)+'</div></div><div class="fx"></div></div>'}
+const stepTime = () => S.fast?260:560;
 let battleSkip=null;
+// How each fighter attacks: how it gets there (move) and what the hit looks like (fx)
+const MOVES = {
+  shamb:{move:'lurch',fx:'claw'}, sprint:{move:'dash',fx:'claw2'}, brute:{move:'leap',fx:'slam'}, mummy:{move:'lurch',fx:'whip'}, vamp:{move:'glide',fx:'bite'},
+  farmer:{move:'run',fx:'stab'}, farmhand:{move:'run',fx:'shove'}, dog:{move:'pounce',fx:'bite'}, constable:{move:'run',fx:'bonk'}, sheriff:{move:'shoot',fx:'pebble'},
+  guard:{move:'run',fx:'stab'}, knight:{move:'run',fx:'sword'}, wizard:{move:'shoot',fx:'zap'}, robot:{move:'spin',fx:'sword'},
+};
 function playBattle(title,mine,foes,result,onDone,atHome){
   fighting=true;battleOpen=true;$('battleDone').textContent=atHome?'Back to the graveyard':'Back to the towns';
   $('raidPick').style.display='none';$('battle').style.display='';$('battleDone').style.display='none';$('skipBtn').style.display='';$('speedBtn').style.display='';
   $('speedBtn').textContent='Speed ×'+(S.fast?2:1);
   $('vsTxt').textContent=title;$('log').innerHTML='';$('result').className='';$('result').innerHTML='';$('mine').innerHTML='';$('foes').innerHTML='';
+  const stage=$('stage');let fxl=stage.querySelector('.fxl');if(!fxl){fxl=document.createElement('div');fxl.className='fxl';stage.appendChild(fxl)}fxl.innerHTML='';
   const anim=motionOK(),LEAN=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lean'))||50;
   // Raids are fought at the edge of town; torch mobs are fought at your own graveyard gate
   $('skyline').className='skyline'+(atHome?' yard':'');
   $('skyline').innerHTML=(atHome?['garg0','stone0','gate','stone2','wood0']:['house','house','house','house','house']).map(k=>'<span>'+art(k)+'</span>').join('');
   const els={m:[],f:[]},shown={m:[],f:[]},list=side=>side==='m'?mine:foes;
+  const body=el=>el.querySelector('.a svg')||el.querySelector('.a');
+  const A_=(el,frames,opt)=>anim&&el?el.animate(frames,opt):null;
+  // ---- effect helpers: everything below draws on .fxl, a flat layer over the field, in stage pixels ----
+  const at=el=>{const r=el.querySelector('.a').getBoundingClientRect(),s=stage.getBoundingClientRect();return [r.left+r.width/2-s.left,r.top+r.height*.55-s.top,r.width]};
+  const part=(x,y,cls,html)=>{const p=document.createElement('span');p.className='pt '+(cls||'');if(html)p.innerHTML=html;p.style.left=x+'px';p.style.top=y+'px';fxl.appendChild(p);return p};
+  const gone=(a,p)=>{if(a)a.onfinish=()=>p.remove();else p.remove()};
+  // A spray of bits flying out from (x,y): sparks, goo, dust, stars, confetti
+  function burst(x,y,o){if(!anim)return;o=Object.assign({n:8,colors:['#fff','#ffe58a'],spread:34,size:7,dur:520,grav:24,up:0,cls:''},o);
+    for(let i=0;i<o.n;i++){const ang=Math.random()*Math.PI*2,d=o.spread*(.45+Math.random()*.7),c=o.colors[i%o.colors.length],sz=o.size*(.6+Math.random()*.8);
+      const p=part(x,y,o.cls);p.style.width=p.style.height=sz+'px';p.style.marginLeft=p.style.marginTop=-sz/2+'px';p.style.background=c;
+      const dx=Math.cos(ang)*d,dy=Math.sin(ang)*d*.7-o.up;
+      gone(p.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:'translate('+dx+'px,'+dy+'px) scale(.9)',opacity:1,offset:.55},{transform:'translate('+dx*1.15+'px,'+(dy+o.grav)+'px) scale(.3)',opacity:0}],{duration:o.dur*(.8+Math.random()*.4),easing:'cubic-bezier(.2,.7,.4,1)'}),p)}}
+  const dust=(el,n)=>{const [x,y,w]=at(el);burst(x,y+w*.42,{n:n||6,colors:['#b9a98c','#8c7c63','#d8cbb0'],spread:w*.6,size:9,dur:600,grav:-6,up:6,cls:'soft'})};
+  // Claw marks, a blade arc, or a pitchfork jab, drawn as quick strokes over the target
+  function slash(el,kind,flip,big){if(!anim)return;const [x,y,w]=at(el),s=(big?1.35:1)*w/50;
+    const paths={claw:['M-14 -16 Q-4 0 -12 18','M-3 -18 Q7 -1 -1 18','M8 -16 Q18 0 10 18'],claw2:['M-14 -16 Q-4 0 -12 18','M-3 -18 Q7 -1 -1 18','M8 -16 Q18 0 10 18','M-16 8 Q0 -2 16 10'],
+      sword:['M-22 14 Q-6 -24 22 -10'],stab:['M-20 10 L18 -8','M-18 16 L20 -2'],whip:['M-22 0 Q-8 -18 4 0 T24 -2'],shove:['M-18 -6 H14','M-18 4 H16','M-18 14 H12']}[kind]||['M-14 -14 L14 14','M14 -14 L-14 14'];
+    const col={sword:'#e9f1ff',stab:'#fff6d0',whip:'#f3ead2'}[kind]||'#fff';
+    const p=part(x,y,'slash','<svg viewBox="-30 -30 60 60" width="'+60*s+'" height="'+60*s+'" style="margin:'+(-30*s)+'px 0 0 '+(-30*s)+'px;transform:scaleX('+(flip?-1:1)+')">'+paths.map(d=>'<path d="'+d+'" pathLength="1" stroke="#0009" stroke-width="7" fill="none" stroke-linecap="round"/><path d="'+d+'" pathLength="1" stroke="'+col+'" stroke-width="3.6" fill="none" stroke-linecap="round"/>').join('')+'</svg>');
+    p.querySelectorAll('path').forEach((q,i)=>{q.style.strokeDasharray='1';q.animate([{strokeDashoffset:1},{strokeDashoffset:0,offset:.45},{strokeDashoffset:0}],{duration:300,delay:Math.floor(i/2)*45,fill:'both',easing:'ease-out'})});
+    gone(p.animate([{opacity:1,transform:'scale(.85)'},{opacity:1,transform:'scale(1.05)',offset:.5},{opacity:0,transform:'scale(1.15)'}],{duration:420,easing:'ease-out'}),p)}
+  // Something thrown or cast from one fighter to another (a slingshot pebble, a spark of magic, a healing orb)
+  function shot(A,T,cls,dur){if(!anim)return;const [x1,y1]=at(A),[x2,y2]=at(T);const p=part(x1,y1,'shot '+cls);
+    gone(p.animate([{transform:'translate(0,0) scale(.6)'},{transform:'translate('+(x2-x1)/2+'px,'+((y2-y1)/2-26)+'px) scale(1.1)',offset:.5},{transform:'translate('+(x2-x1)+'px,'+(y2-y1)+'px) scale(.8)'}],{duration:dur,easing:'linear'}),p)}
+  // A stream of little drops flowing from one fighter to another (vampire drain, healing light)
+  function stream(F,T,colors,n,dur){if(!anim)return;const [x1,y1]=at(F),[x2,y2]=at(T);
+    for(let i=0;i<n;i++){const p=part(x1+(Math.random()-.5)*14,y1+(Math.random()-.5)*14,'drop');p.style.background=colors[i%colors.length];
+      const bend=(Math.random()-.5)*50;gone(p.animate([{transform:'translate(0,0) scale(.5)',opacity:0},{transform:'translate('+((x2-x1)/2+bend)+'px,'+((y2-y1)/2-18)+'px) scale(1.2)',opacity:1,offset:.5},{transform:'translate('+(x2-x1)+'px,'+(y2-y1)+'px) scale(.4)',opacity:0}],{duration:dur,delay:i*dur/n*.6,easing:'ease-in-out',fill:'backwards'}),p)}}
+  // Bandages winding round a fighter (Wrapster's wrap)
+  function wrap(el){if(!anim)return;const [x,y,w]=at(el);for(let i=0;i<3;i++){const p=part(x,y-w*.15+i*w*.22,'band');p.style.width=w*1.1+'px';p.style.marginLeft=-w*.55+'px';
+    gone(p.animate([{transform:'scaleX(0) rotate('+(i%2?-14:14)+'deg)',opacity:0},{transform:'scaleX(1.1) rotate('+(i%2?-8:8)+'deg)',opacity:1,offset:.35},{transform:'scaleX(1) rotate('+(i%2?-8:8)+'deg)',opacity:1,offset:.8},{opacity:0}],{duration:900,delay:i*80,easing:'ease-out',fill:'backwards'}),p)}}
+  // A hay bale pops up in front of a Farmhand to soak up the hit
+  function bale(el){if(!anim)return;const [x,y,w]=at(el);const p=part(x,y+w*.1,'bale','<svg viewBox="0 0 40 28" width="'+w*.8+'" height="'+w*.56+'"><rect x="2" y="3" width="36" height="22" rx="4" fill="#e8c46a" stroke="#1b1626" stroke-width="2.5"/><path d="M6 9h28M6 15h28M6 21h28" stroke="#b58a2c" stroke-width="1.6"/><path d="M14 3v22M26 3v22" stroke="#8a5a2b" stroke-width="2.4"/></svg>');
+    p.style.marginLeft=-w*.4+'px';gone(p.animate([{transform:'translateY(18px) scale(.3)',opacity:0},{transform:'translateY(-6px) scale(1.15)',opacity:1,offset:.25},{transform:'translateY(0) scale(1)',offset:.4},{transform:'translateY(0) scale(1)',opacity:1,offset:.8},{transform:'translateY(4px) scale(.9)',opacity:0}],{duration:900}),p);
+    burst(x,y,{n:7,colors:['#ffe58a','#e8c46a','#fff'],spread:30,size:5,dur:420})}
+  // Knocked out: little stars spin round a townsperson's head; a zombie lets out a puff of green smoke
+  function ko(el,side){if(!anim)return;const [x,y,w]=at(el);
+    if(side==='f'){for(let i=0;i<3;i++){const p=part(x,y-w*.55,'dizzy','★');gone(p.animate(Array.from({length:9},(_,k)=>{const a=(k/8+i/3)*Math.PI*2;return{transform:'translate('+Math.cos(a)*w*.32+'px,'+Math.sin(a)*w*.1+'px)',opacity:k<7?1:0}}),{duration:1300,easing:'linear'}),p)}}
+    else burst(x,y-w*.2,{n:9,colors:['#9be886','#7bd36b','#c9f2b8'],spread:w*.5,size:11,dur:900,grav:-30,up:14,cls:'soft'})}
+  const shake=big=>{if(!anim)return;stage.classList.remove('shake','shake2');void stage.offsetWidth;stage.classList.add(big?'shake2':'shake')};
+  const say=(text,cls)=>{if(!anim)return;const p=part(stage.clientWidth/2,stage.clientHeight*.42,'say '+(cls||''),text);gone(p.animate([{transform:'translate(-50%,-50%) scale(2.6)',opacity:0},{transform:'translate(-50%,-50%) scale(1)',opacity:1,offset:.18},{transform:'translate(-50%,-50%) scale(1.05)',opacity:1,offset:.75},{transform:'translate(-50%,-50%) scale(1.4)',opacity:0}],{duration:1000,easing:'ease-out'}),p)};
+  // ---- fighters ----
   const add=(u,i,side,drop)=>{
     const box=$(side==='m'?'mine':'foes');box.insertAdjacentHTML('beforeend',unitHTML(u,i,side));
     const el=box.lastChild;els[side][i]=el;shown[side][i]=u.max;
-    if(drop&&anim)el.animate([{transform:'translate3d(0,0,150px)',opacity:0},{transform:'translate3d(0,0,0)',opacity:1,offset:.7},{transform:'translate3d(0,0,14px)',offset:.85},{transform:'translate3d(0,0,0)'}],{duration:420,easing:'ease-in'});
+    if(drop&&anim){   // a summoned Guard Dog comes running in from the side of the field
+      const from=el.offsetLeft<box.clientWidth/2?-1:1;
+      el.animate([{transform:'translate3d('+from*220+'px,0,0)'},{transform:'translate3d('+from*30+'px,0,10px)',offset:.6},{transform:'translate3d(0,0,0)'}],{duration:520,easing:'ease-out'});
+      A_(body(el),[{transform:'rotate('+(-from*14)+'deg)'},{transform:'rotate(0)'}],{duration:520});setTimeout(()=>dust(el,5),480)}
   };
   mine.forEach((u,i)=>add(u,i,'m'));foes.forEach((u,i)=>{if(!u.summoned)add(u,i,'f')});
+  // Both sides march onto the field, then the fight is called
+  if(anim){[['m',1],['f',-1]].forEach(([side,dir])=>els[side].forEach((el,i)=>{if(!el)return;
+    el.animate([{transform:'translate3d(0,'+dir*70+'px,0)',opacity:0},{opacity:1,offset:.3},{transform:'translate3d(0,0,0)',opacity:1}],{duration:620,delay:i*70,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});
+    A_(body(el),[{transform:'translateY(0)'},{transform:'translateY(-6px) rotate(-4deg)'},{transform:'translateY(0)'},{transform:'translateY(-6px) rotate(4deg)'},{transform:'translateY(0)'}],{duration:620,delay:i*70})}));
+    setTimeout(()=>{if(!over){say('FIGHT!','fight');shake()}},640)}
   // A number or word pops up over a fighter's head
   const pop=(el,text,cls)=>{
     const sp=document.createElement('span');sp.className='dmg '+(cls||'');sp.textContent=text;el.querySelector('.fx').appendChild(sp);
     if(anim)sp.animate([{transform:'translate(-50%,8px) scale(.4)',opacity:0},{transform:'translate(-50%,-16px) scale(1.3)',opacity:1,offset:.22},{transform:'translate(-50%,-22px) scale(1)',opacity:1,offset:.6},{transform:'translate(-50%,-44px) scale(.9)',opacity:0}],{duration:850,easing:'ease-out'}).onfinish=()=>sp.remove();
     else setTimeout(()=>sp.remove(),800);
   };
-  // The attacker jumps across the field at its target and lands back in place
-  const lunge=(A,T,dur)=>{if(!anim)return;const dx=(T.offsetLeft-A.offsetLeft)*.74,dy=(T.offsetTop-A.offsetTop)*.74;
-    A.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+dx*.55+'px,'+dy*.55+'px,46px)',offset:.3},{transform:'translate3d('+dx+'px,'+dy+'px,8px)',offset:.5},{transform:'translate3d('+dx*.4+'px,'+dy*.4+'px,26px)',offset:.75},{transform:'translate3d(0,0,0)'}],{duration:dur,easing:'ease-in-out'})};
-  const hop=A=>{if(anim)A.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,26px)'},{transform:'translate3d(0,0,0)'}],{duration:300,easing:'ease-out'})};
-  // A fighter that takes a hit rocks back, away from whoever hit it, and flashes
-  const recoil=(el,side)=>{if(anim)el.querySelector('.b').animate([{transform:'rotateX(-'+LEAN+'deg)'},{transform:'rotateX(-'+(side==='m'?LEAN+30:LEAN-26)+'deg)',filter:'brightness(2.4)',offset:.3},{transform:'rotateX(-'+LEAN+'deg)'}],{duration:280,easing:'ease-out'})};
-  const shake=()=>{const st=$('stage');st.classList.remove('shake');void st.offsetWidth;st.classList.add('shake')};
-  // Bring every health bar up to date. Anyone whose health changed gets a number; anyone at zero tips over.
+  // The attacker winds up, crosses the field its own way, strikes, and goes back.  hitAt (0..1) is when the blow lands.
+  const hitAt=.48;
+  function attack(A,T,u,dur){
+    if(!anim)return;const m=MOVES[u.k]||{move:'run'};
+    const dx=(T.offsetLeft-A.offsetLeft)*.72,dy=(T.offsetTop-A.offsetTop)*.72,dir=Math.sign(dx)||(A.classList.contains('foe')?1:-1),lean=dir*12;
+    const tr=(f,z)=>'translate3d('+dx*f+'px,'+dy*f+'px,'+z+'px)';
+    const legs={
+      run:  [[0,0,0],[.12,-.08,0],[.24,.25,14],[.32,.5,2],[.40,.75,14],[hitAt,1,4],[.7,.45,18],[1,0,0]],
+      lurch:[[0,0,0],[.14,-.05,0],[.26,.3,6],[.34,.42,0],[.42,.8,8],[hitAt,1,2],[.72,.5,10],[1,0,0]],
+      dash: [[0,0,0],[.16,-.12,0],[.30,.7,6],[hitAt-.04,1.05,4],[hitAt,1,2],[.7,.4,8],[1,0,0]],
+      leap: [[0,0,0],[.16,-.1,-2],[.30,.55,70],[.42,.92,40],[hitAt,1,0],[.72,.45,30],[1,0,0]],
+      glide:[[0,0,0],[.12,-.05,10],[.32,.6,26],[hitAt,1,18],[.75,.4,24],[1,0,0]],
+      pounce:[[0,0,0],[.15,-.1,0],[.32,.6,30],[hitAt,1,4],[.7,.4,14],[1,0,0]],
+      spin: [[0,0,0],[.15,-.05,0],[.35,.7,10],[hitAt,1,4],[.72,.45,10],[1,0,0]],
+      shoot:[[0,0,0],[.2,-.06,0],[.3,-.12,4],[hitAt,.02,0],[1,0,0]],   // stays put and fires
+    }[m.move]||[];
+    A.animate(legs.map(([o,f,z])=>({offset:o,transform:tr(f,z)})),{duration:dur,easing:'ease-in-out'});
+    // the body: squash to wind up, stretch and lean into the move, snap through the blow, settle
+    const poses={
+      leap:[{offset:0,transform:'none'},{offset:.16,transform:'scale(1.2,.78)'},{offset:.3,transform:'scale(.88,1.18) rotate('+lean+'deg)'},{offset:hitAt,transform:'scale(1.3,.72) rotate('+lean*.5+'deg)'},{offset:.6,transform:'scale(.95,1.05)'},{offset:1,transform:'none'}],
+      spin:[{offset:0,transform:'none'},{offset:.15,transform:'scale(1.1,.9)'},{offset:.35,transform:'rotate('+dir*180+'deg)'},{offset:hitAt,transform:'rotate('+dir*360+'deg) scale(1.1,.95)'},{offset:.75,transform:'rotate('+dir*360+'deg)'},{offset:1,transform:'rotate('+dir*360+'deg)'}],
+      glide:[{offset:0,transform:'none'},{offset:.2,transform:'rotate('+(-lean*.6)+'deg) translateY(-4px)'},{offset:.4,transform:'rotate('+lean+'deg) scale(1.05)'},{offset:hitAt,transform:'rotate('+lean*1.6+'deg) scale(1.12,.92)'},{offset:.7,transform:'rotate('+(-lean*.3)+'deg)'},{offset:1,transform:'none'}],
+      shoot:[{offset:0,transform:'none'},{offset:.2,transform:'scale(1.06,.94) rotate('+(-lean*.5)+'deg)'},{offset:.3,transform:'scale(.94,1.08) rotate('+(-lean)+'deg)'},{offset:.34,transform:'scale(1.12,.9) rotate('+lean*.6+'deg)'},{offset:.5,transform:'none'},{offset:1,transform:'none'}],
+    }[m.move]||[{offset:0,transform:'none'},{offset:.12,transform:'scale(1.14,.84) rotate('+(-lean*.6)+'deg)'},{offset:.3,transform:'scale(.92,1.1) rotate('+lean+'deg)'},{offset:.4,transform:'scale(.96,1.06) rotate('+lean*1.3+'deg)'},{offset:hitAt,transform:'scale(1.22,.82) rotate('+lean*1.8+'deg)'},{offset:.62,transform:'scale(.95,1.05) rotate('+(-lean*.4)+'deg)'},{offset:1,transform:'none'}];
+    A_(body(A),poses,{duration:dur,easing:'ease-in-out'});
+    if(m.move==='dash')for(let g=1;g<=3;g++)setTimeout(()=>{if(over)return;const [x,y,w]=at(A);const ghost=part(x,y,'ghost',art(u.k));ghost.style.width=ghost.style.height=w+'px';ghost.style.marginLeft=-w/2+'px';ghost.style.marginTop=-w*.55+'px';
+      gone(ghost.animate([{opacity:.5},{opacity:0}],{duration:260}),ghost)},dur*(.18+g*.07));
+    if(m.move==='leap'||m.move==='run'||m.move==='pounce')setTimeout(()=>{if(!over)dust(A,4)},dur*.14);
+    if(m.move==='shoot')setTimeout(()=>{if(!over)shot(A,T,m.fx==='zap'?'zap':'pebble',dur*(hitAt-.3))},dur*.3);
+  }
+  // The target takes the blow: a white flash, knocked back away from the attacker, squashed, sparks fly
+  function struck(A,T,u,t,crit,down){
+    if(!anim)return;const m=MOVES[u.k]||{fx:'claw'};
+    const vx=T.offsetLeft-A.offsetLeft,vy=T.offsetTop-A.offsetTop,len=Math.hypot(vx,vy)||1,kx=vx/len*(crit?20:11),ky=vy/len*(crit?20:11),flip=vx<0;
+    const [x,y,w]=at(T);
+    slash(T,m.fx==='bite'?'claw':m.fx==='claw2'?'claw2':m.fx,flip,crit);
+    if(m.fx==='slam'){const r=document.createElement('span');r.className='ring big';T.appendChild(r);setTimeout(()=>r.remove(),520);dust(T,8);shake(crit)}
+    if(m.fx==='bonk')burst(x,y-w*.4,{n:5,colors:['#ffe58a'],spread:24,size:6,dur:500,up:8});
+    burst(x,y,{n:crit?14:8,colors:t.side==='m'?['#9be886','#c9f2b8','#fff']:['#fff','#ffe58a','#ffb56a'],spread:crit?52:34,size:crit?8:6,dur:crit?650:480});
+    if(crit){shake(true);stage.animate([{transform:'scale(1)'},{transform:'scale(1.045)',offset:.25},{transform:'scale(1)'}],{duration:380,easing:'ease-out'});say('CRITICAL!','crit')}
+    A_(body(T),[{filter:'brightness(3.2) saturate(.2)',transform:'scale(1.12,.86) rotate('+(flip?8:-8)+'deg)'},{filter:'none',transform:'scale(.94,1.06) rotate('+(flip?-4:4)+'deg)',offset:.45},{filter:'none',transform:'none'}],{duration:340,easing:'ease-out'});
+    if(down){   // knocked clean off its feet: flies back, spins, and lands
+      T.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+kx*2+'px,'+ky*2+'px,60px)',offset:.4},{transform:'translate3d('+kx*3+'px,'+ky*3+'px,0)',offset:.8},{transform:'translate3d('+kx*2.6+'px,'+ky*2.6+'px,8px)',offset:.9},{transform:'translate3d(0,0,0)'}],{duration:760,easing:'ease-out'});
+      A_(body(T),[{transform:'rotate(0)'},{transform:'rotate('+(flip?-1:1)*280+'deg) scale(.9)',offset:.7},{transform:'rotate('+(flip?-1:1)*360+'deg)'}],{duration:760,easing:'ease-out'});
+      setTimeout(()=>{if(!over){dust(T,7);ko(T,t.side)}},600);
+    }else T.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+kx+'px,'+ky+'px,6px)',offset:.25},{transform:'translate3d(0,0,0)'}],{duration:360,easing:'ease-out'});
+  }
+  // Bring every health bar up to date. Anyone whose health changed gets a number; anyone at zero ends up lying flat.
   const apply=(hp,crit,quiet)=>[['m',hp[0]],['f',hp[1]]].forEach(([side,arr])=>arr.forEach((v,i)=>{
     const u=list(side)[i];if(!els[side][i])add(u,i,side,!quiet);
     const el=els[side][i],was=shown[side][i];shown[side][i]=v;
     el.querySelector('.hp>div').style.width=Math.max(0,100*v/u.max)+'%';
-    if(v<=0)el.classList.add('dead');
+    if(v<=0){if(quiet||!anim)el.classList.add('dead');else setTimeout(()=>el.classList.add('dead'),640)}
     if(quiet||v===was)return;
-    if(v<was&&anim){const r=document.createElement('span');r.className='ring'+(crit?' crit':'');el.appendChild(r);setTimeout(()=>r.remove(),480);   // a shockwave spreads across the ground
-      if(v<=0)el.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,'+(side==='m'?10:-10)+'px,38px)',offset:.35},{transform:'translate3d(0,0,0)'}],{duration:420,easing:'ease-in'})}
-    if(v<was){pop(el,String(v-was),crit?'crit':'');if(v>0)recoil(el,side)}else pop(el,'+'+(v-was),'heal');
+    if(v<was&&anim){const r=document.createElement('span');r.className='ring'+(crit?' crit':'');el.appendChild(r);setTimeout(()=>r.remove(),480)}
+    if(v<was)pop(el,String(v-was),crit?'crit':'');else{pop(el,'+'+(v-was),'heal');if(anim){const [x,y,w]=at(el);burst(x,y,{n:8,colors:['#9be886','#e6ffd9'],spread:w*.5,size:6,dur:800,grav:-34,up:20})}}
   }));
   const lines=[];let k=0,timer=0,over=false;
   const showLog=()=>{const l=$('log');l.innerHTML=lines.slice(-30).join('<br>');l.scrollTop=1e9};
   function finish(){
     if(over)return;over=true;clearTimeout(timer);battleSkip=null;
+    fxl.innerHTML='';
     while(k<result.steps.length)lines.push(result.steps[k++].text);
     const last=result.steps[result.steps.length-1];if(last)apply(last.hp,false,true);
     showLog();fighting=false;
-    els[result.win?'m':'f'].forEach(el=>{if(el&&!el.classList.contains('dead'))el.classList.add('cheer')});
+    const winners=els[result.win?'m':'f'].filter(el=>el&&!el.classList.contains('dead'));
+    winners.forEach(el=>el.classList.add('cheer'));
+    if(anim&&winners.length){const sw=stage.clientWidth;for(let i=0;i<3;i++)setTimeout(()=>burst(sw*(.25+.25*i),stage.clientHeight*.3,{n:14,colors:result.win?['#ffcf4a','#7bd36b','#fff','#a06ac8']:['#ff6b6b','#ffcf4a','#fff'],spread:70,size:7,dur:1100,grav:60,up:30}),i*160)}
     onDone(m=>{lines.push(m);showLog()},(html,win)=>{const r=$('result');r.innerHTML='<div class="card '+(win?'win':'lose')+'">'+html+'</div>';r.className='show'});
     $('battleDone').style.display='';$('skipBtn').style.display='none';$('speedBtn').style.display='none';
   }
@@ -693,16 +857,54 @@ function playBattle(title,mine,foes,result,onDone,atHome){
     if(k>=result.steps.length)return finish();
     const st=result.steps[k++],d=stepTime();lines.push(st.text);showLog();
     const A=st.a&&els[st.a[0]][st.a[1]],T=st.t&&els[st.t[0]][st.t[1]],crit=/critical/.test(st.text);
-    if((st.kind==='hit'||st.kind==='block')&&A&&T){
-      lunge(A,T,d*.85);
-      timer=setTimeout(()=>{if(over)return;apply(st.hp,crit);if(st.kind==='block')pop(T,'Blocked!','txt');sfx.hit();if(crit&&anim)shake();timer=setTimeout(step,d*.6)},d*.4);
+    const au=st.a&&list(st.a[0])[st.a[1]],tu=st.t&&list(st.t[0])[st.t[1]];
+    if(st.kind==='hit'&&A&&T){
+      const dur=d*1.05,down=st.hp[st.t[0]==='m'?0:1][st.t[1]]<=0;
+      attack(A,T,au,dur);
+      timer=setTimeout(()=>{if(over)return;
+        struck(A,T,au,tu,crit,down);apply(st.hp,crit);sfx.hit();
+        if(/wraps them up/.test(st.text))wrap(T);
+        if(/drains/.test(st.text))setTimeout(()=>{if(!over)stream(T,A,['#ff4d6d','#c2185b','#ff8fa3'],9,420)},120);
+        timer=setTimeout(step,d*.62)},dur*hitAt);
+    }else if(st.kind==='block'&&A&&T){
+      const dur=d*1.05;attack(A,T,au,dur);
+      timer=setTimeout(()=>{if(over)return;bale(T);pop(T,'Blocked!','txt');sfx.hit();
+        A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,18px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:300});apply(st.hp,false);timer=setTimeout(step,d*.62)},dur*hitAt);
+    }else if(st.kind==='heal'&&A&&T){
+      A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,22px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:d*.7});
+      A_(body(A),[{transform:'none'},{transform:'scale(.9,1.12) rotate(-6deg)',offset:.35},{transform:'none'}],{duration:d*.7});
+      shot(A,T,'heal',d*.5);
+      timer=setTimeout(()=>{if(over)return;apply(st.hp,false);timer=setTimeout(step,d*.55)},d*.5);
     }else{
-      if(A)hop(A);if(st.kind==='stun'&&A)pop(A,'Wrapped!','txt');
+      if(A&&st.kind==='stun'){pop(A,'Wrapped!','txt');A_(body(A),[{transform:'none'},{transform:'rotate(-9deg) scale(1.04,.96)'},{transform:'rotate(9deg) scale(1.04,.96)'},{transform:'rotate(-7deg)'},{transform:'none'}],{duration:d*.8});wrap(A)}
+      else if(A&&/rallying cry/.test(st.text)){els[st.a[0]].forEach(el=>{if(el&&!el.classList.contains('dead')){A_(el,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,20px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:420});pop(el,'+1','txt');if(anim){const [x,y]=at(el);burst(x,y,{n:5,colors:['#ffcf4a'],spread:20,size:5,dur:500,up:10})}}})}
+      else if(A&&/steps in front/.test(st.text)){A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,24px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:340});pop(A,'Bodyguard!','txt')}
+      else if(A)A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,22px)'},{transform:'translate3d(0,0,0)'}],{duration:300,easing:'ease-out'});
       apply(st.hp,false);timer=setTimeout(step,d*.8);
     }
   }
   battleSkip=finish;
-  timer=setTimeout(step,anim?650:80);   // a beat to take in the line-up before the first swing
+  timer=setTimeout(step,anim?1500:80);   // time for the armies to march in and the fight to be called
+}
+// ---- Loot chest: every raid victory drops one. The prize is added at once; tapping the chest just reveals it. ----
+let chestPrize=null;
+function rollChest(L,ti){
+  const r=Math.random(),open=FEEDS.filter(f=>S.level>=f.lvl&&!f.season);let p;
+  if(r<.05)p={gold:true,coins:L.coins,bones:2,txt:'Golden chest! +'+L.coins+' coins and +2 bones'};
+  else if(r<.45){const c=Math.max(5,Math.round(L.coins*(.3+Math.random()*.3)));p={coins:c,txt:'+'+c+' coins'}}
+  else if(r<.7||!open.length){const b=1+(Math.random()<.4?1:0);p={bones:b,txt:'+'+b+' bone'+(b>1?'s':'')}}
+  else{const f=pick(open);p={bag:f.id,txt:'A free bag of '+f.name}}
+  if(p.coins)S.coins+=p.coins;if(p.bones)S.bones+=p.bones;if(p.bag)S.bags[p.bag]=bags(p.bag)+1;S.stats.chests++;
+  chestPrize=p;return p;
+}
+const chestHTML = p => '<button class="chest'+(p.gold?' gold':'')+'" id="chestBtn" onclick="openChest()" aria-label="Open the loot chest"><span class="lid">'+art('chest')+'</span><span class="cl">Loot chest · tap to open</span></button><div id="chestOut" aria-live="polite"></div>';
+function openChest(){
+  const b=$('chestBtn'),p=chestPrize;if(!b||!p||b.classList.contains('open'))return;
+  b.classList.add('open');sfx.raise();buzz([20,30,40]);
+  const icon=p.bag||(p.bones&&!p.coins?'bone':'coin');
+  const reveal=()=>{$('chestOut').innerHTML='<div class="prize'+(p.gold?' gold':'')+'">'+mi(icon)+' '+p.txt+'</div>';if(p.coins)coinsFrom(b,p.gold?6:3);sfx.win();hud()};
+  if(motionOK()){b.querySelector('.lid').animate([{transform:'none'},{transform:'rotate(-6deg) scale(1.05)',offset:.15},{transform:'rotate(6deg) scale(1.05)',offset:.3},{transform:'rotate(-4deg)',offset:.45},{transform:'translateY(-14px) scale(1.25)',offset:.7},{transform:'translateY(0) scale(1.1)'}],{duration:700,easing:'ease-out',fill:'forwards'}).onfinish=reveal}
+  else reveal();
 }
 function raid(ti){
   const t=TOWNS[ti];const squad=S.horde.filter(z=>squadSel.includes(z.id));if(!squad.length)return;
@@ -714,7 +916,10 @@ function raid(ti){
     const {lost,crawled}=settleLosses(mine);let card;
     if(res.win){const L=loot(t,ti);S.coins+=L.coins;S.bones+=L.bones;gainXP(L.xp);S.beaten[ti]=wins(ti)+1;S.stats.wins++;
       log('<b style="color:var(--green)">Victory! +'+L.coins+' coins, +'+L.bones+' bones, +'+L.xp+' XP</b>');log(t.name+' will rebuild stronger.');toast(t.name+' has been overrun!');sfx.win();buzz([30,50,30]);
-      card='<h2>Victory!</h2><div class="loot"><span class="chip">'+mi('coin')+'+'+L.coins+'</span><span class="chip">'+mi('bone')+'+'+L.bones+'</span><span class="chip">'+mi('star')+'+'+L.xp+' XP</span></div>'}
+      card='<h2>Victory!</h2><div class="loot"><span class="chip">'+mi('coin')+'+'+L.coins+'</span><span class="chip">'+mi('bone')+'+'+L.bones+'</span><span class="chip">'+mi('star')+'+'+L.xp+' XP</span></div>';
+      const up=promote(mine);up.forEach(z=>log(mi('star')+' <b style="color:var(--gold)">'+z.n+'</b> earned a veteran star ('+'★'.repeat(z.v)+')'));
+      if(up.length)card+='<p>'+mi('star')+' Veteran star'+(up.length>1?'s':'')+' for '+up.map(z=>z.n).join(', ')+'</p>';
+      card+=chestHTML(rollChest(L,ti));}
     else{log('<b style="color:var(--red)">The townsfolk held them off…</b>');sfx.lose();
       card='<h2>Driven off</h2><p>The townsfolk held the line. Raise a stronger squad and try again.</p>'}
     if(lost)log(lost+' zombie'+(lost>1?'s':'')+' fell for good.');
@@ -770,7 +975,7 @@ function resolveMob(away){
   const res=def.length?simulate(mine,foes):{win:false,steps:[]};
   const settle=()=>{
     const {lost,crawled}=settleLosses(mine);const o={win:res.win,lost,crawled,any:def.length>0};
-    if(res.win){o.bones=1+Math.floor(S.level/3);o.coins=10*S.level;S.bones+=o.bones;S.coins+=o.coins;S.stats.mobWins++;gainXP(5*S.level);sfx.win()}
+    if(res.win){o.bones=1+Math.floor(S.level/3);o.coins=10*S.level;S.bones+=o.bones;S.coins+=o.coins;S.stats.mobWins++;gainXP(5*S.level);sfx.win();o.up=promote(mine)}
     else{
       const victims=shuffle(S.plots.map((p,i)=>p&&p.seed?i:-1).filter(i=>i>=0)).slice(0,2);
       victims.forEach(i=>S.plots[i]={});o.trampled=victims.length;
@@ -780,6 +985,7 @@ function resolveMob(away){
   };
   const story=o=>(o.win?'<p><b style="color:var(--green)">Your horde drove the mob off!</b> You scavenged '+o.coins+' coins and '+o.bones+' bones.</p>'
       :'<p><b style="color:var(--red)">'+(o.any?'The mob broke through!':'No zombies were home to stop the mob!')+'</b> They trampled '+o.trampled+' grave'+(o.trampled===1?'':'s')+' and made off with '+o.stolen+' coins.</p>')+
+    (o.up&&o.up.length?'<p>'+mi('star')+' Veteran star'+(o.up.length>1?'s':'')+' for '+o.up.map(z=>z.n).join(', ')+'</p>':'')+
     (o.lost?'<p>'+o.lost+' defender'+(o.lost>1?'s':'')+' fell for good'+(o.crawled?', and '+o.crawled+' crawled back':'')+'.</p>':o.crawled?'<p>'+o.crawled+' fallen defender'+(o.crawled>1?'s':'')+' crawled back home.</p>':'');
   if(away||!def.length){
     const o=settle();refresh();

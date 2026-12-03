@@ -3,6 +3,31 @@
 
 
 
+## v21 — livelier fights, full moons, named zombies, loot chests (2026-12-03)
+**Fights are fully animated now.** Fighters no longer slide around like cut-outs:
+- Between turns, zombies shamble and sway in place and townsfolk bounce on their toes.
+- Every attack winds up, crosses the field in that fighter's own way, strikes, and recovers. The Shambler and Wrapster lurch, the Dasher dashes and leaves afterimages, Lugnut leaps and ground-pounds, Night Count glides. Townsfolk run in, the Guard Dog pounces, the Scarecrow-Bot spins, and the Sheriff and Hedge Wizard fire from where they stand (a slingshot pebble, a spark of magic).
+- Hits land with a white flash, knockback, sparks and a slash drawn for the weapon: claws, a sword arc, a pitchfork jab, a shove, a bonk. Critical hits shake the screen, punch in, and call out "CRITICAL!".
+- A knockout sends the fighter flying and spinning. Townsfolk see stars; zombies go out in a puff of green smoke.
+- Special moves have their own effects: a red drain stream back to the Night Count, bandages winding round a wrapped fighter, a hay bale popping up to block, a gold flash when a fallen Farmer rallies the others, the Guard Dog running in from the side, and a healing orb from the Hedge Wizard.
+- Both sides march in and "FIGHT!" is called; the winners cheer under confetti. With reduced motion turned on, fights play without any of this, as before.
+
+**Farm**
+- **Water all / Feed all:** a new watering-can button (next to the zoom buttons) opens *Tend every grave*.
+- **Compost heap:** every withered crop you clear goes on the heap; each 3 make a free bag of Worm Castings.
+- **Well tended:** a grave that gets water *and* a feed gives +25% XP when you dig it up.
+- **Full moon (the real one):** for about three nights around each full moon, a big moon hangs over the graveyard, a moon chip shows in the header, and anything planted grows 25% faster.
+- **Moonlit Mulch** (level 3, 25 coins): only sold under a full moon and during Halloween week. Grows 30% faster, crops sell for 25% more, and zombie seeds are twice as likely to rise as mutants.
+
+**Horde**
+- **Every zombie has a name** (older zombies get one when you load this version), shown on its card and used in the battle log.
+- **Veteran stars:** each won fight a zombie survives earns a star, up to 3, for +5% attack and health each.
+
+**Raids**
+- **Loot chest:** every raid victory drops a chest on the result card. Tap it to open: bonus coins, bones, a free bag of feed, or (rarely) a golden chest. The prize is added even if you don't open it.
+
+New art: `mulch`, `moon` and `chest`. Old saves gain `bags`, `compost` and zombie names automatically.
+
 ## v20 — soil feeds (2026-12-03)
 - **Four soil feeds** to go with water, each based on a real garden fertilizer and each doing its own job. They unlock as you level up. Tap a grave you've already watered to open **Tend this grave**; each grave takes one feed per planting.
   - **Worm Castings** (level 2, 8 coins): ripe crops last 3× as long before they wither. Zombies rise with +10% health.

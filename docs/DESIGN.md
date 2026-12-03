@@ -18,6 +18,12 @@ All numbers below come straight from `game.js`. If you change them there, update
 | Gloom Plum (`egg`) | 5 | 45 | 3m 0s | 125 | +80 | 12 | 12m 0s |
 | Spook Cap (`mush`) | 7 | 80 | 5m 0s | 230 | +150 | 20 | 20m 0s |
 
+## Loot chest
+Every raid victory rolls a chest (`rollChest()`), adding the prize at once: 40% bonus coins (30 to 60% of the raid's coins), 25% 1 to 2 bones, 30% a free bag of an unlocked feed, 5% golden (the raid's coins again, plus 2 bones). Tapping the chest only reveals it.
+
+## Fight animation
+`playBattle()` draws every fight from the steps `simulate()` recorded; the rules are untouched. `MOVES` gives each fighter a way of moving (`run`, `lurch`, `dash`, `leap`, `glide`, `pounce`, `spin`, `shoot`) and a hit effect. Bodies (the `svg` inside `.a`) idle with CSS and are posed with the Web Animations API; travel animates the whole `.u` on the tilted field. Sparks, slashes, shots, streams and banners go on `.fxl`, a flat layer over the stage. Everything is skipped when reduced motion is on.
+
 ## Soil feeds
 Tap a grave you have already watered to open **Tend this grave** (from level 2). One feed per grave per planting, on top of water. Data: `FEEDS` in `game.js`; ids are saved, so keep them stable. Adding water or a feed mid-growth keeps progress (`regrow()`).
 
@@ -26,11 +32,19 @@ Tap a grave you have already watered to open **Tend this grave** (from level 2).
 | Worm Castings (`worm`) | 2 | 8 coins | Ripe crops last 3× as long before withering | Rise with +10% health |
 | Blood Meal (`blood`) | 3 | 15 coins | Grows 60% faster (2.16× with water) | Grows 60% faster |
 | Bone Meal (`bonemeal`) | 4 | 1 bone | Sells for 50% more | Rise with +10% attack (kept exact, not rounded) |
+| Moonlit Mulch (`mulch`) | 3 | 25 coins, only in season | Grows 30% faster; sells for 25% more | 20% mutant chance |
 | Bat Guano (`guano`) | 6 | 40 coins | 1 in 3 chance of a double harvest (coins and XP) | 30% mutant chance instead of 10% |
 
 A zombie keeps its feed in its save entry (`f: 'worm'` or `'bonemeal'`). A squad raised entirely on bone meal or worm castings wins roughly 15–20 points more often than the balance targets below, which assume no feeds.
 
+### Farm extras (v21)
+- **Tend every grave** (watering-can button): Water all, and Feed all with any feed you can use. Feed all spends free bags first, then pays per grave until money runs out.
+- **Compost:** each withered crop cleared adds 1 to `S.compost`; every `COMPOST_PER_BAG` (3) turn into a free bag in `S.bags.worm`. Free bags (`S.bags[id]`) work for any feed you have unlocked, even Moonlit Mulch out of season.
+- **Well tended:** watered + fed = `COMBO_XP` (×1.25) XP at harvest.
+- **Full moon:** `fullMoon()` uses the real lunar cycle (±1.5 days of the exact full moon). A grave planted then gets `m: 1` and grows `MOON_SPEED` (×1.25) faster for that planting. `mulchSeason()` is a full moon or Halloween week (Oct 25 to Nov 1).
+
 ## Zombies
+- Every zombie has a name (`z.n`, from `zName()`), and veteran stars (`z.v`, 0 to 3). Every zombie still standing after a won raid or mob fight gains a star (`promote()`); each is +5% attack and health (attack kept exact).
 Mutants (10% when harvested, or via Mutation Serum for 6 bones) get +50% attack and health.
 
 | Zombie | Level | Cost | Grows | Attack | Health | Ability | Release value |

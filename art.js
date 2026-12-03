@@ -59,6 +59,16 @@ const ART = {
   bonemeal: sack(`<g transform="rotate(-30 32 44)"><path d="M26 42.5 H38 a2.6 2.6 0 1 1 1.4 2.5 a2.6 2.6 0 1 1 -1.4 2.5 H26 a2.6 2.6 0 1 1 -1.4 -2.5 a2.6 2.6 0 1 1 1.4 -2.5Z" fill="url(#ga-cr)" ${O2}/></g>`),
   guano: sack(`<path d="M32 41.5 Q29 38.5 23 39.5 Q25.5 41.5 24.5 45 Q27.5 43.5 29.5 45.5 Q30.5 47.5 32 48.5 Q33.5 47.5 34.5 45.5 Q36.5 43.5 39.5 45 Q38.5 41.5 41 39.5 Q35 38.5 32 41.5Z" fill="url(#ga-cp)" ${O2}/><circle cx="30.8" cy="42.6" r=".8" fill="#ffcf4a"/><circle cx="33.2" cy="42.6" r=".8" fill="#ffcf4a"/>`),
   // ================= UI =================
+  // Moonlit Mulch: a feed sack with a crescent moon and two stars on the label
+  mulch: sack(`<path d="M35.5 37 a7.5 7.5 0 1 0 2.8 12 a6 6 0 1 1 -2.8 -12Z" fill="url(#ga-gd)" ${O2}/><path d="M26 39 l.8 1.6 1.7 .3 -1.3 1.1 .4 1.7 -1.6 -.9 -1.6 .9 .4 -1.7 -1.3 -1.1 1.7 -.3Z" fill="#fff3b8"/><circle cx="25.5" cy="49" r="1" fill="#fff3b8"/>`),
+  // The full moon (sky over the graveyard, and the full-moon chip)
+  moon: `<circle cx="32" cy="32" r="27" fill="#fff6c9" opacity=".25"/><circle cx="32" cy="32" r="22" fill="url(#ga-cr)" ${O}/>
+    <circle cx="24" cy="26" r="5" fill="#d9c79a" opacity=".7"/><circle cx="39" cy="37" r="7" fill="#d9c79a" opacity=".6"/><circle cx="36" cy="22" r="2.6" fill="#d9c79a" opacity=".7"/><circle cx="24" cy="41" r="2.2" fill="#d9c79a" opacity=".6"/>${shine(22,20,5,3,.6,-35)}`,
+  // A wooden loot chest with gold bands, a lock plate, and a glow of treasure under the lid
+  chest: `${shadow(32,60,24,3)}<path d="M9 30 Q9 14 32 14 Q55 14 55 30 Z" fill="url(#ga-wd)" ${O}/><path d="M18 15.5 V30 M46 15.5 V30" stroke="url(#ga-gd)" stroke-width="5"/><path d="M18 15.5 V30 M46 15.5 V30" stroke="${INK}" stroke-width="1.2" opacity=".5"/>
+    <rect x="9" y="30" width="46" height="27" rx="3" fill="url(#ga-wd)" ${O}/><path d="M9 30 H55" stroke="#ffe58a" stroke-width="2.4" opacity=".9"/>
+    <path d="M18 30 V57 M46 30 V57" stroke="url(#ga-gd)" stroke-width="5"/><rect x="26.5" y="28" width="11" height="13" rx="2" fill="url(#ga-gd)" ${O2}/><circle cx="32" cy="33.5" r="1.8" fill="${INK}"/><path d="M32 34 v3.5" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M13 44 h1 M50 44 h1 M13 50 h1 M50 50 h1" stroke="#3b2414" stroke-width="2" stroke-linecap="round" opacity=".5"/>${shine(15,21,4,2.6,.4,-25)}`,
   coin: `${shadow(32,59,17,2.6)}<circle cx="32" cy="31" r="26" fill="url(#ga-gd)" ${O}/><circle cx="32" cy="31" r="20.5" fill="none" stroke="#c07f10" stroke-width="2"/>
     <path d="M24 45 V29 a8 8 0 0 1 16 0 V45 Z" fill="#e4a522" stroke="#a96c0c" stroke-width="1.6"/>
     <path d="M32 29 v10 M28 33 h8" stroke="#fff3b8" stroke-width="2.6" stroke-linecap="round"/>

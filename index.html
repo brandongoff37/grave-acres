@@ -69,6 +69,12 @@ button:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 #0000}
 .gy-back{position:absolute;left:4px;right:4px;bottom:calc(100% - 6px);height:50px;background:var(--fence) 0 100%/50px 50px repeat-x;transform-origin:50% 100%;transform:rotateX(calc(var(--tilt) * -1));transform-style:preserve-3d;pointer-events:none}
 .gy-gate{position:absolute;left:50%;bottom:-2px;width:92px;height:92px;margin-left:-46px;transform:translateZ(1px)}
 /* the dead oak stands just outside the back corner; gusts bend it from the roots up */
+/* Under a full moon (the real one), a big moon hangs over the graveyard */
+.gy-moon{display:none;position:absolute;left:22%;bottom:62px;width:64px;height:64px;transform:translateZ(-40px)}
+body.fullmoon .gy-moon{display:block}
+@keyframes moonGlow{50%{filter:drop-shadow(0 0 24px #fff3b0cc)}}
+.moonchip[hidden]{display:none}
+.moonchip{border:0;cursor:pointer;font:inherit;color:inherit;animation:moonGlow 5s ease-in-out infinite}
 .gy-tree{position:absolute;left:-12%;bottom:-4px;width:150px;height:150px;transform:translateZ(-14px);transform-origin:50% 96%;animation:gust 9s ease-in-out infinite}
 @keyframes gust{0%,100%{transform:translateZ(-14px) skewX(0) rotateZ(-.4deg)}18%{transform:translateZ(-14px) skewX(-2.6deg) rotateZ(.8deg)}28%{transform:translateZ(-14px) skewX(-1deg) rotateZ(.2deg)}
   42%{transform:translateZ(-14px) skewX(-4deg) rotateZ(1.2deg)}58%{transform:translateZ(-14px) skewX(-.6deg) rotateZ(-.2deg)}76%{transform:translateZ(-14px) skewX(-1.8deg) rotateZ(.5deg)}}
@@ -149,6 +155,7 @@ button:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 #0000}
 @keyframes sway{0%,100%{transform:perspective(160px) rotateY(-14deg)}50%{transform:perspective(160px) rotateY(14deg) translateY(-3px)}}
 .mut .e svg,.u.mut svg{filter:drop-shadow(0 0 4px #ffcf4a)}
 .badge{position:absolute;top:4px;right:4px;width:16px;height:16px}
+.zcard .zn{font-size:13px}.stars{color:var(--gold);font-size:11px;letter-spacing:-1px;margin-left:3px;text-shadow:0 1px 0 #000}
 
 /* ---------- The battlefield: a patch of ground seen from above and behind your horde ---------- */
 #battle{background:#151222;border-radius:16px;padding:10px}
@@ -187,6 +194,32 @@ button:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 #0000}
 .ring.crit{border-color:var(--gold);border-width:4px}
 @keyframes ring{from{transform:scale(.3);opacity:.9}to{transform:scale(1.9);opacity:0}}
 .skyline.yard{opacity:.8;filter:brightness(.8)}
+/* Fighters are alive between turns: zombies shamble and sway, townsfolk bounce on their toes */
+.u .a svg{display:block;transform-origin:50% 90%;animation:idleZ 1.5s ease-in-out var(--idel,0s) infinite}
+.u.foe .a svg{animation-name:idleF;animation-duration:1.05s}
+.u.dead .a svg{animation:none}
+@keyframes idleZ{0%,100%{transform:rotate(-3.5deg) skewX(2deg)}50%{transform:rotate(3.5deg) skewX(-2deg) scaleY(.97)}}
+@keyframes idleF{0%,100%{transform:none}50%{transform:scale(1.03,.95) translateY(1px)}}
+/* The effects layer: a flat sheet over the field where sparks, slashes, shots and banners are drawn */
+.fxl{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.pt{position:absolute;display:block;border-radius:50%;will-change:transform,opacity}
+.pt.soft{filter:blur(1.5px);opacity:.85}
+.pt.slash,.pt.bale,.pt.ghost,.pt.say,.pt.dizzy{border-radius:0;background:none}
+.pt.slash svg{display:block;overflow:visible}
+.pt.ghost{filter:brightness(1.6) saturate(.3);opacity:.5}
+.pt.ghost svg{width:100%;height:100%}
+.pt.shot{width:10px;height:10px;margin:-5px 0 0 -5px}
+.pt.shot.pebble{background:radial-gradient(circle at 35% 35%,#d8cbb0,#6b5a44);box-shadow:0 0 0 2px #1b1626}
+.pt.shot.zap{width:14px;height:14px;margin:-7px 0 0 -7px;background:radial-gradient(#fff,#c79bff 45%,#7a3fd0);box-shadow:0 0 12px 4px #a06ac8aa}
+.pt.shot.heal{width:14px;height:14px;margin:-7px 0 0 -7px;background:radial-gradient(#fff,#b8f5a2 45%,#4fae3c);box-shadow:0 0 12px 4px #7bd36baa}
+.pt.drop{width:7px;height:7px;margin:-3.5px 0 0 -3.5px;box-shadow:0 0 6px currentColor}
+.pt.band{height:7px;border-radius:3px;background:repeating-linear-gradient(90deg,#f3ead2 0 10px,#d9ccaa 10px 12px);box-shadow:0 0 0 1.5px #1b1626}
+.pt.dizzy{color:#ffe58a;font-size:13px;line-height:1;margin:-7px 0 0 -6px;text-shadow:0 1px 0 #000}
+.pt.say{font-weight:900;font-size:40px;letter-spacing:2px;color:#fff;text-shadow:0 4px 0 #1b1626,0 0 18px #a06ac8;white-space:nowrap;border-radius:0}
+.pt.say.crit{font-size:26px;color:var(--gold);text-shadow:0 3px 0 #1b1626,0 0 14px #ff8a3a}
+.ring.big{width:80px;height:40px;margin-left:-40px;bottom:-18px;border-color:#d8cbb0;border-width:4px}
+.stage.shake2{animation:shake2 .4s}
+@keyframes shake2{15%{transform:translate(-9px,5px)}30%{transform:translate(8px,-5px)}45%{transform:translate(-7px,-3px)}60%{transform:translate(6px,4px)}80%{transform:translate(-3px,2px)}}
 .stage.shake{animation:shake .28s}
 @keyframes shake{20%{transform:translate(-5px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,2px)}}
 #result{display:none;perspective:600px;margin-top:10px}
@@ -198,6 +231,14 @@ button:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 #0000}
 #result p{margin:6px 0 0;font-size:13px;color:#ffffffcc;line-height:1.4}
 .loot{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .loot .chip{background:#00000047}
+/* The loot chest on the victory card: it bounces until you open it, then bursts with light */
+.chest{display:flex;align-items:center;gap:8px;margin:10px auto 0;background:#0000003d;border:0;border-radius:999px;padding:6px 14px 6px 8px;font:inherit;font-weight:800;color:var(--ink);cursor:pointer}
+.chest .lid{width:44px;height:44px;display:block;animation:chestBob 1s ease-in-out infinite}
+.chest.gold .lid svg{filter:drop-shadow(0 0 8px #ffcf4a)}
+.chest.open{cursor:default}.chest.open .lid{animation:none}.chest.open .cl{display:none}
+@keyframes chestBob{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-6px) rotate(-4deg)}60%{transform:translateY(-6px) rotate(4deg)}}
+#chestOut .prize{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 12px;border-radius:999px;background:#00000047;font-weight:800;animation:flipIn .5s cubic-bezier(.2,1.3,.4,1) both}
+#chestOut .prize.gold{background:linear-gradient(#ffcf4a,#d08a12);color:#3a2205}
 @keyframes flipIn{from{transform:rotateX(-88deg);opacity:0}}
 #log{font-size:12px;color:var(--muted);height:66px;overflow:auto;margin-top:8px;line-height:1.45}
 .odds{font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;display:inline-block;margin-top:3px}
@@ -360,7 +401,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 .rotate-hint .ph{width:22px;height:14px;border:2px solid currentColor;border-radius:3px;animation:turn 2.4s ease-in-out infinite}
 @keyframes turn{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
 /* People who ask their phone for less motion keep the 3D look but nothing moves on its own */
-@media (prefers-reduced-motion:reduce){.t-logo,.t-hand,.t-star,#playBtn,.rotate-hint .ph{animation:none}#title{transition:none}#fieldWrap,.gy-tree,.plot .hs.wood,.fog>i,.wisp,.plot.fresh .hs,.ring{animation:none}.wisp{display:none}.plot .art,.plot.ready .art,.plot.warn .art,.plot.warn,.plot .wet.dry,#hordeList .zcard .e,.u.cheer .b,.stage.shake,.sheet>div,#result .card,.chip.bump,.chip.bump .mi,nav button.bump,#lvlUp .st{animation:none}#lvlUp .card{animation:lvlStill 3.2s both}.u .b{transition:none}}
+@media (prefers-reduced-motion:reduce){.t-logo,.t-hand,.t-star,#playBtn,.rotate-hint .ph{animation:none}#title{transition:none}#fieldWrap,.gy-tree,.plot .hs.wood,.fog>i,.wisp,.plot.fresh .hs,.ring,.u .a svg,.chest .lid,.moonchip{animation:none}.wisp{display:none}.plot .art,.plot.ready .art,.plot.warn .art,.plot.warn,.plot .wet.dry,#hordeList .zcard .e,.u.cheer .b,.stage.shake,.sheet>div,#result .card,.chip.bump,.chip.bump .mi,nav button.bump,#lvlUp .st{animation:none}#lvlUp .card{animation:lvlStill 3.2s both}.u .b{transition:none}}
 @keyframes lvlStill{0%,90%{opacity:1}100%{opacity:0}}
 </style>
 </head>
@@ -371,6 +412,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
     <div class="chip" aria-label="Level"><span class="mi" data-art="star"></span><span id="lvl">1</span></div>
     <div class="chip" aria-label="Coins"><span class="mi" data-art="coin"></span><span id="coins">0</span></div>
     <div class="chip" aria-label="Bones"><span class="mi" data-art="bone"></span><span id="bones">0</span></div>
+    <button class="chip moonchip" id="moonChip" hidden aria-label="Full moon tonight: crops planted now grow 25% faster"><span class="mi" data-art="moon"></span></button>
     <button class="iconbtn" id="menuBtn" aria-label="Menu"><span class="mi" data-art="gear" style="width:100%;height:100%"></span></button>
   </header>
   <div class="xpbar" aria-label="Experience"><div id="xp"></div></div>
@@ -384,13 +426,13 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
     <div id="mobBanner"><div class="em" data-art="torch"></div><div id="mobTxt"></div></div>
     <div id="goal"></div>
     <div id="fieldWrap"><div id="zoom"><div id="yard">
-      <div class="gy-back" aria-hidden="true"><span class="gy-tree" data-art="tree"></span><span class="gy-gate" data-art="gate"></span></div>
+      <div class="gy-back" aria-hidden="true"><span class="gy-moon" data-art="moon"></span><span class="gy-tree" data-art="tree"></span><span class="gy-gate" data-art="gate"></span></div>
       <div id="field"></div>
       <div class="fog" aria-hidden="true"><i></i></div><span class="wisp" style="left:16%;top:70%" aria-hidden="true"></span><span class="wisp b" style="left:58%;top:86%" aria-hidden="true"></span>
     </div></div></div>
     <div class="toolbar" style="margin-top:12px">
       <button id="harvestAll" class="gold">Harvest all</button>
-      <span class="zoomctl"><button id="zoomOut" aria-label="Zoom out"><span class="mi" data-art="zoomOut"></span></button><button id="zoomIn" aria-label="Zoom in"><span class="mi" data-art="zoomIn"></span></button></span>
+      <span class="zoomctl"><button id="tendAllBtn" aria-label="Tend every grave: water all and feed all"><span class="mi" data-art="drop"></span></button><button id="zoomOut" aria-label="Zoom out"><span class="mi" data-art="zoomOut"></span></button><button id="zoomIn" aria-label="Zoom in"><span class="mi" data-art="zoomIn"></span></button></span>
     </div>
     <div class="hint">Tap an open grave (<b>+</b>) to plant. Tap something growing to water it once, so it grows faster; from level 2, tap it again to add a soil feed. Harvest crops before they wither. Flashing red means hurry! Pinch or tap the magnifiers to zoom in on your graves, then drag to look around.</div>
   </section>
@@ -442,7 +484,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="lvlUp" role="status" aria-live="polite"></div>
 
-<script src="art.js?v=20"></script>
-<script src="game.js?v=20"></script>
+<script src="art.js?v=21"></script>
+<script src="game.js?v=21"></script>
 </body>
 </html>
