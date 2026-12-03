@@ -3,6 +3,11 @@
 
 
 
+## v23 — crops grow 40% faster (2026-12-03)
+- Every crop now grows in 60% of the time: Ghost Carrot 12s (was 20s), Moon Corn 27s (45s), Grin Gourd 54s (1m 30s), Gloom Plum 1m 48s (3m), Spook Cap 3m (5m). Prices, XP and coins per harvest are unchanged, so crops pay about 1.7× as much per minute.
+- How long a ripe crop lasts before it withers is unchanged (5m, 5m, 6m, 12m, 20m), so faster crops aren't less forgiving.
+- Zombie seeds are unchanged, so raid and torch-mob balance stays the same.
+
 ## v22 — the Market, crop upgrades, daily streak and jobs (2026-12-03)
 **The Market** (a new fourth tab) is where you get your soil feeds now.
 - **Buying feeds:** buy bone meal, blood meal, worm castings, bat guano and Moonlit Mulch one bag at a time, or in 5-packs for 10% off. Bags go into your bag, and tapping a watered grave (or *Tend every grave*) uses one. With none left, the button reads **Buy** and takes you to the Market.

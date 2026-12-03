@@ -3,11 +3,11 @@
 
 // ================= Data =================
 const SEEDS = [
-  {id:'radish', type:'crop', name:'Ghost Carrot', cost:5,  time:20,  sell:12,  xp:2,  lvl:1},
-  {id:'corn',   type:'crop', name:'Moon Corn',    cost:12, time:45,  sell:30,  xp:4,  lvl:1},
-  {id:'pump',   type:'crop', name:'Grin Gourd',   cost:25, time:90,  sell:65,  xp:7,  lvl:3},
-  {id:'egg',    type:'crop', name:'Gloom Plum',   cost:45, time:180, sell:125, xp:12, lvl:5},
-  {id:'mush',   type:'crop', name:'Spook Cap',    cost:80, time:300, sell:230, xp:20, lvl:7},
+  {id:'radish', type:'crop', name:'Ghost Carrot', cost:5,  time:12,  sell:12,  xp:2,  lvl:1},
+  {id:'corn',   type:'crop', name:'Moon Corn',    cost:12, time:27,  sell:30,  xp:4,  lvl:1},
+  {id:'pump',   type:'crop', name:'Grin Gourd',   cost:25, time:54,  sell:65,  xp:7,  lvl:3},
+  {id:'egg',    type:'crop', name:'Gloom Plum',   cost:45, time:108, sell:125, xp:12, lvl:5},
+  {id:'mush',   type:'crop', name:'Spook Cap',    cost:80, time:180, sell:230, xp:20, lvl:7},
   {id:'shamb',  type:'zom', name:'Shambler',    cost:20,  time:40,  atk:3,  hp:13, xp:5,  lvl:1, sell:8,  ab:null,          abName:'Steady', abTxt:'Cheap and reliable'},
   {id:'sprint', type:'zom', name:'Dasher',      cost:45,  time:75,  atk:5,  hp:9,  xp:8,  lvl:2, sell:18, ab:{quick:.35},   abName:'Quick',  abTxt:'35% chance to strike twice'},
   {id:'brute',  type:'zom', name:'Lugnut',      cost:90,  time:150, atk:5,  hp:30, xp:14, lvl:4, sell:35, ab:{armor:2},     abName:'Tough',  abTxt:'Takes 2 less damage from every hit'},
@@ -58,7 +58,8 @@ const WATER = 1.35;        // growth speed once watered
 const CRAWL_HOME = 0.2;    // chance a fallen zombie survives
 const MUTANT = 0.1;        // chance a harvested zombie is a mutant
 const SERUM_COST = 6;
-const witherWindow = s => Math.max(300, s.time*4);   // seconds a ripe crop lasts before it withers
+// Seconds a ripe crop lasts before it withers. Crops grow 40% faster since v23; the ×20/3 keeps every window as long as it was before that.
+const witherWindow = s => Math.max(300, Math.round(s.time*20/3));
 // Soil feeds: one per grave per planting, on top of water. Each one does a different job, like the real thing.
 // Unlocked by level; paid in coins (or a bone, for bone meal). `id` doubles as the art key. Keep ids stable: saves store them.
 const FEEDS = [

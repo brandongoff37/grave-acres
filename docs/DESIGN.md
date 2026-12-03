@@ -12,11 +12,11 @@ All numbers below come straight from `game.js`. If you change them there, update
 ## Crops
 | Crop | Level | Cost | Grows | Sells | Profit | XP | Withers after ripe |
 |---|---|---|---|---|---|---|---|
-| Ghost Carrot (`radish`) | 1 | 5 | 20s | 12 | +7 | 2 | 5m 0s |
-| Moon Corn (`corn`) | 1 | 12 | 45s | 30 | +18 | 4 | 5m 0s |
-| Grin Gourd (`pump`) | 3 | 25 | 1m 30s | 65 | +40 | 7 | 6m 0s |
-| Gloom Plum (`egg`) | 5 | 45 | 3m 0s | 125 | +80 | 12 | 12m 0s |
-| Spook Cap (`mush`) | 7 | 80 | 5m 0s | 230 | +150 | 20 | 20m 0s |
+| Ghost Carrot (`radish`) | 1 | 5 | 12s | 12 | +7 | 2 | 5m 0s |
+| Moon Corn (`corn`) | 1 | 12 | 27s | 30 | +18 | 4 | 5m 0s |
+| Grin Gourd (`pump`) | 3 | 25 | 54s | 65 | +40 | 7 | 6m 0s |
+| Gloom Plum (`egg`) | 5 | 45 | 1m 48s | 125 | +80 | 12 | 12m 0s |
+| Spook Cap (`mush`) | 7 | 80 | 3m 0s | 230 | +150 | 20 | 20m 0s |
 
 ## Market (v22)
 Fourth tab (`renderMarket()`). Feeds are bought into `S.bags`; tending only *uses* bags. Prices: the feed's `coins` (bone meal: 1 bone each). A `PACK` (5) costs 10% less. `dealFeed()` picks one coin-priced, unlocked, in-season feed per day at 40% off (`DEAL_OFF` .6). Moonlit Mulch is only sold in season, but bags of it work any time.
