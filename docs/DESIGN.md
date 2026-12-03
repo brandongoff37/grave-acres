@@ -18,6 +18,18 @@ All numbers below come straight from `game.js`. If you change them there, update
 | Gloom Plum (`egg`) | 5 | 45 | 3m 0s | 125 | +80 | 12 | 12m 0s |
 | Spook Cap (`mush`) | 7 | 80 | 5m 0s | 230 | +150 | 20 | 20m 0s |
 
+## Soil feeds
+Tap a grave you have already watered to open **Tend this grave** (from level 2). One feed per grave per planting, on top of water. Data: `FEEDS` in `game.js`; ids are saved, so keep them stable. Adding water or a feed mid-growth keeps progress (`regrow()`).
+
+| Feed (`id`) | Level | Cost | Crops | Zombie seeds |
+|---|---|---|---|---|
+| Worm Castings (`worm`) | 2 | 8 coins | Ripe crops last 3× as long before withering | Rise with +10% health |
+| Blood Meal (`blood`) | 3 | 15 coins | Grows 60% faster (2.16× with water) | Grows 60% faster |
+| Bone Meal (`bonemeal`) | 4 | 1 bone | Sells for 50% more | Rise with +10% attack (kept exact, not rounded) |
+| Bat Guano (`guano`) | 6 | 40 coins | 1 in 3 chance of a double harvest (coins and XP) | 30% mutant chance instead of 10% |
+
+A zombie keeps its feed in its save entry (`f: 'worm'` or `'bonemeal'`). A squad raised entirely on bone meal or worm castings wins roughly 15–20 points more often than the balance targets below, which assume no feeds.
+
 ## Zombies
 Mutants (10% when harvested, or via Mutation Serum for 6 bones) get +50% attack and health.
 

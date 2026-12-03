@@ -59,11 +59,21 @@ const CRAWL_HOME = 0.2;    // chance a fallen zombie survives
 const MUTANT = 0.1;        // chance a harvested zombie is a mutant
 const SERUM_COST = 6;
 const witherWindow = s => Math.max(300, s.time*4);   // seconds a ripe crop lasts before it withers
+// Soil feeds: one per grave per planting, on top of water. Each one does a different job, like the real thing.
+// Unlocked by level; paid in coins (or a bone, for bone meal). `id` doubles as the art key. Keep ids stable: saves store them.
+const FEEDS = [
+  {id:'worm',     name:'Worm Castings', lvl:2, coins:8,  tip:'Rich, crumbly soil that holds water', fx:'Ripe crops last 3× as long before they wither. Zombies rise with +10% health.'},
+  {id:'blood',    name:'Blood Meal',    lvl:3, coins:15, tip:'A fast hit of nitrogen',               fx:'Grows 60% faster, on top of water.'},
+  {id:'bonemeal', name:'Bone Meal',     lvl:4, bones:1,  tip:'Phosphorus for roots and fruit',       fx:'Crops sell for 50% more. Zombies rise with +10% attack.'},
+  {id:'guano',    name:'Bat Guano',     lvl:6, coins:40, tip:'The strong stuff',                     fx:'Crops have a 1 in 3 chance of a double harvest. Zombie seeds are 3× as likely to rise as mutants.'},
+];
+const feed = id => FEEDS.find(f=>f.id===id);
+const BLOOD_SPEED=1.6, WORM_KEEP=3, BONE_SELL=1.5, GUANO_DOUBLE=1/3, GUANO_MUTANT=.3, FED_BOOST=1.1;
 
 // ================= State =================
 const KEY='graveacres.v1';
 function fresh(){return {coins:50,bones:0,level:1,xp:0,plots:Array.from({length:20},(_,i)=>i<8?{}:null),horde:[],beaten:{},zid:1,goal:0,sound:true,musicVol:.6,sfxVol:.8,fast:false,
-  stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0}}}
+  stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0}}}
 let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.plots))S=fresh();
 (function migrate(){
@@ -230,8 +240,8 @@ $('sheet').onclick=e=>{if(e.target.id==='sheet'&&!sheetLock)closeSheet()};
 function gainXP(n){
   S.xp+=n;
   while(S.xp>=xpNeed(S.level)){S.xp-=xpNeed(S.level);S.level++;const bonus=25*S.level;S.coins+=bonus;
-    const un=SEEDS.filter(s=>s.lvl===S.level).map(s=>s.name);const towns=TOWNS.filter(t=>t.lvl===S.level).map(t=>t.name);
-    levelCard(['+'+bonus+' coins · squad size '+squadCap()].concat(un.length?['New seed: '+un.join(', ')]:[],towns.length?['New town: '+towns.join(', ')]:[]));
+    const un=SEEDS.filter(s=>s.lvl===S.level).map(s=>s.name);const towns=TOWNS.filter(t=>t.lvl===S.level).map(t=>t.name),feeds=FEEDS.filter(f=>f.lvl===S.level).map(f=>f.name);
+    levelCard(['+'+bonus+' coins · squad size '+squadCap()].concat(un.length?['New seed: '+un.join(', ')]:[],feeds.length?['New soil feed: '+feeds.join(', ')+' (tap a watered grave)']:[],towns.length?['New town: '+towns.join(', ')]:[]));
     sfx.win();buzz([30,40,30]);}
 }
 function hud(){
@@ -242,19 +252,22 @@ function hud(){
 const hudSeen={};
 
 // ================= Farm =================
-const rate = p => p.w?WATER:1;
+const rate = p => (p.w?WATER:1)*(p.f==='blood'?BLOOD_SPEED:1);
+const keepFor = p => witherWindow(seed(p.seed))*(p.f==='worm'?WORM_KEEP:1);   // how long a ripe crop in this grave lasts
 const elapsed = p => (Date.now()-p.t)/1000*rate(p);
 const readyAt = p => p.t + seed(p.seed).time/rate(p)*1000;
 function plotState(p){
   if(!p||!p.seed)return 'empty';
   const s=seed(p.seed);
   if(elapsed(p)<s.time)return 'grow';
-  if(s.type==='crop'&&Date.now()>readyAt(p)+witherWindow(s)*1000)return 'withered';
+  if(s.type==='crop'&&Date.now()>readyAt(p)+keepFor(p)*1000)return 'withered';
   return 'ready';
 }
 const progress = p => Math.min(1,elapsed(p)/seed(p.seed).time);
 const remaining = p => (seed(p.seed).time-elapsed(p))/rate(p);
-const witherLeft = p => (readyAt(p)+witherWindow(seed(p.seed))*1000-Date.now())/1000;
+const witherLeft = p => (readyAt(p)+keepFor(p)*1000-Date.now())/1000;
+// Change how fast a grave grows without losing the progress it has made
+function regrow(p,change){const done=elapsed(p);change();p.t=Date.now()-done/rate(p)*1000}
 const nextLockedIndex = () => S.plots.findIndex(p=>p===null);
 
 // The fence picture is handed to the CSS as a background (the back fence and the title screen use it)
@@ -283,14 +296,14 @@ function renderField(){
         const s=seed(p.seed);
         if(st==='withered'){cls='plot wither';key='wilt';html=hs+'<div class="art">'+art('wilt')+'</div>';label='Withered '+s.name+', tap to clear';}
         else if(st==='ready'){
-          const warn=s.type==='crop'&&witherLeft(p)<witherWindow(s)*.25;
+          const warn=s.type==='crop'&&witherLeft(p)<keepFor(p)*.25;
           cls='plot '+(warn?'warn':'ready');key=cls+s.id;html=hs+'<div class="art">'+art(s.id)+'</div>';label=s.name+' ready to harvest'+(warn?', about to wither':'');}
         else{
           const pr=progress(p);const stage=s.type==='zom'?(pr<.5?'dirt':'hand'):(pr<.5?'sprout':'sprout2');
-          key='g-'+s.id+'-'+stage+'-'+(p.w?1:0);grow=[pr,clock(remaining(p))];
+          const fd=feed(p.f);key='g-'+s.id+'-'+stage+'-'+(p.w?1:0)+(fd?fd.id:'');grow=[pr,clock(remaining(p))];
           if(d.dataset.k==='empty')cls='plot fresh';   // just planted: the headstone thumps down
-          html=hs+'<div class="art">'+art(stage)+'</div><span class="wet'+(p.w?'':' dry')+'">'+art('drop')+'</span><span class="tm"></span><div class="bar"><div style="width:'+(pr*100)+'%"></div></div>';
-          label=s.name+' growing, '+fmt(remaining(p))+' left'+(p.w?'':', tap to water');
+          html=hs+'<div class="art">'+art(stage)+'</div><span class="wet'+(p.w?'':' dry')+'">'+art('drop')+'</span>'+(fd?'<span class="feed">'+art(fd.id)+'</span>':'')+'<span class="tm"></span><div class="bar"><div style="width:'+(pr*100)+'%"></div></div>';
+          label=s.name+' growing, '+fmt(remaining(p))+' left'+(fd?', fed with '+fd.name:'')+(p.w?(S.level>=FEEDS[0].lvl?', tap to feed':''):', tap to water');
         }
       }
     }
@@ -402,8 +415,9 @@ function tapPlot(i,el){
   if(st==='empty'){if(justDug.i===i&&performance.now()-justDug.t<350)return;return seedPicker(i)}   // a second quick tap on a grave you just harvested does nothing
   if(st==='withered'){S.plots[i]={};toast('Cleared the withered '+seed(p.seed).name);sfx.plant();save();return refresh()}
   if(st==='grow'){
-    if(p.w)return toast(seed(p.seed).name+': '+fmt(remaining(p))+' left');
-    const done=(Date.now()-p.t)/1000;p.w=1;p.t=Date.now()-done/WATER*1000; // keep progress where it is
+    if(justDug.i===i&&performance.now()-justDug.t<350)return;   // a quick double-tap waters once and stops there
+    if(p.w){if(S.level>=FEEDS[0].lvl)return tendSheet(i);return toast(seed(p.seed).name+': '+fmt(remaining(p))+' left')}
+    regrow(p,()=>{p.w=1});justDug={i,t:performance.now()};
     floatAt(el,mi('drop'));sfx.water();buzz(10);save();return refresh();
   }
   harvest(i,el,false);save();refresh();
@@ -411,17 +425,45 @@ function tapPlot(i,el){
 
 function harvest(i,el,quiet){
   const p=S.plots[i];const s=seed(p.seed);
-  if(s.type==='crop'){S.coins+=s.sell;gainXP(s.xp);S.stats.harvests++;if(el){floatAt(el,'+'+s.sell+mi('coin'));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(4,1+Math.floor(s.sell/60)))}if(!quiet)sfx.coin()}
+  if(s.type==='crop'){
+    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(s.sell*(p.f==='bonemeal'?BONE_SELL:1))*n;
+    S.coins+=coins;gainXP(s.xp*n);S.stats.harvests++;if(dbl)S.stats.doubles++;
+    if(el){floatAt(el,(dbl?'×2 ':'')+'+'+coins+mi('coin'));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(5,n+Math.floor(coins/60)))}
+    if(!quiet){sfx.coin();if(dbl)toast('Double harvest! The bat guano paid off: +'+coins+' coins')}
+  }
   else{
     if(S.horde.length>=hordeCap()){if(!quiet){toast('Your horde is full ('+hordeCap()+'). Raid a town or release a zombie.');sfx.bad()}return false}
-    const mut=Math.random()<MUTANT;
-    S.horde.push({id:S.zid++,s:s.id,mut});gainXP(s.xp);S.stats.raised++;if(mut)S.stats.mutants++;
+    const mut=Math.random()<(p.f==='guano'?GUANO_MUTANT:MUTANT);   // worm- and bone-fed zombies keep their boost (f) in the horde
+    S.horde.push(Object.assign({id:S.zid++,s:s.id,mut},p.f==='worm'||p.f==='bonemeal'?{f:p.f}:{}));gainXP(s.xp);S.stats.raised++;if(mut)S.stats.mutants++;
     if(el){floatAt(el,mut?mi('sparkle')+'Mutant!':'+1 '+mi(s.id));const tab=document.querySelector('nav button[data-v=horde]');flyArt(s.id,el,tab,{spin:180,dur:780,done:()=>bump(tab)})}
     if(!quiet){sfx.raise();if(mut)toast('A mutant '+s.name+' rose from the dirt! +50% stats')}
   }
   S.plots[i]={};buzz(12);if(!quiet)justDug={i,t:performance.now()};return true;
 }
 let justDug={i:-1,t:0};
+
+// ---- Tending a growing grave: water and soil feeds ----
+const feedCost = f => f.bones?mi('bone')+' '+f.bones:mi('coin')+' '+f.coins;
+const canPay = f => f.bones?S.bones>=f.bones:S.coins>=f.coins;
+function tendSheet(i){
+  const p=S.plots[i];if(!p||plotState(p)!=='grow')return;
+  const s=seed(p.seed),fd=feed(p.f);
+  const row=(icon,name,body,btn)=>'<div class="row'+(btn.lock?' lock':'')+'"><div class="em">'+art(icon)+'</div><div class="info"><b>'+name+'</b>'+body+'</div>'+btn.html+'</div>';
+  openSheet('<h3>'+mi(s.id)+'Tend this '+s.name+'</h3>'+
+    '<p style="margin:0 0 8px">Ready in <b style="color:var(--ink)">'+fmt(remaining(p))+'</b>. Each grave takes water once and one soil feed per planting.</p>'+
+    row('drop','Water','Grows 35% faster. Free.',{html:'<button disabled>'+(p.w?'Watered':'Water')+'</button>'})+
+    '<h4>Soil feeds'+(fd?' · this grave has '+fd.name:'')+'</h4>'+
+    FEEDS.map(f=>{const lock=S.level<f.lvl,mine=fd&&fd.id===f.id;
+      return row(f.id,f.name,(lock?'Unlocks at level '+f.lvl:f.tip+'. '+f.fx),{lock,
+        html:'<button class="'+(mine?'':'gold')+'" '+(lock||fd||!canPay(f)?'disabled':'')+' onclick="feedGrave('+i+',\''+f.id+'\')">'+(mine?'Fed':feedCost(f))+'</button>'})}).join('')+
+    '<button style="width:100%;margin-top:4px" onclick="closeSheet()">Done</button>');
+}
+function feedGrave(i,id){
+  const p=S.plots[i],f=feed(id);if(!p||!f||p.f||S.level<f.lvl||!canPay(f)||plotState(p)!=='grow')return;
+  if(f.bones)S.bones-=f.bones;else S.coins-=f.coins;
+  regrow(p,()=>{p.f=id});S.stats.fed++;
+  closeSheet();const el=$('field').children[i];if(el)floatAt(el,mi(id));sfx.plant();buzz(10);toast(f.name+' worked into the soil');save();refresh();
+}
 $('harvestAll').onclick=()=>{
   let n=0,blocked=0,cleared=0;const f=$('field');
   S.plots.forEach((p,i)=>{const st=plotState(p);if(st==='ready'){if(harvest(i,f.children[i],true))n++;else blocked++}else if(st==='withered'){S.plots[i]={};cleared++}});
@@ -468,7 +510,9 @@ function claimGoal(){
 }
 
 // ================= Horde =================
-function zStats(z){const s=seed(z.s);const m=z.mut?1.5:1;return{atk:Math.round(s.atk*m),hp:Math.round(s.hp*m),name:s.name,ab:s.ab,abName:s.abName}}
+const n1 = n => String(Math.round(n*10)/10);   // 5.5, but 6 rather than 6.0
+// Bone meal's +10% attack stays exact: rounding 5.5 up to 6 would make it +20%
+function zStats(z){const s=seed(z.s);const m=z.mut?1.5:1;return{atk:Math.round(s.atk*m)*(z.f==='bonemeal'?FED_BOOST:1),hp:Math.round(s.hp*m*(z.f==='worm'?FED_BOOST:1)),name:s.name,ab:s.ab,abName:s.abName}}
 function unitPower(atk,hp,ab){ab=ab||{};return atk*2*(1+(ab.quick||0))*(1+(ab.crit||0))*(ab.cleave?1.6:1)+hp/2*(1+(ab.armor||0)*.18)+(ab.drain?atk*.6:0)+(ab.stun?atk*.8:0)+(ab.heal?ab.heal*1.2:0)+(ab.rally?3:0)+(ab.shield?atk*.8+2:0)+(ab.backup?12:0)+(ab.taunt?4:0)}
 const zPower = z => {const s=zStats(z);return unitPower(s.atk,s.hp,s.ab)};
 const power = list => list.reduce((a,z)=>a+zPower(z),0);
@@ -477,7 +521,7 @@ function renderHorde(){
   $('hordeInfo').innerHTML='Horde: <b style="color:var(--ink)">'+S.horde.length+' / '+hordeCap()+'</b> · Raid squad: up to <b style="color:var(--ink)">'+squadCap()+'</b><br>Tap a zombie to see what it does, or to release it for coins. Glowing ones are mutants.';
   const sorted=[...S.horde].sort((a,b)=>zPower(b)-zPower(a));
   $('hordeList').innerHTML=sorted.length?sorted.map(z=>{const st=zStats(z);
-    return '<div class="zcard'+(z.mut?' mut':'')+'" onclick="releaseZ('+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e">'+art(z.s)+'</div>'+st.name+'<br><small style="color:var(--muted)">atk '+st.atk+' · hp '+st.hp+'</small>'+(st.ab?'<br><span class="ab">'+st.abName+'</span>':'')+'</div>'}).join('')
+    return '<div class="zcard'+(z.mut?' mut':'')+'" onclick="releaseZ('+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e">'+art(z.s)+'</div>'+st.name+'<br><small style="color:var(--muted)">atk '+n1(st.atk)+' · hp '+st.hp+'</small>'+(st.ab?'<br><span class="ab">'+st.abName+'</span>':'')+'</div>'}).join('')
     :'<div class="hint" style="grid-column:1/-1">No zombies yet. Plant a Shambler on the Harvest tab!</div>';
   const plain=S.horde.filter(z=>!z.mut);
   $('serumWrap').innerHTML='<div class="row" style="margin-top:12px"><div class="em">'+art('flask')+'</div><div class="info"><b>Mutation Serum</b>Turns a random regular zombie into a mutant (+50% stats). Earn bones from raids and mobs.</div><button class="gold" '+(S.bones<SERUM_COST||!plain.length?'disabled':'')+' onclick="serum()">'+mi('bone')+' '+SERUM_COST+'</button></div>';
@@ -486,8 +530,8 @@ function releaseZ(id){
   const z=S.horde.find(z=>z.id===id);if(!z)return;const st=zStats(z);const val=seed(z.s).sell*(z.mut?2:1);
   const sd=seed(z.s);
   openSheet('<h3>'+mi(z.s)+st.name+(z.mut?' (mutant)':'')+'</h3>'+
-    '<div class="stats"><div><b>'+st.atk+'</b>attack</div><div><b>'+st.hp+'</b>health</div></div>'+
-    '<p style="margin:6px 0"><span class="ab">'+sd.abName+'</span> '+sd.abTxt+(z.mut?'<br>'+mi('sparkle')+' Mutant: +50% attack and health.':'')+'</p>'+
+    '<div class="stats"><div><b>'+n1(st.atk)+'</b>attack</div><div><b>'+st.hp+'</b>health</div></div>'+
+    '<p style="margin:6px 0"><span class="ab">'+sd.abName+'</span> '+sd.abTxt+(z.mut?'<br>'+mi('sparkle')+' Mutant: +50% attack and health.':'')+(z.f==='bonemeal'?'<br>'+mi('bonemeal')+' Raised on bone meal: +10% attack.':z.f==='worm'?'<br>'+mi('worm')+' Raised in worm castings: +10% health.':'')+'</p>'+
     '<p style="margin:6px 0">You can release this zombie back into the soil for '+val+' coins.</p>'+
     '<div class="toolbar"><button onclick="closeSheet()">Keep</button><button class="gold" onclick="doRelease('+id+','+val+')">Release</button></div>');
 }
@@ -579,7 +623,7 @@ function drawSquad(ti){
     '<div class="sumrow">'+t.foes.map(f=>'<div class="s" title="'+FOES[f[0]].name+'">'+art(f[0])+'</div>').join('')+'</div>'+
     '<div style="font-size:12px;color:var(--muted);line-height:1.5">'+[...new Set(t.foes.map(f=>f[0]))].map(k=>'<b style="color:var(--ink)">'+FOES[k].name+'</b> <span class="ab">'+FOES[k].abName+'</span> '+FOES[k].abTxt).join('<br>')+'</div>'+
     '<div class="grid4">'+sorted.map(z=>{const st=zStats(z);const on=squadSel.includes(z.id);
-      return '<div class="zcard '+(on?'sel':'off')+(z.mut?' mut':'')+'" onclick="toggleSquad('+ti+','+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e" style="width:40px;height:40px">'+art(z.s)+'</div>'+st.name+'<br><small style="color:var(--muted)">'+st.atk+' / '+st.hp+'</small></div>'}).join('')+'</div>'+
+      return '<div class="zcard '+(on?'sel':'off')+(z.mut?' mut':'')+'" onclick="toggleSquad('+ti+','+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e" style="width:40px;height:40px">'+art(z.s)+'</div>'+st.name+'<br><small style="color:var(--muted)">'+n1(st.atk)+' / '+st.hp+'</small></div>'}).join('')+'</div>'+
     '<div class="toolbar"><button onclick="closeSheet()">Cancel</button><button class="gold" '+(sel.length?'':'disabled')+' onclick="raid('+ti+')">Attack with '+sel.length+'</button></div>');
 }
 function toggleSquad(ti,id){

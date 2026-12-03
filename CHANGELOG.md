@@ -3,6 +3,17 @@
 
 
 
+## v20 — soil feeds (2026-12-03)
+- **Four soil feeds** to go with water, each based on a real garden fertilizer and each doing its own job. They unlock as you level up. Tap a grave you've already watered to open **Tend this grave**; each grave takes one feed per planting.
+  - **Worm Castings** (level 2, 8 coins): ripe crops last 3× as long before they wither. Zombies rise with +10% health.
+  - **Blood Meal** (level 3, 15 coins): grows 60% faster, on top of water (2.16× with both).
+  - **Bone Meal** (level 4, 1 bone): crops sell for 50% more. Zombies rise with +10% attack.
+  - **Bat Guano** (level 6, 40 coins): crops have a 1 in 3 chance of a double harvest (coins and XP). Zombie seeds are 3× as likely to rise as mutants (30% instead of 10%).
+- A fed grave shows its little feed sack next to the water drop. The level-up card announces each new feed. Fed zombies say so on their card.
+- Adding water or a feed partway through keeps the progress a grave has already made. A quick double-tap on a dry grave now waters it once and stops there.
+- Balance: a squad raised entirely on bone meal or worm castings wins about 15–20 points more often than an unfed one (for example Castle Kale 43% → 62–64%). Unfed balance is unchanged.
+- New sack icons in `art.js` (`worm`, `blood`, `bonemeal`, `guano`). Playtest: new checks for the Tend sheet and every feed.
+
 ## v19 — zoom in on your graves; only the back fence stays (2026-12-03)
 - **Zoom:** pinch the graveyard to zoom in up to 3×, drag with one finger to look around, and pinch back out. The magnifier buttons do the same (next to Harvest all when upright, in the sky above the graveyard when sideways), and on a computer use ctrl + mouse wheel. The graveyard is re-drawn at the bigger size, so crops stay sharp and the 3D look doesn't change. While your fingers are still moving it only stretches the picture, so pinching stays smooth. Drags and pinches never count as a tap on a grave, and turning the phone goes back to normal.
 - **Simpler graveyard border:** the fences down both sides, the low stone wall along the front, and the two stone pillars with lanterns are gone. Only the back fence, with its gate and the dead oak, is left, to show the depth. Sideways, the space this frees goes to bigger graves (about 4 px wider each).

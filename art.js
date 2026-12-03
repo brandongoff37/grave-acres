@@ -47,7 +47,17 @@ const frond = (x0,y0,cx,cy,x1,y1,n,len,col,dark) => {
   return `<path d="M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}" stroke="${dark}" stroke-width="1.3" fill="none" stroke-linecap="round"/>${leaves}<ellipse cx="${ex}" cy="${ey}" rx="${(len/2.4).toFixed(1)}" ry="${(len/5).toFixed(1)}" fill="${col}" stroke="${dark}" stroke-width=".6" transform="rotate(${(Math.atan2(tan(1)[1],tan(1)[0])*180/Math.PI).toFixed(0)} ${ex} ${ey})"/>`;
 };
 
+// A burlap feed sack tied at the neck, with a cream label; `mark` is drawn on the label (centered near 32,44)
+const sack = mark => `${shadow(32,60,17,2.6)}<path d="M23 21 Q12 33 14 49 Q15 60 26 60 H38 Q49 60 50 49 Q52 33 41 21 Z" fill="url(#ga-br)" ${O}/>
+  <path d="M24 21 L21 10 Q27 14 32 11 Q37 14 43 10 L40 21 Z" fill="url(#ga-br)" ${O}/><path d="M22.5 21.5 Q32 26 41.5 21.5" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/><path d="M22.5 21.5 Q32 26 41.5 21.5" stroke="#e8c46a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M18 30 Q20 44 19 54" stroke="#3b2414" stroke-width="1.2" opacity=".45" fill="none"/>${shine(20,32,2.4,6,.35,8)}
+  <rect x="21" y="34" width="22" height="19" rx="4" fill="url(#ga-cr)" ${O2}/>${mark}`;
 const ART = {
+  // Soil feeds (the Tend sheet): worm castings, blood meal, bone meal, bat guano
+  worm: sack(`<path d="M25 46 q3 -6 6 0 t6 0 t5 -1" stroke="${INK}" stroke-width="5.2" fill="none" stroke-linecap="round"/><path d="M25 46 q3 -6 6 0 t6 0 t5 -1" stroke="#ff9ab8" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="41.2" cy="44.6" r=".9" fill="${INK}"/>`),
+  blood: sack(`<path d="M32 36.5 C29.5 41 27 43.5 27 46.5 a5 5 0 0 0 10 0 C37 43.5 34.5 41 32 36.5Z" fill="url(#ga-rd)" ${O2}/><ellipse cx="30.2" cy="46" rx="1.1" ry="1.8" fill="#fff" opacity=".6"/>`),
+  bonemeal: sack(`<g transform="rotate(-30 32 44)"><path d="M26 42.5 H38 a2.6 2.6 0 1 1 1.4 2.5 a2.6 2.6 0 1 1 -1.4 2.5 H26 a2.6 2.6 0 1 1 -1.4 -2.5 a2.6 2.6 0 1 1 1.4 -2.5Z" fill="url(#ga-cr)" ${O2}/></g>`),
+  guano: sack(`<path d="M32 41.5 Q29 38.5 23 39.5 Q25.5 41.5 24.5 45 Q27.5 43.5 29.5 45.5 Q30.5 47.5 32 48.5 Q33.5 47.5 34.5 45.5 Q36.5 43.5 39.5 45 Q38.5 41.5 41 39.5 Q35 38.5 32 41.5Z" fill="url(#ga-cp)" ${O2}/><circle cx="30.8" cy="42.6" r=".8" fill="#ffcf4a"/><circle cx="33.2" cy="42.6" r=".8" fill="#ffcf4a"/>`),
   // ================= UI =================
   coin: `${shadow(32,59,17,2.6)}<circle cx="32" cy="31" r="26" fill="url(#ga-gd)" ${O}/><circle cx="32" cy="31" r="20.5" fill="none" stroke="#c07f10" stroke-width="2"/>
     <path d="M24 45 V29 a8 8 0 0 1 16 0 V45 Z" fill="#e4a522" stroke="#a96c0c" stroke-width="1.6"/>
