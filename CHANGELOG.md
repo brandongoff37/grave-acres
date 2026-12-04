@@ -3,6 +3,14 @@
 
 
 
+## v25 — the sideways layout on computers, and New game (2026-12-03)
+**Computers and tablets** now get the same layout as a phone turned sideways: tabs down the left, the graveyard 5 across in the middle, and Harvest all, the goal and tips on the right. Before, a computer showed the tall phone layout and the graveyard ran off the bottom of the screen.
+- Everything is sized up for a big screen: wider tabs and side column, deeper graves so the yard fills the screen, a bigger fight with bigger fighters, and a bigger title screen on tall monitors.
+- Roll the **mouse wheel** over the graveyard to zoom in and out at the pointer, then drag to look around. Laptop trackpads work as before. The help text says "mouse wheel" on computers and "pinch" on phones.
+- Narrow or squarish windows keep the upright layout. Phones are unchanged.
+
+**New game** on the start menu (once you have a farm): it says exactly what will be erased, offers to copy your save code first as a backup, and only erases after you tap **Erase and start over**. Your sound settings carry over, and you get the first-time welcome again. If the browser won't let the game save (some private-browsing modes), nothing is erased and it tells you. The gear menu's "Start a new farm" now keeps sound settings too.
+
 ## v24 — new crops and zombies, and garden-science traits (2026-12-03)
 **Four new crops**, each with a hand-drawn picture:
 - **Moonflower** (level 2): a night bloomer. Picked between 8 pm and 6 am, it sells for 50% more.

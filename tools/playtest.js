@@ -187,13 +187,32 @@ const { launch, GAME, OUT } = require('./browser');
   await p.tap('nav button[data-v=farm]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => { S.plots = Array.from({ length: 20 }, () => ({})); refresh(); seedPicker(0); const t = document.getElementById('sheet').innerText; closeSheet();
     return /Wind-pollinated/.test(t) && /Night bloomer/.test(t) && /Carnivorous/.test(t) && /Photosynthesis/.test(t) && /Spores/.test(t); }), 'seed list explains every trait and ability');
+  // New game on the title screen: hidden for a brand-new player; asks first; can back up; keeps sound settings; starts truly fresh
+  { const np = await (await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, permissions: ['clipboard-read', 'clipboard-write'] })).newPage();
+    np.on('pageerror', e => errs.push(e.message));
+    await np.goto(GAME); await np.waitForTimeout(300);
+    const hiddenFirst = await np.evaluate(() => getComputedStyle(document.getElementById('tNew')).display === 'none');
+    await np.evaluate(() => { S.seen = 1; S.level = 6; S.coins = 999; S.musicVol = .25; S.horde = [{ id: 1, s: 'vamp', n: 'Vlad' }]; S.zid = 2; save(); }); await np.reload(); await np.waitForTimeout(400);
+    await np.tap('#tNew'); await np.waitForTimeout(400);
+    const panel = await np.evaluate(() => { const e = document.getElementById('tErase').getBoundingClientRect(), t = document.getElementById('titlePanel').innerText; return /level 6/.test(t) && /999 coins/.test(t) && /1 zombie\b/.test(t) && e.top >= 0 && e.bottom <= innerHeight; });
+    await np.tap('#tCopy'); await np.waitForTimeout(200);
+    const backup = await np.evaluate(() => { const v = document.getElementById('saveCode').value; return v.startsWith('GA1:') && JSON.parse(decodeURIComponent(escape(atob(v.slice(4))))).coins === 999; });
+    await np.tap('#tKeep'); const kept = await np.evaluate(() => S.level === 6 && !document.getElementById('titlePanel').innerHTML);
+    await np.tap('#tNew'); await np.waitForTimeout(200); await np.tap('#tErase'); await np.waitForLoadState('load'); await np.waitForTimeout(500);
+    const after = await np.evaluate(() => S.level === 1 && S.coins === 50 && S.horde.length === 0 && !S.seen && S.musicVol === .25 && document.getElementById('playBtn').textContent === 'Play' && getComputedStyle(document.getElementById('tNew')).display === 'none');
+    await np.tap('#playBtn'); await np.waitForTimeout(800);
+    const welcome = await np.evaluate(() => /Welcome/.test(document.getElementById('sheet').innerText));
+    ok(hiddenFirst && panel && backup && kept && after && welcome, 'New game: asks first with what will be lost, backs up the save code, Keep cancels, Erase starts fresh and keeps the sound settings (' + [hiddenFirst, panel, backup, kept, after, welcome] + ')');
+    await np.close(); }
   // The version numbers in index.html and sw.js must agree, or phones keep serving the old files
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);
   ok(vs.length >= 5 && new Set(vs).size === 1, 'version numbers match everywhere (v' + [...new Set(vs)].join(', v') + ')');
   // Landscape is the main way to play on a phone: the whole graveyard and the Harvest button must fit with no scrolling
-  for (const [w, h] of [[844, 390], [667, 375], [667, 320]]) {   // the last one is a phone with the browser's bars showing
-    const lp = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
+  // Computers and wide tablets get the same sideways layout (1366x768 laptop, 1920x1080 monitor, 1024x768 tablet)
+  for (const [w, h] of [[844, 390], [667, 375], [667, 320], [1366, 768], [1920, 1080], [1024, 768]]) {   // 667x320 is a phone with the browser's bars showing
+    const phone = w < 900;
+    const lp = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone })).newPage();
     lp.on('pageerror', e => errs.push(e.message));
     await lp.goto(GAME); await lp.evaluate(() => { S.seen = 1; S.lastDay = today(); save(); }); await lp.reload(); await lp.waitForTimeout(400);
     // Sideways, the whole title screen fits: the logo on the left, Play and the menu on the right, nothing to scroll
@@ -206,6 +225,7 @@ const { launch, GAME, OUT } = require('./browser');
       return { bottom: Math.max(...ps.map(r => r.bottom)), minW: Math.min(...ps.map(r => r.width)), hb: hb.bottom, cols: getComputedStyle(document.getElementById('field')).gridTemplateColumns.split(' ').length, over: document.documentElement.scrollWidth - innerWidth,
         walls: document.querySelectorAll('.gy-side, .gy-pillar').length, backFence: document.querySelectorAll('.gy-back').length, yl: Math.round(Math.min(...yd.map(r => r.left)) - nav.right), yr: Math.round(side.left - Math.max(...yd.map(r => r.right))), yb: Math.round(h - Math.max(...yd.map(r => r.bottom))), fill: Math.round(100 * (Math.max(...yd.map(r => r.right)) - Math.min(...yd.map(r => r.left))) / (side.left - nav.right)) }; }, h);
     ok(fit.cols === 5 && fit.bottom <= h && fit.hb <= h && fit.over === 0 && fit.minW >= 50, 'landscape ' + w + 'x' + h + ': graveyard fits, 5 graves across (' + JSON.stringify(fit) + ')');
+    if (!phone) ok(await lp.evaluate(() => { const n = document.querySelector('nav').getBoundingClientRect(), f = document.getElementById('fieldWrap').getBoundingClientRect(), hb = document.getElementById('harvestAll').getBoundingClientRect(); return n.right <= f.left && hb.left >= f.right - 1 && n.height < n.width * 6; }), 'computer ' + w + 'x' + h + ': tabs down the left, graveyard in the middle, Harvest all on the right (like a sideways phone)');
     // 80%, not the old 85%: the corner pillars used to stick out past the yard and count toward the width; the yard itself is limited by the screen's height
     ok(fit.walls === 0 && fit.backFence === 1 && fit.yl >= 0 && fit.yr >= 0 && fit.yb >= 0 && fit.fill >= 80, 'landscape ' + w + 'x' + h + ': graveyard (back fence only) fills the space without touching the buttons');
     // The zoom buttons sit in the empty sky above the yard: on screen, and not covering any grave or the gate

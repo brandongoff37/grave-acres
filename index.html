@@ -57,6 +57,10 @@ button:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 #0000}
    Zooming redraws #zoom bigger (CSS zoom), so the 3D look is unchanged and crops stay sharp; #fieldWrap becomes a window onto it. */
 #fieldWrap{margin-top:64px;touch-action:pan-y}
 #fieldWrap.zoomed{overflow:hidden;touch-action:none;cursor:grab}
+#fieldWrap.zoomed:active{cursor:grabbing}
+/* Help text that depends on mouse or finger */
+.mouse-only{display:none}
+@media (hover:hover) and (pointer:fine){.mouse-only{display:inline}.touch-only{display:none}}
 #zoom{perspective:900px;perspective-origin:50% -10%;padding:0 22px 10px}
 .zoomctl{display:flex;gap:8px;flex:none}
 .toolbar .zoomctl button{flex:none;width:52px;padding:7px 0}
@@ -331,9 +335,13 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 #playBtn{font-size:22px;padding:14px;letter-spacing:1px;animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 4px 0 #0000005c,0 0 22px 4px #ffcf4a99}}
 .t-menu .toolbar{margin:0}
+.t-menu .toolbar button{white-space:nowrap;padding-left:6px;padding-right:6px}
+.t-menu .newg .toolbar{margin-top:8px}
 #titlePanel{background:#00000040;border-radius:12px;padding:0 12px;font-size:13px;color:var(--muted);line-height:1.5}
 #titlePanel:empty{display:none}
 #titlePanel .snd{padding:10px 0}
+.newg{padding:10px 0;color:var(--ink)}.newg p{margin:0 0 8px}.newg textarea{margin-top:8px;height:64px}
+#tNew[hidden]{display:none}
 /* volume sliders */
 .vol{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:14px;font-weight:700;color:var(--ink)}
 .vol span{width:104px;flex:none}.vol output{width:42px;flex:none;text-align:right;color:var(--muted);font-size:13px}
@@ -342,8 +350,9 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 /* ---------- Landscape phones: the main way to play ----------
    The screen is wide and short, so the tabs become a rail down the left side, the graveyard takes
    the middle, and the goal and buttons sit in a column on the right. The graveyard is laid out
-   five graves across and four deep, with wider, shallower graves, so it fills a wide screen. */
-@media (orientation:landscape) and (max-height:600px){
+   five graves across and four deep, with wider, shallower graves, so it fills a wide screen.
+   Computers and tablets with a wide window get the same sideways layout (the second line), scaled up below. */
+@media (orientation:landscape) and (max-height:600px), (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4){
   #app{max-width:none;height:100vh;height:100dvh;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:10px;
     padding:calc(env(safe-area-inset-top) + 6px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6px) max(10px,env(safe-area-inset-left))}
   header,.xpbar{grid-column:1/-1}
@@ -410,10 +419,48 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
   #title{flex-direction:row;align-items:flex-start;justify-content:center;gap:28px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
   .t-top{flex:0 1 420px;min-width:0;zoom:var(--tz,1);align-self:center;padding-bottom:44px}   /* the padding makes room for the grass mound that hangs below the scene */
   .t-logo{margin-top:16px}
-  .t-menu{flex:0 1 320px;min-width:0;margin:auto 0}
+  .t-menu{flex:0 1 320px;min-width:0;margin:auto 0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;padding-bottom:4px}   /* an open panel (New game) scrolls inside the menu instead of running off the screen */
 }
 /* Very short screens: the goal box drops its trophy picture so the Claim button still fits under a mob warning */
 @media (orientation:landscape) and (max-height:380px){#goal .em{display:none}}
+/* Computers and big tablets: the sideways phone layout, sized up for a big screen. --wk is the height taken
+   by everything above the graveyard; the 3D distance (perspective) grows with the screen so the yard
+   keeps the same look as on a phone instead of looking stretched. */
+@media (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4){
+  #app{max-width:1880px;margin:0 auto;column-gap:16px;padding:14px 20px 16px}
+  header{font-size:18px}
+  nav{width:100px;gap:10px}nav button{font-size:15px;padding:12px 6px;gap:4px}nav .mi{width:34px;height:34px}
+  #v-farm.show{--side:250px;column-gap:18px}
+  #v-farm>.hint{font-size:14px}
+  #goal{padding:12px 14px}
+  #harvestAll{padding:16px 12px;font-size:17px}
+  #zoom{perspective:330vh}
+  #fieldWrap{--wk:150px;--wt:34px;--wa:1.6}
+  :root{--pa:1.38}
+  #field{gap:18px 12px;padding:30px 14px 12px}
+  .plot .tm{font-size:14px;bottom:11px}
+  .gy-back{height:64px;background-size:64px 64px}
+  .gy-gate{width:116px;height:116px;margin-left:-58px}
+  .gy-tree{width:180px;height:180px}
+  .toolbar .zoomctl button{width:54px;padding:7px 0}.zoomctl .mi{width:30px;height:30px}
+  .horde{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+  #battle{grid-template-columns:minmax(0,1fr) 290px;column-gap:18px;padding:12px}
+  /* the battlefield and fighters are drawn bigger to fill a big screen (the fight effects follow the fighters, wherever they are) */
+  .stage{perspective:1150px;padding-top:84px}
+  .stage::before{width:40px;height:40px;right:40px;top:16px}
+  .ground{margin-top:-96px;padding:34px 10px 26px}
+  .side{gap:30px 14px;min-height:118px}
+  .u{width:100px}.u .a{width:92px;height:92px}.u .hp{width:72px;height:8px;margin-bottom:5px}
+  .skyline{height:76px}.skyline span{width:64px;height:64px}.skyline span:nth-child(even){width:84px;height:84px}
+  #log{font-size:14px}
+  .sheet>div{max-width:720px}
+  .t-top{flex-basis:520px}.t-menu{flex-basis:360px}
+}
+/* Squarer screens (tablets, 4:3 and 3:2 windows): deeper graves so the yard fills the height instead of leaving a gap */
+@media (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4) and (max-aspect-ratio:8/5){:root{--pa:1.05}#fieldWrap{--wa:1.25}}
+/* Tall monitors: the title screen is drawn bigger so it doesn't look lost in the middle */
+@media (orientation:landscape) and (min-width:900px) and (min-height:900px) and (min-aspect-ratio:5/4){.stage{padding-top:110px;perspective:1500px}.ground{margin-top:-124px;padding:48px 14px 36px}.side{gap:44px 20px;min-height:160px}.u{width:136px}.u .a{width:126px;height:126px}.u .hp{width:96px;height:10px}
+  #title{gap:44px}.t-top{zoom:var(--tz,1.45)}.t-menu{zoom:1.35}}
 /* Small phones on their side: a slimmer tab rail and side column leave more room for the graves */
 /* Screens less than twice as wide as tall have less room across, so the graves get a bit squarer and the yard grows taller instead */
 @media (orientation:landscape) and (max-height:600px) and (max-aspect-ratio:2/1){:root{--pa:1.2}}
@@ -463,7 +510,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
       <button id="harvestAll" class="gold">Harvest all</button>
       <span class="zoomctl"><button id="tendAllBtn" aria-label="Tend every grave: water all and feed all"><span class="mi" data-art="drop"></span></button><button id="zoomOut" aria-label="Zoom out"><span class="mi" data-art="zoomOut"></span></button><button id="zoomIn" aria-label="Zoom in"><span class="mi" data-art="zoomIn"></span></button></span>
     </div>
-    <div class="hint">Tap an open grave (<b>+</b>) to plant. Tap something growing to water it once, so it grows faster; from level 2, tap it again to use a soil feed from the Market. Harvest crops before they wither. Flashing red means hurry! Pinch or tap the magnifiers to zoom in on your graves, then drag to look around.</div>
+    <div class="hint">Tap an open grave (<b>+</b>) to plant. Tap something growing to water it once, so it grows faster; from level 2, tap it again to use a soil feed from the Market. Harvest crops before they wither. Flashing red means hurry! <span class="touch-only">Pinch or tap the magnifiers to zoom in on your graves, then drag to look around.</span><span class="mouse-only">Roll the mouse wheel (or click the magnifiers) to zoom in on your graves, then drag to look around.</span></div>
   </section>
 
   <section class="view" id="v-horde">
@@ -506,7 +553,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
     <div class="hint" id="titleInfo"></div>
     <div class="hint rotate-hint"><span class="ph" aria-hidden="true"></span>Tap Play, then turn your phone sideways</div>
     <button class="gold" id="playBtn">Play</button>
-    <div class="toolbar"><button id="tSound">Sound</button><button id="tHow">How to play</button></div>
+    <div class="toolbar"><button id="tSound">Sound</button><button id="tHow">How to play</button><button id="tNew" hidden>New game</button></div>
     <div id="titlePanel"></div>
   </div>
 </div>
@@ -514,7 +561,7 @@ textarea{width:100%;height:90px;border-radius:10px;border:0;background:#00000044
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="lvlUp" role="status" aria-live="polite"></div>
 
-<script src="art.js?v=24"></script>
-<script src="game.js?v=24"></script>
+<script src="art.js?v=25"></script>
+<script src="game.js?v=25"></script>
 </body>
 </html>

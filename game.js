@@ -125,6 +125,13 @@ if(!S||!Array.isArray(S.plots))S=fresh();
   if(S.goal===undefined) S.goal=0;
 })();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// A brand-new farm that keeps the player's settings (sound, volumes, fast fights)
+function freshKeepingSettings(){const f=fresh();for(const k of ['sound','musicVol','sfxVol','fast'])if(S&&k in S)f[k]=S[k];return f}
+// A save code is the whole save, packed into text that can be copied and pasted (see "Move your farm")
+const saveCodeText = () => 'GA1:'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+// Copy a save code, and show it in a box in case the copy is blocked
+function copySaveCode(box){const code=saveCodeText();box.innerHTML='<textarea readonly id="saveCode">'+code+'</textarea>';$('saveCode').select();
+  try{navigator.clipboard.writeText(code).then(()=>toast('Save code copied'),()=>toast('Select the code and copy it'))}catch(e){toast('Select the code and copy it')}}
 const seed = id => SEEDS.find(s=>s.id===id);
 const wins = i => S.beaten[i]||0;
 const $ = id => document.getElementById(id);
@@ -241,6 +248,8 @@ function floatAt(el,html){const r=el.getBoundingClientRect();const f=document.cr
 function fmt(s){s=Math.max(0,Math.ceil(s));return s>=60?Math.floor(s/60)+'m '+(s%60)+'s':s+'s'}
 const clock = s => {s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 // --- 3D effects. Each one is skipped if the phone asks for reduced motion or can't animate this way.
+// The sideways layout: phones on their side, and computers or tablets with a wide window (matches the CSS in index.html)
+const SIDEWAYS='(orientation:landscape) and (max-height:600px), (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4)';
 const motionOK = () => !!document.body.animate && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function bump(el){if(!el)return;el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}
 // A picture leaps off the spot toward the player, spins, and flies to a target (coins to the purse, zombies to the Horde tab)
@@ -454,7 +463,11 @@ addEventListener('pointermove',e=>{
 const zEnd=e=>{if(zPts.delete(e.pointerId))zBegin()};
 addEventListener('pointerup',zEnd);addEventListener('pointercancel',zEnd);
 zWrap.addEventListener('click',e=>{if(zNoClick){e.stopPropagation();e.preventDefault();zNoClick=false}},true);
+// A mouse wheel clicks in big, whole steps; a trackpad scrolls in small, smooth ones
+const mouseWheel = e => e.deltaMode===1||(e.deltaX===0&&Math.abs(e.deltaY)>=50&&Number.isInteger(e.deltaY));
 zWrap.addEventListener('wheel',e=>{
+  // On a computer (sideways layout, nothing to scroll), rolling the mouse wheel zooms in and out at the pointer, like most games
+  if(!e.ctrlKey&&mouseWheel(e)&&window.matchMedia&&matchMedia(SIDEWAYS).matches){e.preventDefault();const s=Z.s*(e.deltaY<0?1.25:.8),x=e.clientX,y=e.clientY;zLater(()=>zoomTo(s,x,y));return}
   if(e.ctrlKey){e.preventDefault();const s=Z.s*Math.exp(-Math.max(-60,Math.min(60,e.deltaY))*.01),x=e.clientX,y=e.clientY;zLater(()=>zoomTo(s,x,y))}   // trackpad pinch, or ctrl + wheel
   else if(Z.s>1){e.preventDefault();zWrap.scrollLeft+=e.deltaX;zWrap.scrollTop+=e.deltaY}
 },{passive:false});
@@ -1175,12 +1188,7 @@ $('menuBtn').onclick=()=>{
     '<button style="width:100%;margin-top:8px" onclick="closeSheet()">Close</button>');
   bindSound($('sheetBody'));
   $('titleBtn').onclick=()=>{closeSheet();showTitle()};
-  $('exportBtn').onclick=()=>{
-    const code='GA1:'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
-    $('saveArea').innerHTML='<textarea readonly id="saveCode">'+code+'</textarea>';
-    const ta=$('saveCode');ta.select();
-    try{navigator.clipboard.writeText(code).then(()=>toast('Save code copied'),()=>toast('Select the code and copy it'))}catch(e){toast('Select the code and copy it')}
-  };
+  $('exportBtn').onclick=()=>copySaveCode($('saveArea'));
   $('importBtn').onclick=()=>{
     $('saveArea').innerHTML='<textarea id="loadCode" placeholder="Paste your save code here"></textarea><button class="gold" style="width:100%;margin-top:6px" id="loadGo">Load this farm (replaces this one)</button>';
     $('loadGo').onclick=()=>{
@@ -1190,7 +1198,7 @@ $('menuBtn').onclick=()=>{
       }catch(e){toast("That save code didn't work. Check that you copied all of it.")}
     };
   };
-  $('resetBtn').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){S=fresh();S.seen=1;S.lastDay=today();save();closeSheet();refresh();toast('A fresh plot of land awaits.')}else{b.dataset.sure=1;b.textContent='Tap again to erase everything'}};
+  $('resetBtn').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure){S=freshKeepingSettings();S.seen=1;S.lastDay=today();save();closeSheet();refresh();toast('A fresh plot of land awaits.')}else{b.dataset.sure=1;b.textContent='Tap again to erase everything'}};
 };
 
 // ================= Nav / loop =================
@@ -1214,20 +1222,41 @@ function lockOrientation(o){try{const so=screen.orientation;if(so&&so.lock)so.lo
 // Sideways, the logo and scene are shrunk until the whole title screen fits the height, so Play is never off screen
 function fitTitle(){
   const t=$('title'),top=t.querySelector('.t-top');t.style.removeProperty('--tz');
-  if(t.hidden||!(window.matchMedia&&matchMedia('(orientation:landscape) and (max-height:600px)').matches))return;
-  const need=top.offsetHeight,room=t.clientHeight-28;   // 28: the screen's top and bottom padding, plus a hair
-  if(need>room)t.style.setProperty('--tz',Math.max(.4,room/need).toFixed(3));
+  if(t.hidden||!(window.matchMedia&&matchMedia(SIDEWAYS).matches))return;
+  // need: the height on screen at the current size (z: the size big monitors start at, 1 on phones)
+  const z=parseFloat(getComputedStyle(top).zoom)||1,need=top.getBoundingClientRect().height,room=t.clientHeight-28;   // 28: the screen's top and bottom padding, plus a hair
+  if(need>room)t.style.setProperty('--tz',Math.max(.4,z*room/need).toFixed(3));
 }
 addEventListener('resize',fitTitle);
 function showTitle(){
   started=false;lockOrientation('portrait');
   $('titleInfo').innerHTML=S.seen?'Level '+S.level+' · '+S.horde.length+' zombie'+(S.horde.length===1?'':'s')+' · '+fmtN(S.coins)+' coins':'Grow crops. Raise the dead. Raid the neighbors.';
-  $('playBtn').textContent=S.seen?'Continue':'Play';$('titlePanel').innerHTML='';$('title').classList.remove('gone');$('title').hidden=false;fitTitle();
+  $('playBtn').textContent=S.seen?'Continue':'Play';$('tNew').hidden=!S.seen;$('titlePanel').innerHTML='';$('title').classList.remove('gone');$('title').hidden=false;fitTitle();
 }
 function titlePanel(kind){
   const el=$('titlePanel');if(el.dataset.k===kind&&el.innerHTML){el.innerHTML='';return}
-  el.dataset.k=kind;el.innerHTML=kind==='sound'?soundUI():HOWTO;if(kind==='sound')bindSound(el);
+  el.dataset.k=kind;el.innerHTML=kind==='sound'?soundUI():kind==='new'?newGameHTML():HOWTO;if(kind==='sound')bindSound(el);
+  if(kind==='new'){bindNewGame(el);el.scrollIntoView({block:'nearest',behavior:motionOK()?'smooth':'auto'})}
 }
+// New game: the title screen asks first, says exactly what will be lost, and offers a backup save code
+function newGameHTML(){
+  const z=S.horde.length;
+  return '<div class="newg"><p><b>Start a new game?</b> This erases your farm for good: level '+S.level+', '+fmtN(S.coins)+' coins, '+fmtN(S.bones)+' bone'+(S.bones===1?'':'s')+', '+z+' zombie'+(z===1?'':'s')+', and every upgrade, bag and streak day. Your sound settings stay.</p>'+
+    '<p>Want a backup? Copy your save code first. You can load it again any time from the gear menu.</p>'+
+    '<button id="tCopy" style="width:100%">Copy save code first</button><div id="tCode"></div>'+
+    '<div class="toolbar"><button id="tKeep">Keep my farm</button><button class="danger" id="tErase">Erase and start over</button></div></div>';
+}
+function bindNewGame(el){
+  $('tCopy').onclick=()=>copySaveCode($('tCode'));
+  $('tKeep').onclick=()=>{el.innerHTML=''};
+  $('tErase').onclick=()=>{
+    const f=freshKeepingSettings();
+    // If the browser won't let the game save (some private-browsing modes), say so instead of pretending the farm was erased
+    try{localStorage.setItem(KEY,JSON.stringify(f))}catch(e){toast("Your browser isn't letting the game save right now, so nothing was erased.");return}
+    location.reload();   // reloading starts the new farm with nothing left over from the old one
+  };
+}
+$('tNew').onclick=()=>titlePanel('new');
 $('tSound').onclick=()=>{startMusic();titlePanel('sound')};
 $('tHow').onclick=()=>titlePanel('how');
 $('playBtn').onclick=()=>{
