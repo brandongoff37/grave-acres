@@ -728,9 +728,6 @@ for(const [k,fn,w,h] of [['rat',ratFn,24,16],['beetle',beetleFn,16,16]]){
   def(k,w,(g,f)=>fn(g,f,1,'run'),4,h);def(k+'L',w,(g,f)=>fn(g,f,-1,'run'),4,h);
   def(k+'_eat',w,(g,f)=>fn(g,f,1,'eat'),2,h);def(k+'_eatL',w,(g,f)=>fn(g,f,-1,'eat'),2,h);
   def(k+'_x',w,g=>fn(g,0,1,'x'),1,h)}
-// a bite taken out of a crop: a leaf with a round chunk missing (one shows per bite)
-def('bite',12,g=>{g.poly([[1,11],[2,5],[6,1],[11,0],[11,2],[9,3],[8,5],[9,7],[10,8],[6,11]],'#6fc35a',{round:true});g.line(2,10,8,3,'#3f7a3a',{fx:1});
-  g.px([[10,3],[9,6]],'#c9a24a');g.finish({rim:false})});   // a leaf with a round bite out of its edge (and a chewed rim)
 // v45: every growing stage moves a little. Over 4 frames the plant's rows slide one pixel sideways and back (the upper
 // part only; the soil never moves), the same way the tree sways, so every pixel stays square. Seedlings, each seed's
 // in-between picture (crops and rising zombies) and withered stalks all get it; ripe crops already have their own sway.

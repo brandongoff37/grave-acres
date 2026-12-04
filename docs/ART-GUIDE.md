@@ -17,7 +17,6 @@ Each sprite is a grid of square pixels:
 | 32×40 | headstones, obelisk, wooden board, lantern post, gargoyle, urn (no crosses) |
 | 64×24 | `tileSky`, the night sky over a fight (stars and distant hills; repeats sideways, shown at 2×) |
 | 24×16, 16×16 | critters (v45): `rat` and `beetle`, each drawn facing right and facing left (`ratL`, `beetleL`) with 4 running frames, 2 nibbling frames (`_eat`, `_eatL`) and a squashed pose (`_x`: flat, X eyes, stars; PG) |
-| 12×12 | `bite` (v45): a leaf with a round bite out of it, shown on a grave once per bite |
 | 56×8 | `footing` (v42): the grassy bank and stone footing every skyline building stands on, so none floats above the horizon (always shown at exactly 1×) |
 | 48×48 | town buildings: `tPickle`, `tHay`, `tMud`, `tCobble`, `tFort`, `tCastle`, `tCapital` (one per town, in `TOWN_ART` in `game.js`), plus the plain `house` |
 | 64×64 | the dead oak and the mausoleum |

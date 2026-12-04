@@ -58,13 +58,12 @@ const MOB_ATK = .7;                             // the same for torch mobs (a li
 const BURN = .08, BURN_TURNS = 2, MOB_CRAWL = .1;
 const townFoes = ti => TOWNS[ti].foes.map((f,i)=>makeFoe([f[0],f[1]*TOWN_ATK[ti],f[2]],i,townMult(ti)));
 // Critters (v45): while the graveyard is on screen, a Grave Rat or a Rot Beetle sometimes scurries in to nibble a crop.
-// Tap it to squash it. Every `eat` seconds it's left alone it takes a bite, and each bite takes `bite` off what that
-// crop sells for (up to `bites` bites, then it leaves). They only come while you're looking at the graveyard, from
-// level `lvl`, at most `max` at a time, the first `first` seconds after you open it and then every `gap` seconds.
-const CRIT = {lvl:2, max:2, first:[6,12], gap:[14,30], pair:.3, eat:3.2, bite:.2, bites:3, coins:2,
+// Tap it to squash it. If it's left alone for `eat` seconds once it reaches the crop, one bite eats the whole crop (v46)
+// and the grave is left empty. They only come while you're looking at the graveyard, from level `lvl`, at most `max`
+// at a time, the first `first` seconds after you open it and then every `gap` seconds.
+const CRIT = {lvl:2, max:2, first:[6,12], gap:[14,30], pair:.3, eat:3.2, coins:2,
   kinds:{rat:{name:'Grave Rat',w:24,h:16,speed:2.4,avoid:'pepper'},       // a mammal: the burn in a Ghost Pepper drives it off
          beetle:{name:'Rot Beetle',w:16,h:16,speed:1.5,snap:'trap'}}};    // a bug: a Venus Snaptrap snaps it up
-const critKeep = p => 1-CRIT.bite*Math.min(CRIT.bites,(p&&p.bites)||0);   // what share of its price a chewed crop still sells for
 const RUIN_COST = () => 20+10*S.level;         // coins to repair one grave a torch mob ruined
 const ruinCount = mobSize => Math.max(1,Math.min(4,mobSize-2));   // a small mob ruins 1 grave, the biggest ruin 4
 const isOpen = p => !!p && !p.seed && !p.ruin; // an open grave you can plant in
@@ -129,7 +128,7 @@ const NAME_B=['do','elda','bert','ina','ox','ly','rick','ette','us','agh','wick'
 const zName = () => NAME_A[Math.floor(Math.random()*NAME_A.length)]+NAME_B[Math.floor(Math.random()*NAME_B.length)];
 const STAR_MAX=3, STAR_BOOST=.05;   // veteran stars: earned by surviving a won fight, +5% attack and health each
 function fresh(){return {coins:50,bones:0,level:1,xp:0,plots:Array.from({length:20},(_,i)=>i<8?{}:null),horde:[],beaten:{},zid:1,goal:0,sound:true,musicVol:.6,sfxVol:.8,fast:false,speed:1,skipFights:false,
-  bags:{},compost:0,up:{},streak:0,streakDay:'',claimedDay:'',quests:null,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0,blooms:0,spread:0,squashed:0,chewed:0,snapped:0}}}
+  bags:{},compost:0,up:{},streak:0,streakDay:'',claimedDay:'',quests:null,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0,blooms:0,spread:0,squashed:0,eaten:0,snapped:0}}}
 let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.plots))S=fresh();
 (function migrate(){
@@ -472,9 +471,6 @@ function headstone(i){
   const k=HEADSTONES[i%HEADSTONES.length],a=art(k),wood=k.startsWith('wood');
   return '<span class="hs'+(wood?' wood':'')+'"'+(wood?' style="--d:-'+((i*1.7)%6.5).toFixed(1)+'s"':'')+'><i>'+a+'</i><i>'+a+'</i>'+a+'</span>';
 }
-const bitesKey = p => p.bites?'-b'+p.bites:'';
-const bitesHTML = p => p.bites?'<span class="bites" aria-hidden="true">'+Array.from({length:Math.min(CRIT.bites,p.bites)},()=>art('bite')).join('')+'</span>':'';
-const bitesLabel = p => p.bites?', chewed by critters (sells for '+Math.round((1-critKeep(p))*100)+'% less)':'';
 function renderField(){
   const f=$('field');
   if(f.children.length!==20){f.innerHTML='';for(let i=0;i<20;i++){const d=document.createElement('button');d.className='plot';d.onclick=()=>tapPlot(i,d);f.appendChild(d)}}
@@ -495,14 +491,14 @@ function renderField(){
         if(st==='withered'){cls='plot wither';key='wilt';html=hs+'<div class="art">'+art('wilt')+'</div>';label='Withered '+s.name+', tap to clear';}
         else if(st==='ready'){
           const warn=s.type==='crop'&&witherLeft(p)<keepFor(p)*.25;
-          cls='plot '+(warn?'warn':'ready');key=cls+s.id+bitesKey(p);html=hs+'<div class="art">'+art(s.id)+'</div>'+bitesHTML(p);label=s.name+' ready to harvest'+(warn?', about to wither':'')+bitesLabel(p);}
+          cls='plot '+(warn?'warn':'ready');key=cls+s.id;html=hs+'<div class="art">'+art(s.id)+'</div>';label=s.name+' ready to harvest'+(warn?', about to wither':'');}
         else{
           // growing: a plain seedling (crops) or disturbed dirt (zombies) at first, then from GROW_STAGE each seed's own in-between picture
           const pr=progress(p);const stage=pr<GROW_STAGE?(s.type==='zom'?'dirt':'sprout'):s.id+'_g';
-          const fd=feed(p.f);key='g-'+s.id+'-'+stage+'-'+(p.w?1:0)+(fd?fd.id:'')+bitesKey(p);grow=[pr,clock(remaining(p))];
+          const fd=feed(p.f);key='g-'+s.id+'-'+stage+'-'+(p.w?1:0)+(fd?fd.id:'');grow=[pr,clock(remaining(p))];
           if(d.dataset.k==='empty')cls='plot fresh';   // just planted: the headstone thumps down
-          html=hs+'<div class="art">'+art(stage)+'</div><span class="wet'+(p.w?'':' dry')+'">'+art('drop')+'</span>'+(fd?'<span class="feed">'+art(fd.id)+'</span>':'')+'<span class="tm"></span><div class="bar"><div style="width:'+(pr*100)+'%"></div></div>'+bitesHTML(p);
-          label=s.name+' growing, '+fmt(remaining(p))+' left'+(fd?', fed with '+fd.name:'')+bitesLabel(p)+(p.w?(S.level>=FEEDS[0].lvl?', tap to feed':''):', tap to water');
+          html=hs+'<div class="art">'+art(stage)+'</div><span class="wet'+(p.w?'':' dry')+'">'+art('drop')+'</span>'+(fd?'<span class="feed">'+art(fd.id)+'</span>':'')+'<span class="tm"></span><div class="bar"><div style="width:'+(pr*100)+'%"></div></div>';
+          label=s.name+' growing, '+fmt(remaining(p))+' left'+(fd?', fed with '+fd.name:'')+(p.w?(S.level>=FEEDS[0].lvl?', tap to feed':''):', tap to water');
         }
       }
     }
@@ -521,15 +517,15 @@ function renderField(){
 
 // ================= Critters (v45) =================
 // A Grave Rat or a Rot Beetle runs in from the side of the graveyard to a crop and starts nibbling. Tap it to squash it
-// (+CRIT.coins coins). Each CRIT.eat seconds it's left alone, it takes a bite (see CRIT and critKeep up top); after
-// CRIT.bites bites, or if the crop is harvested, it runs off. Critters live in #critters, a layer over the graveyard
+// (+CRIT.coins coins). If it's left alone for CRIT.eat seconds, one bite eats the whole crop: the grave is left empty and
+// the critter runs off, full (v46). It also runs off if the crop is harvested first. Critters live in #critters, a layer over the graveyard
 // (#field holds only the 20 graves). They only exist while you're looking at the graveyard: switch tabs, open a pop-up or
 // leave the game and they vanish, so nothing is ever eaten while you're away. Rats won't go near a Ghost Pepper; a
 // beetle that goes for a Venus Snaptrap gets snapped up.
 let crits=[],critNext=0,critRaf=0,critWasOK=false;
 const rndIn = ([a,b]) => a+Math.random()*(b-a);
 function critOK(){return view==='farm'&&started&&!window.NO_CRITTERS&&!document.hidden&&!$('sheet').classList.contains('show')&&!(typeof tourOn==='function'&&tourOn())&&!fighting&&!battleOpen&&S.level>=CRIT.lvl}
-function critTargets(kind){const k=CRIT.kinds[kind];return S.plots.map((p,i)=>p&&p.seed&&seed(p.seed).type==='crop'&&['grow','ready'].includes(plotState(p))&&(p.bites||0)<CRIT.bites&&p.seed!==k.avoid&&!crits.some(c=>c.i===i)?i:-1).filter(i=>i>=0)}
+function critTargets(kind){const k=CRIT.kinds[kind];return S.plots.map((p,i)=>p&&p.seed&&seed(p.seed).type==='crop'&&['grow','ready'].includes(plotState(p))&&p.seed!==k.avoid&&!crits.some(c=>c.i===i)?i:-1).filter(i=>i>=0)}
 // checked twice a second: send in a critter (sometimes two) when it's time
 function critTick(){const ok=critOK(),now=Date.now();
   if(!ok){if(crits.length)critClear();critWasOK=false;return}
@@ -557,7 +553,7 @@ function critLoop(){critRaf=0;if(!crits.length)return;if(!critOK()){critClear();
       if(Math.abs(dx)>1)c.dir=dx<0?-1:1;
       if(d<=step){c.x=gx;c.y=gy;if(c.state==='flee'){critRemove(c);continue}critArrive(c,now)}else{c.x+=dx/d*step;c.y+=dy/d*step}}
     else{c.x=tx;c.y=ty;const p=S.plots[c.i];   // nibbling: stays on its crop even if you zoom or turn the phone
-      if(!p||!p.seed||!['grow','ready'].includes(plotState(p))||(p.bites||0)>=CRIT.bites){critFlee(c);continue}
+      if(!p||!p.seed||!['grow','ready'].includes(plotState(p))){critFlee(c);continue}
       if(now-c.eatT>=CRIT.eat*1000){c.eatT=now;critBite(c)}}
     const wob=c.state==='eat'?0:Math.sin(now/80+c.wob)*u*1.1,w=k.w*u,h=k.h*u;
     c.el.style.width=w.toFixed(1)+'px';c.el.style.height=h.toFixed(1)+'px';c.el.style.transform='translate('+(c.x-w/2).toFixed(1)+'px,'+(c.y-h+wob).toFixed(1)+'px)';
@@ -566,9 +562,14 @@ function critLoop(){critRaf=0;if(!crits.length)return;if(!critOK()){critClear();
 function critArrive(c,now){const p=S.plots[c.i],k=CRIT.kinds[c.kind];
   if(k.snap&&p&&p.seed===k.snap){critSnap(c);return}   // Carnivorous: the Snaptrap snaps the beetle up
   c.state='eat';c.dir=-c.side;c.eatT=now;c.el.classList.add('eating')}
-function critBite(c){const p=S.plots[c.i];p.bites=Math.min(CRIT.bites,(p.bites||0)+1);S.stats.chewed++;save();renderField();critSfx.bite();
-  const pe=$('field').children[c.i];if(pe)floatAt(pe,'<small style="color:#ff9a8a">Chewed! −'+Math.round(CRIT.bite*100)+'%</small>');
-  if(p.bites>=CRIT.bites)critFlee(c)}
+// one bite and the crop is gone: the grave is left empty and the critter runs off, full (v46)
+function critBite(c){const p=S.plots[c.i],name=seed(p.seed).name,pe=$('field').children[c.i];S.plots[c.i]={};S.stats.eaten++;save();critSfx.bite();
+  if(pe){floatAt(pe,'<small style="color:#ff9a8a">'+name+' eaten!</small>');crumbs(pe)}renderField();critFlee(c)}
+// a spray of chewed-up leaf bits where a crop was eaten
+function crumbs(pe){if(!motionOK())return;const r=pe.getBoundingClientRect();
+  for(let k=0;k<8;k++){const d=document.createElement('div'),sz=3+Math.random()*3,a=Math.random()*Math.PI*2,dist=14+Math.random()*22;
+    d.style.cssText='position:fixed;z-index:60;pointer-events:none;width:'+sz+'px;height:'+sz+'px;background:'+['#6fc35a','#9be886','#4f9a44','#c9a24a'][k%4]+';left:'+(r.left+r.width/2)+'px;top:'+(r.top+r.height*.62)+'px';
+    document.body.appendChild(d);d.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate('+Math.cos(a)*dist+'px,'+(Math.sin(a)*dist*.6-10)+'px)',opacity:1,offset:.6},{transform:'translate('+Math.cos(a)*dist*1.2+'px,'+(Math.sin(a)*dist*.6+6)+'px)',opacity:0}],{duration:650}).onfinish=()=>d.remove()}}
 function critFlee(c){const L=$('critters');c.state='flee';c.el.classList.remove('eating');c.fx=c.x<L.offsetWidth/2?-40:L.offsetWidth+40;c.fy=c.y}
 function critSquash(c){if(c.dead||!crits.includes(c))return;c.dead=true;crits=crits.filter(x=>x!==c);const el=c.el;
   el.innerHTML=art(c.kind+'_x');el.classList.add('squashed');el.classList.remove('eating');
@@ -719,10 +720,10 @@ function harvest(i,el,quiet){
   const p=S.plots[i];const s=seed(p.seed);
   if(s.type==='crop'){
     const bloom=p.seed==='lily'&&Math.random()<BLOOM_CHANCE;
-    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(sellOf(s)*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1)*traitSell(p,i)*(bloom?BLOOM_SELL:1)*critKeep(p))*n;
+    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(sellOf(s)*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1)*traitSell(p,i)*(bloom?BLOOM_SELL:1))*n;
     if(bloom){S.stats.blooms=(S.stats.blooms||0)+1;if(Date.now()-bloomToastAt>2000){bloomToastAt=Date.now();toast('A Corpse Lily bloomed! What a smell… +'+coins+' coins')}}   // one message, even during Harvest all
     S.coins+=coins;gainXP(Math.round(s.xp*n*combo(p)));S.stats.harvests++;if(dbl)S.stats.doubles++;
-    const tb=traitSell(p,i),why=[bloom?'In bloom! ×5':tb>1?s.trait+' +'+Math.round((tb-1)*100)+'%':'',p.bites?'Chewed −'+Math.round((1-critKeep(p))*100)+'%':''].filter(Boolean).join(' · ');   // tell the player when a trait paid off
+    const tb=traitSell(p,i),why=bloom?'In bloom! ×5':tb>1?s.trait+' +'+Math.round((tb-1)*100)+'%':'';   // tell the player when a trait paid off
     if(el){floatAt(el,(dbl?'×2 ':'')+'+'+coins+mi('coin')+(why?'<small>'+why+'</small>':''));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(5,n+Math.floor(coins/60)))}
     if(!quiet){sfx.coin();if(dbl)toast('Double harvest! The bat guano paid off: +'+coins+' coins')}
     // Mycelium: the fungus spreads to an empty grave
@@ -1570,7 +1571,7 @@ function howtoHTML(){
     '<p>Tap an open grave (<b>+</b>) to plant. <b>Crops</b> sell for coins; <b>zombie seeds</b> rise as zombies for your horde. The seed list shows how long each one takes, what it costs and what it earns. New seeds unlock as you level up.</p>'+
     '<p>A bar and timer show how each grave is coming along. When a crop is ripe, tap it (or tap <b>Harvest all</b>) before it withers. Ripe crops flash red when time is almost up, and a withered crop earns nothing.</p>'+
     '<p>You start with 8 graves. Tap the grave with the lock to buy the next one. To see your crops up close, pinch, roll the mouse wheel or tap the magnifiers, then drag to look around.</p>'+
-    '<p><b>Critters!</b> From level '+CRIT.lvl+', Grave Rats and Rot Beetles sometimes scurry in while you\'re looking at your graveyard. <b>Tap one to squash it</b> (+'+CRIT.coins+' coins). Leave it, and every few seconds it takes a bite out of a crop: each bite takes '+Math.round(CRIT.bite*100)+'% off what that crop sells for (up to '+CRIT.bites+' bites). They only come while you\'re watching, so nothing gets eaten while you\'re away. Rats won\'t touch a Ghost Pepper, and a beetle that goes for a Venus Snaptrap gets snapped up.</p>',true)+
+    '<p><b>Critters!</b> From level '+CRIT.lvl+', Grave Rats and Rot Beetles sometimes scurry in while you\'re looking at your graveyard. <b>Tap one to squash it</b> (+'+CRIT.coins+' coins). Squash it fast: once it reaches a crop, it takes about '+Math.round(CRIT.eat)+' seconds to work up to a bite, and <b>one bite eats the whole crop</b>, leaving the grave empty. They only come while you\'re watching, so nothing gets eaten while you\'re away. Rats won\'t touch a Ghost Pepper, and a beetle that goes for a Venus Snaptrap gets snapped up.</p>',true)+
   sec('drop','Water, soil feeds and the moon',
     '<p><b>Water:</b> tap a growing grave once to water it, and it grows '+pct(WATER)+' faster. The watering-can button tends every grave at once.</p>'+
     '<p><b>Soil feeds</b> (from level 2) are bought in the Market and used from the same Tend sheet, one per planting:</p><ul>'+

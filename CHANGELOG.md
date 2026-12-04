@@ -3,6 +3,11 @@
 
 
 
+## v46 — one bite eats the crop (2026-12-04)
+
+- **Critters are deadlier.** A Grave Rat or Rot Beetle that reaches a crop now eats the whole thing in one bite, about 3 seconds after it starts nibbling. The crop is gone, the grave is left empty for replanting, a spray of leaf bits flies up ("Ghost Carrot eaten!"), and the critter runs off, full. Squash them fast!
+- The chewed-leaf marks and the "sells for less" price cut from v45 are gone, since a bitten crop no longer survives.
+
 ## v45 — critters, swaying crops, and the timer below the crop (2026-12-04)
 
 - **The timer and growth bar no longer cover your crops.** The countdown now sits at the bottom-left corner of each grave, half over the grave's edge and half in the gap below, and the growth bar is a thinner line beside it. The soil-feed icon moved up to the top-left corner to make room.
