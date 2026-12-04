@@ -78,7 +78,7 @@ A grave shows the generic seedling (`sprout`) or disturbed dirt (`dirt`) until i
 | Sporeling | orange mushroom caps sprouting, an eye in the dirt |
 
 ## Fonts and buttons
-The page uses **Tiny5**, a free pixel font (SIL Open Font License, copy in `fonts/OFL.txt`), chosen because its 5 and S, and C and O, are easy to tell apart. Corners are square; buttons and panels have a light top-left edge and a dark bottom-right edge like old game windows.
+Reading text uses **Atkinson Hyperlegible Next**, a free font from the Braille Institute made so look-alike letters (I l 1, O 0, S 5) are easy to tell apart (SIL Open Font License, copy in `fonts/Atkinson-OFL.txt`; regular, bold and extra-bold are in `fonts/`). The pixel font **Tiny5** (`fonts/OFL.txt`) is kept only for a few big, short words: VICTORY/DEFEAT, battle shouts, damage numbers, "Level 6!" and the Play button. Don't use Tiny5 for sentences or anything under about 18px; it gets hard to read. Keep text at 12px or bigger, and keep small print in `--muted` (it passes the strict 7:1 contrast check on the dark panels). Corners are square; buttons and panels have a light top-left edge and a dark bottom-right edge like old game windows.
 
 ## Adding or editing a drawing
 1. Open `art.js` and find the section (icons, graveyard, crops, characters).

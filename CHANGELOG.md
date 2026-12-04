@@ -3,6 +3,15 @@
 
 
 
+## v28 — easier-to-read text (2026-12-04)
+
+- **A clear font for reading.** Menus, tips, the battle log, the walkthrough and How to play now use Atkinson Hyperlegible Next, a free font made by the Braille Institute so letters that look alike are easy to tell apart. It comes with the game, so it works offline.
+- **Pixel lettering only where it shines:** VICTORY/DEFEAT, battle shouts, damage numbers, "Level 6!" and the Play button.
+- **Bigger small print.** Nothing is smaller than 12px now, and the gray small print is lighter so it stands out from the dark panels.
+- **Shorter tips.** The graveyard tip is now short lines that fit beside the graveyard on a sideways phone; the Horde tip is shorter too.
+- **Fixed:** on the level-up card, the bold words in the message (like the new seed's name) were showing as big headline text on their own lines. Now only "Level 6!" is big.
+- **Fixed:** a zombie's attack and health numbers no longer split across two lines on its card.
+
 ## v27 — hi-bit pixel art, top-down 3/4 view, and a pile of fixes (2026-12-04)
 **A whole new look.** Every picture in the game is redrawn as **hi-bit pixel art in a top-down 3/4 view**: the camera looks down at an angle, so you see the tops of things as well as their fronts. Shapes are lit like real objects, with rich color ramps, soft colored outlines, ground shadows and a cool moonlight edge.
 - **Flat 3/4 scenes:** the graveyard and the battlefield are now flat pixel scenes instead of tilted boards. Grave beds of tilled soil sit on the grass, each with its headstone at its head.

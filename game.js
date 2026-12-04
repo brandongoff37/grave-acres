@@ -293,7 +293,7 @@ function popArt(key,from){
 function coinsFrom(el,n){for(let i=0;i<n;i++)flyArt('coin',el,$('coins').parentNode,{size:24,delay:i*70,dx:(i-(n-1)/2)*26,end:.7,done:i===n-1?()=>bump($('coins').parentNode):null})}
 // The level-up card stays up for LVL_SHOW thousandths of a second, long enough to read what unlocked; tapping it closes it sooner
 const LVL_SHOW=8000;
-let lvlT; function levelCard(lines){const el=$('lvlUp');el.style.setProperty('--lvlT',LVL_SHOW/1000+'s');el.innerHTML='<div class="card" role="status"><div class="st">'+art('star')+'</div><div><b>Level '+S.level+'!</b>'+lines.join('<br>')+'<span class="tap">Tap to close</span></div></div>';clearTimeout(lvlT);lvlT=setTimeout(()=>{el.innerHTML=''},LVL_SHOW+100);el.firstChild.onclick=()=>{clearTimeout(lvlT);el.innerHTML=''}}
+let lvlT; function levelCard(lines){const el=$('lvlUp');el.style.setProperty('--lvlT',LVL_SHOW/1000+'s');el.innerHTML='<div class="card" role="status"><div class="st">'+art('star')+'</div><div><b class="lv">Level '+S.level+'!</b>'+lines.join('<br>')+'<span class="tap">Tap to close</span></div></div>';clearTimeout(lvlT);lvlT=setTimeout(()=>{el.innerHTML=''},LVL_SHOW+100);el.firstChild.onclick=()=>{clearTimeout(lvlT);el.innerHTML=''}}
 let sheetLock=false,sheetAt=0;
 const TAP_GUARD=500;   // a pop-up ignores taps for this many thousandths of a second after it opens, so a fast double-tap can't press a button that just appeared under the finger
 function openSheet(html,lock=false){$('sheetBody').innerHTML=html;if(!$('sheet').classList.contains('show'))sheetAt=performance.now();$('sheet').classList.add('show');sheetLock=lock}
@@ -766,10 +766,10 @@ const zPower = z => {const s=zStats(z);return unitPower(s.atk,s.hp,s.ab)};
 const power = list => list.reduce((a,z)=>a+zPower(z),0);
 const strongest = n => [...S.horde].sort((a,b)=>zPower(b)-zPower(a)).slice(0,n);
 function renderHorde(){
-  $('hordeInfo').innerHTML='Horde: <b style="color:var(--ink)">'+S.horde.length+' / '+hordeCap()+'</b> · Raid squad: up to <b style="color:var(--ink)">'+squadCap()+'</b><br>Tap a zombie to see what it does, or to release it for coins. Glowing ones are mutants.';
+  $('hordeInfo').innerHTML='Horde: <b style="color:var(--ink)">'+S.horde.length+' / '+hordeCap()+'</b> · Raid squad: up to <b style="color:var(--ink)">'+squadCap()+'</b><br>Tap a zombie to see its powers or release it for coins. Glowing ones are mutants.';
   const sorted=[...S.horde].sort((a,b)=>zPower(b)-zPower(a));
   $('hordeList').innerHTML=sorted.length?sorted.map(z=>{const st=zStats(z);
-    return '<div class="zcard'+(z.mut?' mut':'')+'" onclick="releaseZ('+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e">'+art(z.s)+'</div><b class="zn">'+z.n+'</b>'+stars(z)+'<br><small style="color:var(--muted)">'+st.name+' · atk '+n1(st.atk)+' · hp '+st.hp+'</small>'+(st.ab?'<br><span class="ab">'+st.abName+'</span>':'')+'</div>'}).join('')
+    return '<div class="zcard'+(z.mut?' mut':'')+'" onclick="releaseZ('+z.id+')">'+(z.mut?'<span class="badge">'+art('sparkle')+'</span>':'')+'<div class="e">'+art(z.s)+'</div><b class="zn">'+z.n+'</b>'+stars(z)+'<br><small style="color:var(--muted)">'+st.name+' · <span style="white-space:nowrap">atk '+n1(st.atk)+'</span> · <span style="white-space:nowrap">hp '+st.hp+'</span></small>'+(st.ab?'<br><span class="ab">'+st.abName+'</span>':'')+'</div>'}).join('')
     :'<div class="hint" style="grid-column:1/-1">No zombies yet. Plant a Shambler on the Harvest tab!</div>';
   const plain=S.horde.filter(z=>!z.mut);
   $('serumWrap').innerHTML='<div class="row" style="margin-top:12px"><div class="em">'+art('flask')+'</div><div class="info"><b>Mutation Serum</b>Turns a random regular zombie into a mutant (+50% stats). Earn bones from raids and mobs.</div><button class="gold" '+(S.bones<SERUM_COST||!plain.length?'disabled':'')+' onclick="serum()">'+mi('bone')+' '+SERUM_COST+'</button></div>';
