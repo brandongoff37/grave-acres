@@ -3,6 +3,13 @@
 
 
 
+## v41 — the Bogsoak, a fireproof swamp zombie (2026-12-04)
+
+- **New zombie: the Bogsoak** (level 7, 170 coins, grows in 4m 20s, attack 6, health 36). A waterlogged swamp zombie with a lily pad for a hat (a little frog rides on top), pond weed hanging off its arms, water dripping off it frame by frame, and a puddle at its feet. It rises from the grave lily pad first, out of a bubbling puddle.
+- **Waterlogged:** wet things can't burn until the water boils away, and the Bogsoak is soaked right through. Torches can't set it on fire (you'll see a puff of steam, "Fizz!", and "too soggy to burn" in the log), and at the start of each of its turns it sloshes swamp water over the burning squadmate who's worst off and puts the fire out ("Doused!"). Then it still attacks, with a wet slap that splashes water.
+- **Your graveyard knows it.** When a torch mob comes, a Bogsoak counts 40% stronger when your defenders are picked, because one holds the line about as well as a Night Count. With a level-10 horde, one Bogsoak takes the defense from 50% (with a Mossback in that slot) to 58%, and two take it to 71%. At level 7 two Bogsoaks win about 89% of the time. Raids still pick by plain power, where a Bogsoak is a sturdy but plain fighter.
+- How to play has a new "Fight fire with water" tip, and the torch mob card and warning mention Bogsoaks from level 7.
+
 ## v40 — torch mobs bring fire (2026-12-04)
 
 - **Torches burn.** Every hit from a torch sets the zombie on fire. A burning zombie loses 8% of its health at the start of each of its next 2 turns, and another hit lights it again. Burning zombies wear a flickering flame, sparks fly when the fire bites, and the fight log says "and sets them on fire" and "is on fire and burns for 2". Mob dogs just bite, and town raids never burn.

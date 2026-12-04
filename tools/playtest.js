@@ -144,7 +144,7 @@ const { launch, GAME, OUT } = require('./browser');
   if (await p.evaluate(() => !document.getElementById('title').hidden)) { await p.click('#playBtn'); await p.waitForTimeout(700); }
   await p.evaluate(() => { closeSheet(); S.level = 10; S.coins = 1e6; S.horde = []; S.up = {}; S.bags = {}; S.plots = Array.from({ length: 20 }, () => ({})); save(); refresh(); });
   ok(await p.evaluate(() => { const c = SEEDS.filter(s => s.type === 'crop'), z = SEEDS.filter(s => s.type === 'zom');
-    return c.length === 9 && z.length === 7 && c.every(s => s.trait && s.traitTxt) && ['moonfl', 'pepper', 'trap', 'lily', 'moss', 'spore'].every(k => /^<svg/.test(art(k)) && art(k).length > 400) && new Set(SEEDS.map(s => s.id)).size === SEEDS.length; }), 'nine crops (each with a garden trait) and seven zombies, all drawn');
+    return c.length === 9 && z.length === 8 && c.every(s => s.trait && s.traitTxt) && ['moonfl', 'pepper', 'trap', 'lily', 'moss', 'spore', 'bog', 'bog_b', 'bog_g'].every(k => /^<svg/.test(art(k)) && art(k).length > 400) && new Set(SEEDS.map(s => s.id)).size === SEEDS.length; }), 'nine crops (each with a garden trait) and eight zombies, all drawn');
   // Ripe = planted (time + a little) seconds ago, with no water or feed
   const ripe = 'const ripe=(i,id)=>{S.plots[i]={seed:id,t:Date.now()-(seed(id).time+2)*1000}};';
   ok(await p.evaluate(() => keepFor({ seed: 'radish' }) === 2 * witherWindow(seed('radish')) && keepFor({ seed: 'corn' }) === witherWindow(seed('corn'))), 'Ghost Carrot: lasts twice as long before it withers');
@@ -390,6 +390,32 @@ const { launch, GAME, OUT } = require('./browser');
     const sp = await tp.evaluate(() => { let n = 0, bad = 0; for (let k = 0; k < 30; k++) { const r = simulate([makeZ({ id: 0, s: 'spore', n: 'S', v: 3 }, 0)], [0, 1, 2].map(i => makeFoe(['farmer', 1, 60], i, 1)));
       r.steps.forEach((s, j) => { if (s.kind === 'splash') { n++; const i = s.t[1], m = /for (\d+)/.exec(s.text); if (r.steps[j - 1].hp[1][i] - s.hp[1][i] !== +m[1]) bad++; } }); } return { n, bad }; });
     ok(sp.n > 20 && sp.bad === 0, 'Spores: splash damage takes health off the second townsperson, exactly as the fight log says (' + sp.n + ' splashes)');
+    // v41: the Bogsoak never catches fire, and each turn it puts out the fire on one burning squadmate
+    const bog = await tp.evaluate(() => {
+      const sq = ids => ids.map((s, i) => makeZ({ id: i, s, n: 'Z' + i, v: 3 }, i));
+      S.level = 8; S.beaten = { 0: 1, 1: 1, 2: 1 };
+      const out = { soggy: 0, douses: 0, bogBurned: false, wrongText: false, outOk: true, onlyBurning: true, stillHits: true };
+      for (let n = 0; n < 80; n++) {
+        const mine = sq(['bog', 'bog', 'brute', 'sprint', 'mummy']), foes = mobForce().map((f, i) => makeFoe(f, i, f[3])), r = simulate(mine, foes);
+        const fire = {};
+        r.steps.forEach(s => {
+          if (s.kind === 'hit' && s.a[0] === 'f' && s.t[0] === 'm' && mine[s.t[1]].k === 'bog') { if (s.ign) out.bogBurned = true; if (foes[s.a[1]].torch && s.hp[0][s.t[1]] > 0) { if (/too soggy to burn/.test(s.text)) out.soggy++; else out.wrongText = true; } }
+          if (s.kind === 'burn' && mine[s.a[1]].k === 'bog') out.bogBurned = true;
+          if (s.ign) fire[s.t[1]] = BURN_TURNS;
+          if (s.kind === 'burn') { if (!(fire[s.a[1]] > 0)) out.outOk = false; fire[s.a[1]]--; }
+          if (s.kind === 'douse') { out.douses++; if (mine[s.a[1]].k !== 'bog' || !(fire[s.t[1]] > 0)) out.onlyBurning = false; fire[s.t[1]] = 0; }
+        });
+      }
+      // a Bogsoak still attacks on the turn it douses
+      const r2 = simulate(sq(['bog', 'shamb']), [makeFoe(['farmer', 3, 999, 1, 'torch'], 0, 1)]);
+      r2.steps.forEach((s, j) => { if (s.kind === 'douse') { const nx = r2.steps[j + 1]; if (!nx || nx.a[1] !== s.a[1] || nx.a[0] !== 'm') out.stillHits = false; } });
+      return out;
+    });
+    ok(!bog.bogBurned && !bog.wrongText && bog.soggy > 50, 'Bogsoak: torches never set it on fire ("too soggy to burn", ' + bog.soggy + ' times)');
+    ok(bog.douses > 30 && bog.onlyBurning && bog.outOk && bog.stillHits, 'Bogsoak: each turn it puts out one burning squadmate (that zombie stops burning), and still attacks (' + bog.douses + ' fires put out)');
+    const dp = await tp.evaluate(() => { const keep = S.horde; S.horde = [{ id: 1, s: 'vamp' }, { id: 2, s: 'moss' }, { id: 3, s: 'bog' }];
+      const r = { def: defenders(2).map(z => z.s).join(','), raid: strongest(2).map(z => z.s).join(',') }; S.horde = keep; return r; });
+    ok(dp.def === 'vamp,bog' && dp.raid === 'vamp,moss', 'home defense picks a Bogsoak over a stronger Mossback (' + dp.def + '); raids still go by plain power (' + dp.raid + ')');
     await tp.close(); }
   // v35: fights glide, and no fighter is ever squashed, stretched or tilted at an odd angle (only slides and exact quarter turns)
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();

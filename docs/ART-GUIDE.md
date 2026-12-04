@@ -84,7 +84,7 @@ Reading text uses **Jersey 15**, a free font with a soft pixel look: between the
 
 ## Adding or editing a drawing
 1. Open `art.js` and find the section (icons, graveyard, crops, characters).
-2. Copy a similar `def(…)` and change it. Keep the `id` the game already uses. Characters: `def(key, 48, draw, 4, 48, {atk:true})`.
+2. Copy a similar `def(…)` and change it. Keep the `id` the game already uses. Characters: `def(key, 48, draw, 4, 48, {atk:true})`. A new zombie goes in the `zombies` list (which makes its back view `<id>_b` too) and gets its own rising stage `<id>_g`. Example: the Bogsoak (`bogsoak()`, v41) stands in a flat-colored puddle instead of a plain shadow, wears a lily pad with a frog on it, and has pond weed on its arms; its water drips are drawn into the frames, each one 4 pixels lower every frame until it splashes into the puddle, so they fall without any sliding.
 3. Draw the shadow first, then shapes from back to front, then exact-color details, then `g.finish()`.
 4. Run `npm run art` to see every drawing on `previews/art-sheet.png`, and `npm test`.
 5. Bump the version (`npm run bump`) so phones get the new art.

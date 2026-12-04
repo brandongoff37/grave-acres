@@ -218,6 +218,7 @@ body.fullmoon .gy-moon{display:block}
 .dmg.txt{color:#fff;font-size:13px}
 .ring{position:absolute;left:50%;bottom:-12px;width:46px;height:26px;margin-left:-23px;border-radius:50%;border:3px solid #fff;pointer-events:none;animation:ring .45s ease-out forwards}
 .ring.crit{border-color:var(--gold);border-width:4px}
+.ring.wet{border-color:#8fd0ff}
 @keyframes ring{from{transform:scale(.3);opacity:.9}to{transform:scale(1.9);opacity:0}}
 .skyline.yard{opacity:.8;filter:brightness(.8)}
 /* Fighters are alive between turns: zombies shamble and sway, townsfolk bounce on their toes */
@@ -238,6 +239,7 @@ body.fullmoon .gy-moon{display:block}
 .pt.shot{width:10px;height:10px;margin:-5px 0 0 -5px}
 .pt.shot.pebble{background:radial-gradient(circle at 35% 35%,#d8cbb0,#6b5a44);box-shadow:0 0 0 2px #1b1626}
 .pt.shot.zap{width:14px;height:14px;margin:-7px 0 0 -7px;background:radial-gradient(#fff,#c79bff 45%,#7a3fd0);box-shadow:0 0 12px 4px #a06ac8aa}
+.pt.shot.water{width:12px;height:12px;margin:-6px 0 0 -6px;background:radial-gradient(circle at 35% 35%,#fff,#8fd0ff 45%,#3f7fa8);box-shadow:0 0 8px 2px #8fd0ff88}
 .pt.shot.heal{width:14px;height:14px;margin:-7px 0 0 -7px;background:radial-gradient(#fff,#b8f5a2 45%,#4fae3c);box-shadow:0 0 12px 4px #7bd36baa}
 .pt.drop{width:7px;height:7px;margin:-3.5px 0 0 -3.5px;box-shadow:0 0 6px currentColor}
 .pt.band{height:7px;border-radius:3px;background:repeating-linear-gradient(90deg,#f3ead2 0 10px,#d9ccaa 10px 12px);box-shadow:0 0 0 1.5px #1b1626}
@@ -834,7 +836,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=40"></script>
-<script src="game.js?v=40"></script>
+<script src="art.js?v=41"></script>
+<script src="game.js?v=41"></script>
 </body>
 </html>

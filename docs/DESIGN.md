@@ -6,7 +6,7 @@ All numbers below come straight from `game.js`. If you change them there, update
 1. **Farm:** plant crops for coins and zombie seeds for your horde. Water once to grow 35% faster.
 2. **Harvest in time:** ripe crops wither if left too long (they flash red in the last quarter of that window).
 3. **Raid:** pick a squad, attack a town, win coins, bones and XP. Fallen zombies are lost unless they crawl home (20%).
-4. **Defend:** once you've overrun a town, torch mobs hit your farm every 7–12 minutes. Your strongest squad defends automatically.
+4. **Defend:** once you've overrun a town, torch mobs hit your farm every 7–12 minutes. Your best squad defends automatically (Bogsoaks count extra, see Torch mobs).
 5. **Grow:** levels raise horde size (6 + level) and squad size (3 + level ÷ 2), unlock seeds and towns. Goals give extra rewards.
 
 ## Crops
@@ -85,6 +85,7 @@ Mutants (10% when harvested, or via Mutation Serum for 6 bones) get +50% attack 
 | Dasher (`sprint`) | 2 | 45 | 1m 15s | 5 | 9 | **Quick** — 35% chance to strike twice | 18 |
 | Lugnut (`brute`) | 4 | 90 | 2m 30s | 5 | 30 | **Wallbreaker** (v37, replaced Tough) — In a raid, slams the town wall every turn while it stands and loses 7% of his max health each time (it can knock him out). One Lugnut can't break a wall alone; two or more in the same round can (see Town walls) | 35 |
 | Wrapster (`mummy`) | 6 | 140 | 3m 40s | 7 | 24 | **Wrap** — 30% chance to wrap up its target so it loses a turn | 55 |
+| Bogsoak (`bog`, v41) | 7 | 170 | 4m 20s | 6 | 36 | **Waterlogged** — `fireproof`: a torch hit never sets it on fire (the log says "(too soggy to burn)" and the step carries `fizz`, shown as steam and "Fizz!"). `douse`: at the start of its turn it puts out the fire on the burning squadmate with the lowest health share (a fight step of kind `douse`, shown as thrown swamp water and "Doused!"), then still attacks. No raid power bonus | 70 |
 | Night Count (`vamp`) | 8 | 220 | 5m 20s | 11 | 28 | **Drain** — Heals half the damage it deals | 90 |
 | Mossback (`moss`) | 5 | 110 | 3m 0s | 5 | 34 | **Photosynthesis** — heals 3 at the start of each of its turns (below full health), then still attacks | 45 |
 | Sporeling (`spore`) | 9 | 240 | 5m 40s | 12 | 28 | **Spores** — each hit also lands half its damage (minus armor, at least 1) on a second living foe; a fight step of kind `splash` | 100 |
@@ -190,6 +191,7 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 - If the game is open when a mob arrives, the fight is shown on the battlefield (`playBattle(..., atHome=true)`), then the result is applied. If the game was closed, the result is applied straight away and shown as a report.
 - Start after your first overrun town. Arrive every 7–12 minutes (also resolved when you reopen the game).
 - Size: 2 + level ÷ 2.5 (max 6). Stronger with level and with total town rebuilds.
+- **Defenders (v41):** the `squadCap()` zombies with the highest `defPower` (`defenders()`), which is plain power except that a fireproof zombie counts `DEF_FIRE` (1.4) times. Measured in mob fights, one Bogsoak (power 30) holds the line about as well as a Night Count (power 43): with a level-10 home horde the last slot gives 58% (Bogsoak) vs 59% (Night Count) vs 50% (Mossback), and two Bogsoaks give 71%. At level 7 one Bogsoak gives 67% (Wrapster 57%), two give 89%. Raids still pick by plain power (`strongest()`).
 - Mob townsfolk hit with `MOB_ATK` (0.7) of their base attack and have the 50% health boost (v37).
 - **Fire (v40):** mob townsfolk carry torches (`mobForce()` tags each one `'torch'`, so `makeFoe` sets `u.torch`; dogs and Guard Dogs just bite, and town raids never have it). Every hit that leaves a zombie standing sets it on fire (`burn = BURN_TURNS`, 2). At the start of each of its turns a burning zombie takes `BURN` (8%) of its max health, at least 1, before it acts; if that drops it, it loses the turn. Another hit relights the fire (back to 2 turns; it doesn't stack). Steps: the hit carries `ign`, and a `'burn'` step carries `left` (turns of fire still to come). Playback puts a 2-frame `flame` on the zombie, sparks when it burns, and puts it out when the fire ends, the zombie falls or the fight is skipped.
 - **Burned for good (v40):** defenders who fall to a mob crawl back only `MOB_CRAWL` (1 in 10) of the time, against `CRAWL_HOME` (1 in 5) after a raid. `settleLosses(mine, crawl)` takes the chance.

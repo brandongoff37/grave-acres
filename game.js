@@ -18,6 +18,7 @@ const SEEDS = [
   {id:'brute',  type:'zom', name:'Lugnut',      cost:90,  time:150, atk:5,  hp:30, xp:14, lvl:4, sell:35, ab:{wallbreak:.07}, abName:'Wallbreaker', abTxt:'Slams the town wall every turn while it stands, and hurts himself each time. One Lugnut can\'t break it alone; two or more in the same round can'},
   {id:'moss',   type:'zom', name:'Mossback',    cost:110, time:180, atk:5,  hp:34, xp:16, lvl:5, sell:45, ab:{regen:3},     abName:'Photosynthesis', abTxt:'The moss on its back turns light into food: heals 3 health at the start of each turn'},
   {id:'mummy',  type:'zom', name:'Wrapster',    cost:140, time:220, atk:7,  hp:24, xp:20, lvl:6, sell:55, ab:{stun:.3},     abName:'Wrap',   abTxt:'30% chance to wrap up its target so it loses a turn'},
+  {id:'bog',    type:'zom', name:'Bogsoak',     cost:170, time:260, atk:6,  hp:36, xp:24, lvl:7, sell:70, ab:{fireproof:1,douse:1}, abName:'Waterlogged', abTxt:'Soaked through with bog water, and wet things can\'t burn until the water boils away: torches can\'t set it on fire, and each turn it sloshes water on a burning squadmate to put the fire out'},
   {id:'vamp',   type:'zom', name:'Night Count', cost:220, time:320, atk:11, hp:28, xp:30, lvl:8, sell:90, ab:{drain:.5},    abName:'Drain',  abTxt:'Heals half the damage it deals'},
   {id:'spore',  type:'zom', name:'Sporeling',   cost:240, time:340, atk:12, hp:28, xp:34, lvl:9, sell:100,ab:{splash:.5},   abName:'Spores', abTxt:'Like a real body-snatching fungus, its spores drift: each hit also lands half damage on a second townsperson'},
 ];
@@ -803,6 +804,12 @@ function unitPower(atk,hp,ab){ab=ab||{};return atk*2*(1+(ab.quick||0))*(1+(ab.cr
 const zPower = z => {const s=zStats(z);return unitPower(s.atk,s.hp,s.ab)};
 const power = list => list.reduce((a,z)=>a+zPower(z),0);
 const strongest = n => [...S.horde].sort((a,b)=>zPower(b)-zPower(a)).slice(0,n);
+// Home defenders against a torch mob (v41): fireproof zombies count as DEF_FIRE times stronger, because fire can't touch
+// them and they put it out on the others (a Bogsoak holds the line about as well as a Night Count does)
+const DEF_FIRE = 1.4;
+const defPower = z => zPower(z)*((seed(z.s).ab||{}).fireproof?DEF_FIRE:1);
+const defenders = n => [...S.horde].sort((a,b)=>defPower(b)-defPower(a)).slice(0,n);
+const bogNote = () => S.level>=seed('bog').lvl?' Bogsoaks count extra here, since fire can\'t touch them.':'';
 function renderHorde(){
   $('hordeInfo').innerHTML='Horde: <b style="color:var(--ink)">'+S.horde.length+' / '+hordeCap()+'</b> · Raid squad: up to <b style="color:var(--ink)">'+squadCap()+'</b><br>Tap a zombie to see its powers or release it for coins. Glowing ones are mutants.';
   const sorted=[...S.horde].sort((a,b)=>zPower(b)-zPower(a));
@@ -862,6 +869,8 @@ function simulate(mine,foes,wallMax){
       if(wall&&!wall.up&&a.side==='m'&&!a.thru&&wall.used<wall.holes.length){const h=wall.used++;a.thru=true;rec(a,null,a.name+' squeezes through a hole in the wall','cross',{hole:h})}
       const ab=a.ab;
       if(ab.regen&&a.hp<a.max){const h=Math.min(ab.regen,a.max-a.hp);a.hp+=h;rec(a,a,a.name+' soaks up the light and heals '+h,'heal')}   // Photosynthesis, then it still attacks
+      if(ab.douse){const hot=us.filter(u=>alive(u)&&u.burn>0&&u!==a).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];   // Waterlogged: puts out the worst-off burning squadmate, then still attacks
+        if(hot){hot.burn=0;rec(a,hot,a.name+' sloshes swamp water on '+hot.name+' and puts the fire out','douse')}}
       if(ab.heal){const hurt=us.filter(u=>alive(u)&&u.hp<u.max*.6).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];
         if(hurt&&Math.random()<.6){const h=Math.min(ab.heal,hurt.max-hurt.hp);hurt.hp+=h;rec(a,hurt,a.name+' heals '+hurt.name+' for '+h,'heal');continue}}
       const swings=1+(ab.quick&&Math.random()<ab.quick?1:0);
@@ -879,9 +888,9 @@ function simulate(mine,foes,wallMax){
           let txt=a.name+(s?' strikes again —':' hits')+' '+t.name+' for '+dmg+(walled?(wall.up?' over the wall':' from behind the wall'):'')+(crit?' (critical!)':'');
           if(ab.drain){const h=Math.min(Math.ceil(dmg*ab.drain),a.max-a.hp);if(h>0){a.hp+=h;txt+=', drains '+h}}
           if(ab.stun&&t.hp>0&&Math.random()<ab.stun){t.stunned=true;txt+=' and wraps them up'}
-          let ign=false;if(a.torch&&t.side==='m'&&t.hp>0){if(!t.burn)txt+=' and sets them on fire';t.burn=BURN_TURNS;ign=true}
+          let ign=false,fizz=false;if(a.torch&&t.side==='m'&&t.hp>0){if(t.ab.fireproof){txt+=' (too soggy to burn)';fizz=true}else{if(!t.burn)txt+=' and sets them on fire';t.burn=BURN_TURNS;ign=true}}
           if(t.hp<=0)txt+=' — down!';
-          rec(a,t,txt,'hit',ign?{ign:1}:null);
+          rec(a,t,txt,'hit',ign?{ign:1}:fizz?{fizz:1}:null);
           if(ab.splash){const near=them.filter(u=>alive(u)&&u!==t);if(near.length){const o=pick(near);const sd=Math.max(1,Math.round(dmg*ab.splash)-(o.ab.armor||0));o.hp-=sd;   // (dmg is already halved if the wall stands)
             rec(a,o,'Spores drift onto '+o.name+' for '+sd+(o.hp<=0?' — down!':''),'splash');
             if(o.hp<=0&&o.ab.rally){const os=o.side==='m'?mine:foes;os.filter(alive).forEach(u=>u.atk+=o.ab.rally);if(os.some(alive))rec(o,null,'The '+o.name+"'s rallying cry gives the others +"+o.ab.rally+' attack!','info')}}}
@@ -980,7 +989,7 @@ const stepTime = () => Math.round(FIGHT_STEP/(S.speed||1));
 let battleSkip=null;
 // How each fighter attacks: how it gets there (move) and what the hit looks like (fx)
 const MOVES = {
-  shamb:{move:'lurch',fx:'claw'}, moss:{move:'lurch',fx:'slam'}, spore:{move:'glide',fx:'claw2'}, sprint:{move:'dash',fx:'claw2'}, brute:{move:'leap',fx:'slam'}, mummy:{move:'lurch',fx:'whip'}, vamp:{move:'glide',fx:'bite'},
+  shamb:{move:'lurch',fx:'claw'}, moss:{move:'lurch',fx:'slam'}, spore:{move:'glide',fx:'claw2'}, sprint:{move:'dash',fx:'claw2'}, brute:{move:'leap',fx:'slam'}, mummy:{move:'lurch',fx:'whip'}, bog:{move:'lurch',fx:'splat'}, vamp:{move:'glide',fx:'bite'},
   farmer:{move:'run',fx:'stab'}, farmhand:{move:'run',fx:'shove'}, dog:{move:'pounce',fx:'bite'}, constable:{move:'run',fx:'bonk'}, sheriff:{move:'shoot',fx:'pebble'},
   guard:{move:'run',fx:'stab'}, knight:{move:'run',fx:'sword'}, wizard:{move:'shoot',fx:'zap'}, robot:{move:'spin',fx:'sword'},
 };
@@ -1115,7 +1124,9 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     if(!anim)return;const m=MOVES[u.k]||{fx:'claw'};
     const ra=A.getBoundingClientRect(),rt=T.getBoundingClientRect(),vx=rt.left-ra.left,vy=rt.top-ra.top,len=Math.hypot(vx,vy)||1,kx=vx/len*(crit?20:11),ky=vy/len*(crit?20:11),flip=vx<0;
     const [x,y,w]=at(T);
-    slash(T,m.fx==='bite'?'claw':m.fx==='claw2'?'claw2':m.fx,flip,crit);
+    if(m.fx==='splat'){const r=document.createElement('span');r.className='ring wet';T.appendChild(r);setTimeout(()=>r.remove(),520);   // a wet slap: a splash of swamp water instead of claw marks
+      burst(x,y,{n:crit?14:10,colors:['#8fd0ff','#d8f2ff','#4f8ab0'],spread:crit?46:32,size:6,dur:560,grav:34,up:8})}
+    else slash(T,m.fx==='bite'?'claw':m.fx==='claw2'?'claw2':m.fx,flip,crit);
     if(m.fx==='slam'){const r=document.createElement('span');r.className='ring big';T.appendChild(r);setTimeout(()=>r.remove(),520);dust(T,8);shake(crit)}
     if(m.fx==='bonk')burst(x,y-w*.4,{n:5,colors:['#ffe58a'],spread:24,size:6,dur:500,up:8});
     burst(x,y,{n:crit?14:8,colors:t.side==='m'?['#9be886','#c9f2b8','#fff']:['#fff','#ffe58a','#ffb56a'],spread:crit?52:34,size:crit?8:6,dur:crit?650:480});
@@ -1160,10 +1171,16 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     const A=st.a&&els[st.a[0]][st.a[1]],T=st.t&&els[st.t[0]][st.t[1]],crit=/critical/.test(st.text);
     const au=st.a&&list(st.a[0])[st.a[1]],tu=st.t&&list(st.t[0])[st.t[1]];
     if(st.ign&&T)setTimeout(()=>{if(!over)ignite(T,true)},d*.55);   // a torch mob's hit sets the zombie on fire
+    if(st.fizz&&T)setTimeout(()=>{if(over)return;const r=at(T);burst(r[0],r[1]-r[2]*.2,{n:7,colors:['#e8eef4','#b9c6d2','#ffffff'],spread:20,size:7,dur:700,grav:-50,up:24,cls:'soft'});pop(T,'Fizz!','txt')},d*.55);   // too soggy to burn: just steam
     if(st.kind==='burn'&&A){   // a burning zombie takes its fire damage at the start of its turn
       if(anim){const r=at(A);burst(r[0],r[1]-r[2]*.1,{n:8,colors:['#ffc23a','#f0602a','#fff4c2'],spread:26,size:6,dur:620,grav:-60,up:30,cls:'soft'})}
       A_(body(A),[{transform:'none'},{transform:'translateX(-2px)'},{transform:'translateX(2px)'},{transform:'none'}],{duration:d*.5,easing:'ease-in-out'});
       timer=setTimeout(()=>{if(over)return;apply(st.hp,false);if(!st.left)ignite(A,false);timer=setTimeout(step,d*.45)},d*.35);
+    }else if(st.kind==='douse'&&A&&T){   // a Bogsoak sloshes swamp water over a burning squadmate
+      A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,18px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:d*.6,easing:'ease-out'});
+      shot(A,T,'water',d*.45);
+      timer=setTimeout(()=>{if(over)return;const r=at(T);burst(r[0],r[1],{n:10,colors:['#8fd0ff','#d8f2ff','#4f8ab0'],spread:30,size:6,dur:560,grav:34,up:6});
+        ignite(T,false);pop(T,'Doused!','txt');apply(st.hp,false);timer=setTimeout(step,d*.5)},d*.45);
     }else if(st.kind==='hit'&&A&&T){
       const dur=d*1.05,down=st.hp[st.t[0]==='m'?0:1][st.t[1]]<=0;
       attack(A,T,au,dur);
@@ -1280,7 +1297,7 @@ function mobRow(){
   if(!mobUnlocked())return '';
   if(!S.nextMob)scheduleMob();
   const left=(S.nextMob-Date.now())/1000;
-  return '<div class="row" style="background:#4a1f2466"><div class="em">'+art('torch')+'</div><div class="info"><b>Torch mob</b>The towns you raid will send angry mobs to your graveyard. Your strongest '+squadCap()+' zombies defend. Their torches set zombies on fire, and few who fall crawl back. Lose, and the mob wrecks graves (you pay to repair them) and steals coins.<br>Next mob in about <b style="color:var(--ink)">'+fmt(left)+'</b></div></div>';
+  return '<div class="row" style="background:#4a1f2466"><div class="em">'+art('torch')+'</div><div class="info"><b>Torch mob</b>The towns you raid will send angry mobs to your graveyard. Your best '+squadCap()+' defenders stand guard.'+bogNote()+' Their torches set zombies on fire, and few who fall crawl back. Lose, and the mob wrecks graves (you pay to repair them) and steals coins.<br>Next mob in about <b style="color:var(--ink)">'+fmt(left)+'</b></div></div>';
 }
 function mobTick(){
   if(!mobUnlocked()){$('mobBanner').style.display='none';$('nbRaid').hidden=true;return}
@@ -1288,7 +1305,7 @@ function mobTick(){
   const left=(S.nextMob-Date.now())/1000;
   const soon=left<180;
   $('mobBanner').style.display=soon?'flex':'none';$('nbRaid').hidden=!soon;
-  if(soon)$('mobTxt').innerHTML='<b style="color:#fff">A torch mob is coming in '+clock(left)+'!</b><span class="more"><br>Your strongest '+squadCap()+' zombies will defend. Defenders: power '+Math.round(power(strongest(squadCap())))+'.</span>';
+  if(soon)$('mobTxt').innerHTML='<b style="color:#fff">A torch mob is coming in '+clock(left)+'!</b><span class="more"><br>Your best '+squadCap()+' defenders will stand guard. Defenders: power '+Math.round(power(defenders(squadCap())))+'.'+bogNote()+'</span>';
   if(left>0||!started)return;
   // The mob waits while a battle, a result card or a pop-up is on screen. If it turned up while you were
   // playing and had to wait, it is still fought on screen, not handed over as an "away" report.
@@ -1301,7 +1318,7 @@ let mobWaited=false;
 let afterBattle=null;
 function resolveMob(away){
   const force=mobForce();
-  const def=strongest(squadCap());
+  const def=defenders(squadCap());
   const mine=def.map(makeZ),foes=force.map((f,i)=>makeFoe(f,i,f[3]));
   const res=def.length?simulate(mine,foes):{win:false,steps:[]};
   const settle=()=>{
@@ -1407,7 +1424,8 @@ function howtoHTML(){
     '<p>Zombies who fall in a raid are lost, though 1 in '+Math.round(1/CRAWL_HOME)+' crawls home. Overrunning a town unlocks the next one. Beaten towns rebuild a little stronger each time and pay a bit less. During a fight, tap Speed for ×2 or ×4, or skip straight to the result. To skip every fight, change <b>Fights</b> in the gear menu.</p>')+
   sec('torch','Torch mobs',
     '<p>Once you overrun your first town, angry townsfolk come for your graveyard every 7 to 12 minutes, even while the game is closed. A warning shows when one is on the way. Your strongest zombies defend automatically.</p>'+
-    '<p><b>They bring fire.</b> Every hit from a torch sets the zombie on fire: it burns for '+Math.round(BURN*100)+'% of its health at the start of each of its next '+BURN_TURNS+' turns, and another hit lights it again. Zombies who fall to a mob are burned, so only 1 in '+Math.round(1/MOB_CRAWL)+' crawls back. Send your toughest zombies, and keep the horde big enough to take the losses.</p>'+
+    '<p><b>They bring fire.</b> Every hit from a torch sets the zombie on fire: it burns for '+Math.round(BURN*100)+'% of its health at the start of each of its next '+BURN_TURNS+' turns, and another hit lights it again. Zombies who fall to a mob are burned, so only 1 in '+Math.round(1/MOB_CRAWL)+' crawls back. Keep the horde big enough to take the losses.</p>'+
+    '<p><b>Fight fire with water.</b> From level '+seed('bog').lvl+' you can grow <b>Bogsoaks</b>. They\'re soaked through, so torches can\'t light them, and at the start of each turn a Bogsoak puts out the fire on one burning squadmate. When your graveyard picks its defenders, a Bogsoak counts as '+Math.round((DEF_FIRE-1)*100)+'% stronger than it would in a raid.</p>'+
     '<p><b>Win:</b> coins, bones and XP. <b>Lose:</b> they steal 15% of your coins and <b>wreck graves</b>: 1 for a small mob, up to 4 for the biggest. A wrecked grave loses whatever was growing in it and can\'t be planted until you tap it and pay to repair it ('+RUIN_COST()+' coins each at your level). Ghost Peppers are too hot to touch, and a big, healthy horde is the best defense.</p>')+
   sec('stall','The Market and every day',
     '<p>Buy soil feeds one at a time or in packs of '+PACK+' ('+Math.round((1-PACK_OFF)*100)+'% off). One feed is on sale each day ('+Math.round((1-DEAL_OFF)*100)+'% off). <b>Crop upgrades</b> make a crop sell for more (Yield) or grow faster (Speed), up to 3 times each.</p>'+

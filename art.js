@@ -503,7 +503,34 @@ function sporeling(g,f,back){const p=pose(f),SK='#bdbb8e',b=p.b;feetShadow(g);le
   else g.px([[19,15+b],[28,18+b],[22,20+b]],'#d8a46a');
   const puff=f==='atk'?[[6,8],[10,4],[40,6],[44,12],[36,2],[4,16]]:[[[5,10],[42,8],[38,2]],[[6,7],[43,11],[40,4]],[[4,12],[41,6],[37,3]],[[6,9],[44,9],[39,1]]][f]||[];
   g.px(puff,'#f3d38a',3);g.finish()}
-const zombies={shamb:shambler,sprint:dasher,brute:lugnut,moss:mossback,mummy:wrapster,vamp:nightCount,spore:sporeling};
+// Bogsoak (v41): a waterlogged swamp zombie, soaked right through. Murky blue-green skin, a sodden sackcloth smock,
+// pond weed hanging off its arms, a lily pad for a hat with a little frog riding on it, and a puddle at its feet.
+// The drips are drawn into the frames: each one falls a little further every frame until it hits the puddle.
+function bogsoak(g,f,back){const p=pose(f),SK='#7fa79a',SM='#5c6b3e',WEED='#3f7a3a',PAD='#4f9a44',FROG='#a6dc5a',WET='#8fd0ff',b=p.b,k=f==='atk'?1:f;
+  g.shadow(24,45,15,3.4);g.ball(24,45,13,2.2,'#2f6378',{fx:1|2});                       // the puddle it stands in
+  const rip=[[10,45],[38,45]][0];g.px([[rip[0]-(k%2),45],[38+(k%2),45],[13,46],[35,44]],'#5fa6c4',3);
+  legs(g,'#4a5a48','#2e3a30');torso(g,b,SM,{w:2});
+  g.px([[14,36],[17,37],[21,36],[26,37],[31,36],[34,37]],dk(SM,.35));                      // a ragged, sodden hem
+  g.px(back?[[19,28+b],[20,30+b],[29,29+b],[28,32+b]]:[[17,29+b],[18,31+b],[30,28+b],[31,31+b]],dk(SM,.3));   // wet streaks
+  armsOut(g,p,SM,SK);
+  // pond weed hanging off both arms (it swings with them)
+  const ay=24+b+(p.atk?-7:p.s),ay2=ay+(p.atk?0:-2*p.s);
+  g.px([[8,ay+5],[8,ay+6],[9,ay+7],[8,ay+8],[12,ay+5],[12,ay+6],[13,ay+7]],WEED,2);
+  g.px([[36,ay2+5],[37,ay2+6],[37,ay2+7],[40,ay2+5],[40,ay2+6],[39,ay2+7],[40,ay2+8]],WEED,2);
+  head(g,p,SK,{y:16,r:10});
+  if(back){backHead(g,p,dk(SK,.15),{y:15});g.px([[19,18+b],[20,20+b],[21,22+b],[27,19+b],[28,21+b],[24,23+b]],WEED,2)}   // weed stuck to the back of its head
+  else{g.px([[16,11+b],[17,12+b],[31,12+b],[32,11+b]],WEED,2);                            // weed plastered to its brow
+    g.eye(18,15+b,{tall:true});g.eye(28,16+b);g.px([[17,18+b],[28,19+b]],dk(SK,.35));    // droopy, bag-eyed
+    if(p.atk)mouthOpen(g,19,20+b,10);else{g.rect(21,21+b,6,2,'#2a1424',{fx:1});g.px([[22,21+b]],'#ffffff')}}
+  // the lily pad hat (with its notch) and the frog riding on it
+  g.ball(24,7+b,11,2.8,PAD,{bias:.05});g.px([[24,5+b],[25,6+b],[25,7+b],[26,8+b]],dk(PAD,.45),1);
+  const fy=k===2?-1:0;g.ball(30,4+b+fy,3,2.2,FROG);g.px([[29,2+b+fy],[31,2+b+fy]],'#ffffff',3);g.px([[29,3+b+fy],[31,3+b+fy]],INK,3);
+  // drips: off the left hand, the right hand and the chin, each a few frames apart
+  const drop=(x,y0,t)=>{const y=y0+t*4;if(y<44)g.px([[x,y],[x,y+1]],WET,3);else g.px([[x-1,44],[x+1,44]],WET,3)};
+  const t=f==='atk'?0:f;drop(5,ay+5,t);drop(43,ay2+5,(t+2)%4);if(!back)drop(24,23+b,(t+1)%4);
+  g.px([[20,9+b],[28,10+b],[14,30+b],[33,27+b]],'#d8f2ff',3);                                // wet shine
+  g.finish()}
+const zombies={shamb:shambler,sprint:dasher,brute:lugnut,moss:mossback,mummy:wrapster,vamp:nightCount,spore:sporeling,bog:bogsoak};
 for(const [k,fn] of Object.entries(zombies)){def(k,48,(g,f)=>fn(g,f,false),4,48,{atk:true});def(k+'_b',48,(g,f)=>fn(g,f,true),4,48,{atk:true})}
 
 // ---------- Townsfolk (they face you; in a fight they stand at the top) ----------
@@ -576,6 +603,11 @@ def('vamp_g',40,g=>{g.shadow(20,35,15,4);g.ball(20,31,15,5,SOIL,{bias:-.1});g.po
   g.poly([[10,21],[30,15],[33,18],[13,25]],'#7a4a2a',{L:.85});g.poly([[13,24],[31,19],[32,21],[14,26]],'#141020',{fx:1});g.px([[17,24],[22,22]],'#e0202a');g.px([[19,17],[20,17],[21,16],[20,18]],'#ffcf4a');g.finish()});
 def('spore_g',40,g=>{zm(g);const cap=(x,y,r)=>{g.cyl(x-1,y+1,3,31-y,'#e8dcc4');g.ball(x,y,r,r*.6,'#e8803a')};cap(11,20,4.4);cap(20,13,5.4);cap(29,22,3.6);
   g.ball(18,30,5,2.4,'#bdbb8e');g.eye(17,29,{size:1});g.px([[5,12],[34,9],[27,5],[9,7]],'#f3d38a',3);g.finish()});
+// Bogsoak rising: the lily pad and frog come up first, out of a muddy puddle full of bubbles
+def('bog_g',40,g=>{zm(g);g.ball(20,32,11,2.2,'#2f6378',{fx:1|2});g.ball(20,25,8,6,'#7fa79a');g.eye(16,25,{size:1});g.eye(23,26,{size:1});
+  g.px([[13,22],[14,23],[26,22],[27,23]],'#3f7a3a',2);g.ball(20,19,10,2.6,'#4f9a44',{bias:.05});g.px([[20,17],[21,18],[22,19]],dk('#4f9a44',.45),1);
+  g.ball(26,16,3,2.2,'#a6dc5a');g.px([[25,14],[27,14]],'#ffffff',3);g.px([[25,15],[27,15]],INK,3);
+  g.px([[9,29],[8,26],[31,28],[33,24],[30,30],[11,31]],'#8fd0ff',3);g.px([[8,25],[33,23]],'#d8f2ff',3);g.finish()});
 
 // ================= Title logo and app icon =================
 // The logo in chunky pixel letters (each letter 5×7, every dot drawn 2×2): one flat color with a single solid
