@@ -37,6 +37,26 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .ic.f8 image.pf1{animation-delay:calc(var(--beat8,3.6s) * -.875)}.ic.f8 image.pf2{animation-delay:calc(var(--beat8,3.6s) * -.75)}.ic.f8 image.pf3{animation-delay:calc(var(--beat8,3.6s) * -.625)}
 .ic.f8 image.pf4{animation-delay:calc(var(--beat8,3.6s) * -.5)}.ic.f8 image.pf5{animation-delay:calc(var(--beat8,3.6s) * -.375)}.ic.f8 image.pf6{animation-delay:calc(var(--beat8,3.6s) * -.25)}.ic.f8 image.pf7{animation-delay:calc(var(--beat8,3.6s) * -.125)}
 @keyframes px8{0%{visibility:visible}12.5%{visibility:hidden}100%{visibility:hidden}}
+/* v43: zombies (.fz) have 8 drawn frames played on a 16-step loop: breathing with their arms down (frames 0-3) about
+   two and a half times, then a reach for the townsfolk (4 arms rising, 5 and 6 reaching and grasping, twice, 7 lowering).
+   --zbeat is the whole loop. --off shifts each zombie or townsperson along its loop, so neighbors never move together. */
+.ic.fz image:not(.pfa){animation:fz0 var(--zbeat,7.2s) steps(1,end) var(--off,0s) infinite}
+.ic.fz image.pf1{animation-name:fz1}.ic.fz image.pf2{animation-name:fz2}.ic.fz image.pf3{animation-name:fz3}.ic.fz image.pf4{animation-name:fz4}.ic.fz image.pf5{animation-name:fz5}.ic.fz image.pf6{animation-name:fz6}.ic.fz image.pf7{animation-name:fz7}
+@keyframes fz0{0%{visibility:visible}6.25%{visibility:hidden}25%{visibility:visible}31.25%{visibility:hidden}50%{visibility:visible}56.25%{visibility:hidden}100%{visibility:hidden}}
+@keyframes fz1{0%{visibility:hidden}6.25%{visibility:visible}12.5%{visibility:hidden}31.25%{visibility:visible}37.5%{visibility:hidden}56.25%{visibility:visible}62.5%{visibility:hidden}100%{visibility:hidden}}
+@keyframes fz2{0%{visibility:hidden}12.5%{visibility:visible}18.75%{visibility:hidden}37.5%{visibility:visible}43.75%{visibility:hidden}100%{visibility:hidden}}
+@keyframes fz3{0%{visibility:hidden}18.75%{visibility:visible}25%{visibility:hidden}43.75%{visibility:visible}50%{visibility:hidden}100%{visibility:hidden}}
+@keyframes fz4{0%{visibility:hidden}62.5%{visibility:visible}68.75%{visibility:hidden}100%{visibility:hidden}}
+@keyframes fz5{0%{visibility:hidden}68.75%{visibility:visible}75%{visibility:hidden}81.25%{visibility:visible}87.5%{visibility:hidden}100%{visibility:hidden}}
+@keyframes fz6{0%{visibility:hidden}75%{visibility:visible}81.25%{visibility:hidden}87.5%{visibility:visible}93.75%{visibility:hidden}100%{visibility:hidden}}
+@keyframes fz7{0%{visibility:hidden}93.75%{visibility:visible}100%{visibility:hidden}}
+:is(.u,.zcard,.row,.s,.plot):nth-child(5n+2){--off:-2.9s}:is(.u,.zcard,.row,.s,.plot):nth-child(5n+3){--off:-5.3s}
+:is(.u,.zcard,.row,.s,.plot):nth-child(5n+4){--off:-1.3s}:is(.u,.zcard,.row,.s,.plot):nth-child(5n){--off:-4.1s}
+:is(.u,.zcard,.row,.s,.plot):nth-child(2n){--zbeat:7.9s;--beat8c:3.9s}
+/* townsfolk breathe on an 8-frame loop (.f8 with .ch): a little quicker than the tree's sway, and offset the same way */
+.ic.f8.ch{--beat8:var(--beat8c,3.6s)}
+.ic.f8.ch image:not(.pfa){animation-delay:calc(var(--beat8) * var(--k,0) + var(--off,0s))}
+.ic.f8.ch image.pf1{--k:-.875}.ic.f8.ch image.pf2{--k:-.75}.ic.f8.ch image.pf3{--k:-.625}.ic.f8.ch image.pf4{--k:-.5}.ic.f8.ch image.pf5{--k:-.375}.ic.f8.ch image.pf6{--k:-.25}.ic.f8.ch image.pf7{--k:-.125}
 .ic .pfa{visibility:hidden!important;animation:none!important}
 .atk .ic image{visibility:hidden!important;animation:none!important}.atk .ic .pfa{visibility:visible!important}
 @media (prefers-reduced-motion:reduce){.ic image{animation:none!important}.ic .pf0{visibility:visible}}
@@ -843,7 +863,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=42"></script>
-<script src="game.js?v=42"></script>
+<script src="art.js?v=43"></script>
+<script src="game.js?v=43"></script>
 </body>
 </html>

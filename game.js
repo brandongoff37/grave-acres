@@ -1668,5 +1668,9 @@ function greet(){
 }
 let lastReady=-1;
 newDay();refresh();showTitle();
+// v43: characters have 8 frames each now, so drawing them all at once the first time a fight or the Horde opens could
+// stutter on a phone. Draw them a few at a time while the phone is idle on the title screen instead.
+(()=>{const keys=[...SEEDS.filter(s=>s.type==='zom').flatMap(s=>[s.id,s.id+'_b']),...Object.keys(FOES)],idle=window.requestIdleCallback||(f=>setTimeout(f,60));
+  const next=()=>{const k=keys.shift();if(!k)return;try{art(k)}catch(e){}idle(next)};idle(next)})();
 
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}

@@ -441,164 +441,221 @@ def('hand',40,(g,f)=>{const Z='#8fcf6f',CR='#5f9a4c',NAIL='#e6efc0',c=f===1;
   g.finish()},2);
 
 // ================= Characters (48×48, seen from slightly above) =================
-// Each character has a 4-frame idle loop (breathing and swaying), an attack pose ('atk'), and zombies
-// also have a back view (key + '_b'): in a fight they stand at the bottom, facing the town.
-const pose=f=>f==='atk'?{b:-1,s:0,atk:1}:{b:[0,1,1,0][f]||0,s:[0,1,0,-1][f]||0,atk:0};
-const feetShadow=g=>g.shadow(24,45,12,3);
-const legs=(g,pants,shoes,o={})=>{const L=o.L||[18,25],h=o.h||8;g.cyl(L[0],37+8-h-2,6,h,pants);g.cyl(L[1],37+8-h-2,6,h,pants);if(shoes){g.ball(L[0]+3,44,4.5,2,shoes);g.ball(L[1]+4,44,4.5,2,shoes)}};
-const torso=(g,b,col,o={})=>{const w=o.w||0;g.poly([[14-w,24+b],[34+w,24+b],[35+w,37],[13-w,37]],col,{round:true})};
-// arms hanging at the sides (sway with the idle loop); hand=false hides a hand that holds something
-const armsDown=(g,p,sleeve,skin,o={})=>{const y=25+p.b;g.cyl(9-(o.w||0),y+p.s,5,10,sleeve);if(o.L!==false)g.ball(11.5-(o.w||0),y+11+p.s,3,2.6,skin);g.cyl(34+(o.w||0),y-p.s,5,10,sleeve);if(o.R!==false)g.ball(36.5+(o.w||0),y+11-p.s,3,2.6,skin)};
-// zombie arms stretched forward (seen from the front they stick out to the sides); up high when striking
-const armsOut=(g,p,sleeve,skin)=>{const y=24+p.b+(p.atk?-7:p.s);g.cylH(4,y,11,5,sleeve);g.ball(5,y+2.5,3.2,3,skin);g.cylH(33,y+(p.atk?0:-2*p.s),11,5,sleeve);g.ball(43,y+2.5+(p.atk?0:-2*p.s),3.2,3,skin)};
-const head=(g,p,skin,o={})=>{g.ball(24,(o.y||15)+p.b,o.r||10.5,o.ry||(o.r?o.r-.8:9.8),skin)};
-const backHead=(g,p,col,o={})=>{g.ball(24,(o.y||14)+p.b,o.r||9,(o.r||9)*.8,col,{bias:-.1})};
-const mouthOpen=(g,x,y,w=8)=>{g.rect(x,y,w,3,'#3a1424',{fx:1});g.px([[x+1,y],[x+w-2,y]],'#ffffff')};
+// v43: slimmer, more defined bodies. Every character is built from parts that are lit and outlined on their own: a head
+// on a neck, a torso that narrows at the waist, arms in two pieces (upper arm and forearm, so the elbow shows) with a hand,
+// and legs with knees and shoes. Zombies have 8 idle frames: 4 of breathing with their arms hanging at their sides, then
+// 4 where they reach out for the townsfolk and lower their arms again (the "fz" flipbook in index.html plays the
+// breathing a few times between reaches). Townsfolk have 8 idle frames too: breathing, a blink, their tools swaying.
+// Every character also has an attack pose ('atk'); zombies have a back view (key + '_b'): in a fight they stand at the
+// bottom, facing the town. No zombie ever holds its arms straight out to the sides.
+const pose=f=>f==='atk'?{b:-1,s:0,atk:1}:{b:[0,1,1,0][f]||0,s:[0,1,0,-1][f]||0,atk:0};   // (kept for older drawings)
+const feetShadow=g=>g.shadow(24,45,11,2.8);
+// a capsule (an arm, a leg, a staff) lit like a cylinder at any angle
+G.limb=function(x0,y0,x1,y1,w,c,o){o=opt(o);const p=o.part??this.next(),r=w/2,dx=x1-x0,dy=y1-y0,len2=dx*dx+dy*dy||1e-6;
+  for(let y=Math.floor(Math.min(y0,y1)-r);y<=Math.ceil(Math.max(y0,y1)+r);y++)for(let x=Math.floor(Math.min(x0,x1)-r);x<=Math.ceil(Math.max(x0,x1)+r);x++){
+    const px=x+.5,py=y+.5;let t=((px-x0)*dx+(py-y0)*dy)/len2;t=Math.max(0,Math.min(1,t));const qx=px-(x0+dx*t),qy=py-(y0+dy*t),d=Math.hypot(qx,qy)/r;if(d>1)continue;
+    this.put(x,y,c,Math.min(1,lit(qx/r,qy/r*.7-.2,Math.sqrt(Math.max(0,1-d*d)))+(o.bias||0)),o.fx||0,p)}return this};
+// zombie frames: 0-3 breathing (arms hanging, swaying a little), 4 arms rising, 5-6 reaching (6: fingers grasping), 7 lowering
+const zpose=f=>f==='atk'?{b:-1,s:0,reach:1,atk:1,claw:1,jaw:1}:
+  ([{b:0,s:0,reach:0},{b:1,s:1,reach:0},{b:1,s:0,reach:0,jaw:1},{b:0,s:-1,reach:0},
+    {b:0,s:0,reach:.5},{b:-1,s:0,reach:1,jaw:1},{b:-1,s:1,reach:1,claw:1,jaw:1},{b:0,s:0,reach:.5}][f]||{b:0,s:0,reach:0});
+// townsfolk frames: breathing in and out over 8 frames, the head following a frame behind, a blink, tools swaying
+const tpose=f=>f==='atk'?{b:-1,hb:-1,s:0,atk:1}:{b:[0,0,1,1,1,1,0,0][f]||0,hb:[0,0,0,1,1,1,1,0][f]||0,s:[0,1,1,0,0,-1,-1,0][f]||0,blink:f===5,f};
+const mirror=pts=>pts.map(([x,y])=>[48-x,y]);
+const shiftY=(pts,d)=>pts.map(([x,y])=>[x,y+d]);
+function legs2(g,pants,shoes,o={}){const L=o.L||[21,27],top=o.top||34,st=o.step||[0,0],w=o.w||3.6;
+  for(let i=0;i<2;i++){const x=L[i],lift=st[i];g.limb(x,top,x,42.5-lift,w,pants);g.px([[x+(i?0:-1),39-lift]],dk(pants,.38));   // a knee crease
+    if(shoes)g.ball(x+(i?.7:-.7),44.2-lift,2.9,1.6,shoes)}}
+function torso2(g,b,col,o={}){const w=o.w||0,t=21+b;
+  g.poly([[17.5-w,t],[30.5+w,t],[32+w,t+2.5],[30.5+w*.6,t+8],[30.2+w*.5,35],[17.8-w*.5,35],[17.5-w*.6,t+8],[16-w,t+2.5]],col,{round:true})}
+const neck2=(g,b,skin)=>g.rect(22,16+b,4,6,skin,{L:.4});
+const head2=(g,b,skin,o={})=>g.ball(24+(o.dx||0),(o.y||11)+b,o.r||7.8,o.ry||7.4,skin,{bias:o.bias||0});
+const backOfHead=(g,b,skin,o={})=>g.ball(24,(o.y||10.5)+b,o.r||7,o.ry||6.2,dk(skin,.14),{bias:-.08});
+// one arm in two pieces with a hand; pts = [shoulder, elbow, hand]
+function arm2(g,pts,sleeve,skin,o={}){const [s,e,h]=pts;g.limb(s[0],s[1],e[0],e[1],o.uw||3.4,sleeve);g.limb(e[0],e[1],h[0],h[1],o.fw||3,o.bare?skin:(o.cuff||sleeve));
+  if(o.hand===false)return;const hr=o.hr||2;g.ball(h[0],h[1]+.4,hr,hr*1.05,skin);
+  const hx=Math.round(h[0]-.5),hy=Math.round(h[1]+hr-.4);
+  if(o.claw)g.px([[hx-1,hy+1],[hx,hy+2],[hx+1,hy+1]],dk(skin,.55));else if(o.fingers)g.px([[hx-1,hy+1],[hx+1,hy+1]],dk(skin,.42))}
+// zombie arms: hanging (sway), rising, reaching, attacking. From the front the arms come toward you, so the hands end up in
+// front of the chest; from behind they reach away from you, up the screen, so the hands rise beside the head.
+function zArm(p,back,side,z){const s=side?-p.s:p.s;let pts;
+  if(p.atk&&z.atkArm)pts=z.atkArm(back);
+  else if(p.atk)pts=back?[[16.5,21],[15.5,16.5],[16.8,11.5]]:[[16.5,21],[14.5,24],[17.5,24.5]];
+  else if(p.reach>=1)pts=back?[[16.5,21],[16,18.2],[16.8,15.2]]:[[16.5,21],[15,24.5],[18,27.8]];
+  else if(p.reach>0)pts=back?[[16.5,21],[15.5,20.5],[15.6,17.6]]:[[16.5,21],[15,25.8],[16.8,29.5]];
+  else pts=[[16.5,21],[15.2+s*.35,27],[15.2+s*.7,32.3]];
+  if(z.armDx)pts=pts.map(([x,y],i)=>[x-(i?z.armDx:z.armDx*.6),y]);
+  pts=shiftY(pts,p.b);return side?mirror(pts):pts}
+// the shared zombie: legs, torso, clothes, arms, neck and head, then its own face and hair
+function zombie(g,f,back,z){const p=zpose(f),b=p.b;
+  if(z.under)z.under(g,p,back);else feetShadow(g);
+  if(z.legs!==false)legs2(g,z.pants,z.shoes,Object.assign({w:z.legW},z.legOpt?z.legOpt(p,f,back):{}));
+  const behind=back&&(p.reach>0||p.atk)&&!(p.atk&&z.armsUp),arms=()=>{for(const side of [0,1])arm2(g,zArm(p,back,side,z),z.sleeve||z.shirt,z.skin,{bare:z.bare,cuff:z.cuff,claw:p.claw||p.atk,fingers:!p.claw&&!p.atk,uw:z.uw,fw:z.fw,hr:(z.hr||2)*(p.reach>=1&&!back?1.2:1)})};   // reaching toward you, the hands come closer, so they look bigger
+  if(behind)arms();   // reaching away from you: the head and shoulders hide where the arms start
+  torso2(g,b,z.shirt,{w:z.w});if(z.clothes)z.clothes(g,p,back);
+  const over=p.atk&&z.armsUp;   // fists raised over the head are drawn last, in front of it
+  if(!behind&&!over)arms();if(z.overArms)z.overArms(g,p,back);
+  neck2(g,b,z.neck||z.skin);head2(g,b,z.skin,z.head||{});
+  if(back)(z.backHead||((g,p)=>backOfHead(g,p.b,z.skin)))(g,p);else z.face(g,p);
+  if(z.top)z.top(g,p,back);if(over)arms();
+  g.finish()}
+// faces
+const socket=(g,x,y,skin)=>g.px([[x-1,y],[x+2,y],[x,y-1],[x+1,y-1]],dk(skin,.32));
+function zMouth(g,x,y,w,p,skin){if(p.atk){g.rect(x,y,w,3,'#3a1424',{fx:1});g.px([[x+1,y],[x+w-2,y],[x+2,y+2]],'#f3ecd8')}
+  else if(p.jaw){g.rect(x,y,w,2,'#3a1424',{fx:1});g.px([[x+1,y]],'#f3ecd8')}
+  else{g.rect(x,y,w,1,'#2a1424',{fx:1});g.px([[x+1,y+1]],'#f3ecd8');g.px([[x-1,y-1]],dk(skin,.3))}}
 
 // ---------- Zombies ----------
-function shambler(g,f,back){const p=pose(f),SK='#8fcf6f',SH='#7a5a3a',b=p.b;feetShadow(g);legs(g,'#4a5f8a','#3a2a20');torso(g,b,SH);
-  g.px(back?[[20,28],[21,29],[22,30],[27,32],[28,33]]:[[17,31],[18,32],[29,30],[30,31],[16,36],[31,36]],dk(SH,.45));
-  armsOut(g,p,SH,SK);head(g,p,SK);
-  if(back){backHead(g,p,dk(SK,.18));g.px([[20,9+b],[21,8+b],[28,11+b],[29,12+b],[24,20+b]],dk(SK,.5))}
-  else{g.px([[19,7+b],[20,6+b],[29,8+b]],'#5a9142');g.eye(17,15+b,{tall:true});g.eye(27,16+b);
-    if(p.atk)mouthOpen(g,19,20+b,10);else{g.px([[19,21+b],[20,21+b],[21,22+b],[22,21+b],[23,21+b],[24,22+b],[25,21+b],[26,21+b]],INK);g.px([[22,21+b]],'#ffffff')}}
-  g.finish()}
-function dasher(g,f,back){const p=pose(f),SK='#9ee0c0',R='#e0402e',b=p.b,run=f==='atk'?2:(f%2);feetShadow(g);
-  // running in place: the legs swap every frame; striking, it lunges forward
-  const fw=run===1?[26,33]:run===2?[27,32]:[18,33],bk=run===1?[18,35]:run===2?[16,36]:[26,35];
-  g.cyl(fw[0],fw[1]-6,6,7,'#c0302a');g.ball(fw[0]+3,fw[1]+2,4.5,2,'#ffffff');g.cyl(bk[0],bk[1]-6,6,6,'#c0302a');g.ball(bk[0]+3,bk[1]+1,4.5,2,'#ffffff');
-  torso(g,b,R,{w:-1});if(!back)g.rect(23,24+b,2,13,'#ffffff',{L:.8});else g.rect(17,28+b,14,2,'#ffffff',{L:.8});
-  const pump=p.atk?-6:(run?-2:2);g.cyl(9,25+b+pump,5,9,R);g.ball(11.5,35+b+pump,3,2.6,SK);g.cyl(34,25+b-pump,5,9,R);g.ball(36.5,35+b-pump,3,2.6,SK);
-  head(g,p,SK,{r:9.5});g.rect(15,9+b,18,3,'#ffcf4a',{L:.7});
-  if(back){backHead(g,p,dk(SK,.15),{r:8});g.px([[31,10+b],[32,11+b],[33,9+b],[34,10+b]],'#ffcf4a')}
-  else{g.eye(18,15+b,{tall:true});g.eye(27,15+b,{tall:true});if(p.atk)mouthOpen(g,20,21+b,8);else smile(g,22,21+b);g.px([[31,9+b],[33,8+b],[35,9+b]],'#ffcf4a')}
-  g.finish()}
-function lugnut(g,f,back){const p=pose(f),SK='#8aa0b8',C='#5a7a4a',b=p.b;g.shadow(24,45,15,3.4);legs(g,'#4a3a2a','#2a2030',{L:[16,27]});torso(g,b,C,{w:4});
-  if(!back){g.rect(18,28+b,12,9,dk(C,.2),{L:.5});g.px([[19,29+b],[28,29+b],[19,35],[28,35]],'#ffcf4a')}else g.px([[16,30+b],[17,31+b],[31,29+b],[30,30+b]],dk(C,.4));
-  // huge fists: hanging low, or both raised to smash
-  const fy=p.atk?-14:0;g.cyl(4,24+b+fy,7,11,C);g.ball(7.5,36+b+fy+p.s,5,4.4,SK);g.cyl(37,24+b+fy,7,11,C);g.ball(40.5,36+b+fy-p.s,5,4.4,SK);
-  head(g,p,SK,{r:11.5,ry:10,y:14});g.rect(16,18+b,16,4,SK,{L:.45});
-  if(back){backHead(g,p,dk(SK,.15),{r:10,y:13});g.rect(21,6+b,6,2,'#f3ecd8',{L:.8})}
-  else{g.px([[16,11+b],[17,10+b],[18,10+b],[29,10+b],[30,10+b],[31,11+b]],dk(SK,.4));g.eye(18,13+b,{size:1});g.eye(29,13+b,{size:1});g.px([[19,13+b],[30,13+b]],INK);
-    if(p.atk)mouthOpen(g,18,18+b,12);else{g.rect(18,19+b,12,2,'#2a1424',{fx:1});g.px([[19,18+b],[28,18+b]],'#ffffff')}
-    g.rect(26,4+b,6,3,'#f3ecd8',{L:.85});g.px([[28,5+b]],'#d24a3a')}
-  g.finish()}
-function mossback(g,f,back){const p=pose(f),SK='#9ab08a',CO='#7a5a3a',M='#4f9a44',b=p.b;feetShadow(g);legs(g,'#4a4030','#2a2030');torso(g,b,CO,{w:2});
-  armsOut(g,{b:p.b+3,s:p.s,atk:p.atk},CO,SK);head(g,p,SK,{y:17,r:9.5});
-  // moss mantle over the shoulders and head (with a flower that bobs)
-  g.ball(24,26+b,14,3.4,M);g.ball(24,9+b,8.5,3.6,M,{bias:.05});
-  g.px([[13,25+b],[18,24+b],[28,24+b],[34,26+b],[20,7+b],[27,7+b]],'#9be886');g.px([[30,5+b+(p.s>0?1:0)],[31,4+b],[32,5+b]],'#ffcf4a');
-  if(!back){g.eye(18,15+b,{closed:true});g.eye(28,15+b,{closed:true});if(p.atk)mouthOpen(g,20,20+b,8);else g.rect(20,21+b,8,1,INK,{fx:1})}
-  else g.ball(24,16+b,8,4,M,{part:g.cur});
-  g.finish()}
-function wrapster(g,f,back){const p=pose(f),W='#efe6cf',b=p.b;feetShadow(g);legs(g,W,null);torso(g,b,W);armsOut(g,p,W,W);
-  g.poly(back?[[16,26],[10,33],[8,40],[12,38],[17,30]]:[[30,30],[38,34],[40,40],[36,38],[30,33]],'#d8ccb0',{round:true});
-  head(g,p,W,{r:9.5});
-  for(const y of [8,12,16,20])g.line(15,y+b,33,y+b+1,dk(W,.22),{fx:1});for(const y of [27,31,35])g.line(14,y,34,y+1,dk(W,.22),{fx:1});for(const y of [39,42])g.line(18,y,30,y,dk(W,.2),{fx:1});
-  if(!back){g.rect(17,13+b,14,4,'#1d1424',{fx:1});g.rect(19,14+b,3,2,f==='atk'||f===2?'#d8ff9a':'#8cff5a',{fx:1});g.px([[27,15+b]],'#3a3550')}
-  g.finish()}
-function nightCount(g,f,back){const p=pose(f),SK='#e6def6',b=p.b;feetShadow(g);
-  // the cape: behind the body from the front; from behind it covers the whole back. Striking, it spreads wide.
-  const wing=p.atk?6:0;g.poly([[12-wing,22+b],[36+wing,22+b],[40+wing,44],[8-wing,44]],'#1d1530',{round:true});
-  if(!back){g.poly([[15,24+b],[33,24+b],[35,43],[13,43]],'#a01a2a',{round:true});legs(g,'#2a2240','#141020');torso(g,b,'#2a2240',{w:-2});g.poly([[21,24+b],[27,24+b],[24,31+b]],'#ffffff');g.px([[24,27+b]],'#d24a3a')}
-  head(g,p,SK,{r:9.5});g.poly([[13,14+b],[16,6+b],[24,10+b],[32,6+b],[35,14+b],[24,4+b]],'#1d1530',{round:true});
-  g.poly([[9-wing,22+b],[16,16+b],[18,24+b]],'#1d1530').poly([[39+wing,22+b],[32,16+b],[30,24+b]],'#1d1530');
-  if(back)g.ball(24,13+b,9.5,7,'#1d1530',{part:g.cur});
-  else{g.rect(18,15+b,3,2,'#e0202a',{fx:1});g.rect(27,15+b,3,2,'#e0202a',{fx:1});g.px([[17,14+b],[18,13+b],[30,13+b],[31,14+b]],'#1d1530');
-    g.rect(21,20+b,6,1,INK,{fx:1});g.px([[21,21+b],[26,21+b]],'#ffffff');if(p.atk)g.px([[21,22+b],[26,22+b]],'#ffffff')}
-  g.finish()}
-function sporeling(g,f,back){const p=pose(f),SK='#bdbb8e',b=p.b;feetShadow(g);legs(g,'#3a2a50','#2a2030');torso(g,b,'#6a3a8a');armsOut(g,p,'#6a3a8a',SK);head(g,p,SK,{y:17,r:9.5});
-  const cap=(x,y,r)=>{g.cyl(x-1,y+1,3,4,'#e8dcc4');g.ball(x,y,r,r*.6,'#e8803a')};cap(15,8+b,4);cap(25,4+b,5);cap(33,9+b,3.4);
-  if(!back){g.eye(18,17+b);g.eye(27,17+b);if(p.atk){g.ball(24,23+b,3,2,'#3a1424',{fx:1})}else smile(g,22,22+b);g.px([[16,21+b],[32,20+b]],'#d8a46a')}
-  else g.px([[19,15+b],[28,18+b],[22,20+b]],'#d8a46a');
-  const puff=f==='atk'?[[6,8],[10,4],[40,6],[44,12],[36,2],[4,16]]:[[[5,10],[42,8],[38,2]],[[6,7],[43,11],[40,4]],[[4,12],[41,6],[37,3]],[[6,9],[44,9],[39,1]]][f]||[];
-  g.px(puff,'#f3d38a',3);g.finish()}
-// Bogsoak (v41): a waterlogged swamp zombie, soaked right through. Murky blue-green skin, a sodden sackcloth smock,
-// pond weed hanging off its arms, a lily pad for a hat with a little frog riding on it, and a puddle at its feet.
-// The drips are drawn into the frames: each one falls a little further every frame until it hits the puddle.
-function bogsoak(g,f,back){const p=pose(f),SK='#7fa79a',SM='#5c6b3e',WEED='#3f7a3a',PAD='#4f9a44',FROG='#a6dc5a',WET='#8fd0ff',b=p.b,k=f==='atk'?1:f;
-  g.shadow(24,45,15,3.4);g.ball(24,45,13,2.2,'#2f6378',{fx:1|2});                       // the puddle it stands in
-  const rip=[[10,45],[38,45]][0];g.px([[rip[0]-(k%2),45],[38+(k%2),45],[13,46],[35,44]],'#5fa6c4',3);
-  legs(g,'#4a5a48','#2e3a30');torso(g,b,SM,{w:2});
-  g.px([[14,36],[17,37],[21,36],[26,37],[31,36],[34,37]],dk(SM,.35));                      // a ragged, sodden hem
-  g.px(back?[[19,28+b],[20,30+b],[29,29+b],[28,32+b]]:[[17,29+b],[18,31+b],[30,28+b],[31,31+b]],dk(SM,.3));   // wet streaks
-  armsOut(g,p,SM,SK);
-  // pond weed hanging off both arms (it swings with them)
-  const ay=24+b+(p.atk?-7:p.s),ay2=ay+(p.atk?0:-2*p.s);
-  g.px([[8,ay+5],[8,ay+6],[9,ay+7],[8,ay+8],[12,ay+5],[12,ay+6],[13,ay+7]],WEED,2);
-  g.px([[36,ay2+5],[37,ay2+6],[37,ay2+7],[40,ay2+5],[40,ay2+6],[39,ay2+7],[40,ay2+8]],WEED,2);
-  head(g,p,SK,{y:16,r:10});
-  if(back){backHead(g,p,dk(SK,.15),{y:15});g.px([[19,18+b],[20,20+b],[21,22+b],[27,19+b],[28,21+b],[24,23+b]],WEED,2)}   // weed stuck to the back of its head
-  else{g.px([[16,11+b],[17,12+b],[31,12+b],[32,11+b]],WEED,2);                            // weed plastered to its brow
-    g.eye(18,15+b,{tall:true});g.eye(28,16+b);g.px([[17,18+b],[28,19+b]],dk(SK,.35));    // droopy, bag-eyed
-    if(p.atk)mouthOpen(g,19,20+b,10);else{g.rect(21,21+b,6,2,'#2a1424',{fx:1});g.px([[22,21+b]],'#ffffff')}}
-  // the lily pad hat (with its notch) and the frog riding on it
-  g.ball(24,7+b,11,2.8,PAD,{bias:.05});g.px([[24,5+b],[25,6+b],[25,7+b],[26,8+b]],dk(PAD,.45),1);
-  const fy=k===2?-1:0;g.ball(30,4+b+fy,3,2.2,FROG);g.px([[29,2+b+fy],[31,2+b+fy]],'#ffffff',3);g.px([[29,3+b+fy],[31,3+b+fy]],INK,3);
-  // drips: off the left hand, the right hand and the chin, each a few frames apart
-  const drop=(x,y0,t)=>{const y=y0+t*4;if(y<44)g.px([[x,y],[x,y+1]],WET,3);else g.px([[x-1,44],[x+1,44]],WET,3)};
-  const t=f==='atk'?0:f;drop(5,ay+5,t);drop(43,ay2+5,(t+2)%4);if(!back)drop(24,23+b,(t+1)%4);
-  g.px([[20,9+b],[28,10+b],[14,30+b],[33,27+b]],'#d8f2ff',3);                                // wet shine
-  g.finish()}
-const zombies={shamb:shambler,sprint:dasher,brute:lugnut,moss:mossback,mummy:wrapster,vamp:nightCount,spore:sporeling,bog:bogsoak};
-for(const [k,fn] of Object.entries(zombies)){def(k,48,(g,f)=>fn(g,f,false),4,48,{atk:true});def(k+'_b',48,(g,f)=>fn(g,f,true),4,48,{atk:true})}
+const ZOMBIES={
+  shamb:{skin:'#8fcf6f',shirt:'#7a5a3a',pants:'#4a5f8a',shoes:'#3a2a20',
+    clothes:(g,p,back)=>{const b=p.b,SH='#7a5a3a';g.px(back?[[20,25+b],[21,26+b],[22,27+b],[27,29+b],[28,30+b]]:[[19,26+b],[20,27+b],[28,25+b],[29,26+b],[29,27+b]],dk(SH,.45));   // rips
+      g.px([[18,34],[20,35],[23,34],[26,35],[29,34]],dk(SH,.3));g.rect(18,33,12,1,'#5a4a3a',{L:.5});g.px([[24,33]],'#c9a24a')},   // ragged hem and a rope belt
+    face:(g,p)=>{const b=p.b,S='#8fcf6f';socket(g,19,10+b,S);socket(g,26,11+b,S);g.eye(19,10+b,{tall:true});g.eye(26,11+b);
+      g.px([[28,14+b],[29,15+b],[30,14+b]],dk(S,.45));g.px([[17,13+b],[18,14+b]],'#5a9142');zMouth(g,21,15+b,5,p,S)},   // stitches on one cheek
+    top:(g,p,back)=>{const b=p.b;g.px(back?[[21,5+b],[25,4+b],[28,6+b]]:[[20,4+b],[21,3+b],[27,4+b],[28,3+b]],'#3f6a32');if(back)g.px([[22,12+b],[23,13+b],[24,12+b],[25,13+b]],dk('#8fcf6f',.45))}},
+  sprint:{skin:'#9ee0c0',shirt:'#e0402e',pants:'#c0302a',shoes:'#ffffff',cuff:'#e0402e',
+    legOpt:(p,f)=>({step:p.reach||p.atk?[0,0]:[[0,2],[2,0],[0,2],[2,0]][f]||[0,0]}),   // jogging in place
+    clothes:(g,p,back)=>{const b=p.b;if(back)g.rect(17,24+b,14,1,'#ffffff',{L:.8});else{g.rect(23,22+b,2,12,'#ffffff',{L:.8});g.px([[21,22+b],[27,22+b]],'#ffffff')}},
+    face:(g,p)=>{const b=p.b,S='#9ee0c0';g.eye(19,10+b,{tall:true});g.eye(26,10+b,{tall:true});zMouth(g,21,15+b,6,p,S);if(!p.atk&&!p.jaw)g.px([[21,15+b],[26,15+b]],'#ffffff')},
+    top:(g,p,back)=>{const b=p.b;g.rect(16,6+b,16,2,'#ffcf4a',{L:.7});g.px(back?[[30,7+b],[31,8+b],[32,9+b],[31,10+b]]:[[31,5+b],[32,4+b]],'#ffcf4a')}},
+  brute:{skin:'#8aa0b8',shirt:'#5a7a4a',pants:'#4a3a2a',shoes:'#2a2030',w:2.5,uw:4.4,fw:4,hr:2.9,legW:4.2,armDx:1.5,
+    atkArm:back=>back?[[15,21],[13,12.5],[16.5,4]]:[[15,21],[12.5,12.5],[16,3.6]],armsUp:1,   // both fists up over his head to smash
+    clothes:(g,p,back)=>{const b=p.b,C='#5a7a4a';if(back)g.px([[17,26+b],[18,27+b],[31,25+b],[30,26+b]],dk(C,.4));else{g.rect(19,26+b,10,7,dk(C,.18),{L:.5});g.px([[19,26+b],[28,26+b]],'#ffcf4a');g.rect(21,29+b,6,1,dk(C,.4),{fx:1})}},   // the bib and its buttons
+    head:{r:8.4,ry:7.4},neck:'#7a8ea6',
+    face:(g,p)=>{const b=p.b,S='#8aa0b8';g.rect(17,8+b,14,2,dk(S,.3),{L:.5});g.eye(19,10+b,{size:1});g.eye(28,10+b,{size:1});
+      if(p.atk)zMouth(g,20,14+b,8,p,S);else{g.rect(20,15+b,8,1,'#2a1424',{fx:1});g.px([[21,14+b],[26,14+b]],'#f3ecd8')}},   // a heavy brow and an underbite
+    top:(g,p,back)=>{const b=p.b,S='#8aa0b8';if(back)g.px([[20,6+b],[21,7+b],[22,6+b],[23,7+b],[24,6+b]],dk(S,.45));else g.px([[26,4+b],[27,5+b],[28,4+b],[29,5+b],[30,6+b]],dk(S,.45))}},   // a stitched scar across his scalp
+  moss:{skin:'#9ab08a',shirt:'#7a5a3a',pants:'#4a4030',shoes:'#2a2030',
+    overArms:(g,p,back)=>{const b=p.b,M='#4f9a44';g.ball(24,21.5+b,9.5,2.8,M);g.px([[17,20+b],[22,19+b],[28,20+b],[31,22+b]],'#9be886')},   // a mantle of moss over the shoulders
+    face:(g,p)=>{const b=p.b;g.eye(19,11+b,{closed:true});g.eye(27,11+b,{closed:true});if(p.atk||p.jaw)zMouth(g,21,15+b,6,p,'#9ab08a');else g.rect(21,16+b,6,1,INK,{fx:1})},
+    top:(g,p,back)=>{const b=p.b,M='#4f9a44';g.ball(24,5.5+b,7.6,3.4,M,{bias:.05});g.px([[19,4+b],[26,3+b],[29,6+b]],'#9be886');g.px([[29,1+b+(p.s>0?1:0)],[30,0+b],[31,1+b]],'#ffcf4a');
+      if(back)g.ball(24,11+b,6.5,4,M,{part:g.cur})}},
+  mummy:{skin:'#efe6cf',shirt:'#efe6cf',pants:'#efe6cf',shoes:null,bare:true,
+    clothes:(g,p,back)=>{const b=p.b,W='#efe6cf';for(const y of [24,27,30,33])g.line(17,y+b-(y>30?b:0),31,y+b+1-(y>30?b:0),dk(W,.22),{fx:1});for(const y of [37,40])g.line(19,y,29,y,dk(W,.2),{fx:1})},
+    overArms:(g,p,back)=>{const b=p.b,W='#efe6cf',h=zArm(p,back,1,{})[2];g.poly([[h[0]-1,h[1]+1],[h[0]+1,h[1]+1],[h[0]+2.5,h[1]+7],[h[0]+.5,h[1]+6]],'#d8ccb0',{round:true})},   // a loose strip hangs off one hand
+    face:(g,p)=>{const b=p.b,W='#efe6cf';g.rect(18,9+b,12,3,'#1d1424',{fx:1});g.rect(19,10+b,3,1,p.reach||p.atk?'#d8ff9a':'#8cff5a',{fx:1});g.px([[26,10+b]],'#3a3550')},
+    top:(g,p,back)=>{const b=p.b,W='#efe6cf';for(const y of back?[6,9,12,15]:[5,13,16])g.line(17,y+b,31,y+b+1,dk(W,.22),{fx:1})}},
+  vamp:{skin:'#e6def6',shirt:'#2a2240',pants:'#2a2240',shoes:'#141020',sleeve:'#1d1530',
+    under:(g,p,back)=>{feetShadow(g);const b=p.b,wing=p.atk?4:0;if(!back)g.poly([[16-wing,21+b],[32+wing,21+b],[35+wing,44],[13-wing,44]],'#1d1530',{round:true})},   // the cape hangs behind him
+    clothes:(g,p,back)=>{const b=p.b,wing=p.atk?4:0;
+      if(back)g.poly([[15.5-wing,20+b],[32.5+wing,20+b],[35+wing,44],[13-wing,44]],'#1d1530',{round:true});   // from behind, the cape covers him
+      else{g.poly([[18,21+b],[21,21+b],[20,35],[17.5,35]],'#a01a2a',{round:true});g.poly([[27,21+b],[30,21+b],[30.5,35],[28,35]],'#a01a2a',{round:true});   // red lining
+        g.poly([[21.5,21+b],[26.5,21+b],[24,27+b]],'#ffffff');g.px([[24,24+b]],'#d24a3a')}},
+    face:(g,p)=>{const b=p.b;g.rect(19,10+b,3,2,'#e0202a',{fx:1});g.rect(26,10+b,3,2,'#e0202a',{fx:1});g.px([[18,9+b],[19,8+b],[28,8+b],[29,9+b]],'#1d1530');
+      g.rect(21,15+b,6,1,INK,{fx:1});g.px([[21,16+b],[26,16+b]],'#ffffff');if(p.atk||p.jaw)g.px([[21,17+b],[26,17+b]],'#ffffff')},
+    top:(g,p,back)=>{const b=p.b;g.poly([[16,9+b],[18,3+b],[24,6+b],[30,3+b],[32,9+b],[24,1.5+b]],'#1d1530',{round:true});
+      g.poly([[15,20+b],[19,14+b],[20,20+b]],'#1d1530');g.poly([[33,20+b],[29,14+b],[28,20+b]],'#1d1530');if(back)g.ball(24,10+b,7.2,6,'#1d1530',{part:g.cur})}},   // slicked hair and a high collar
+  spore:{skin:'#bdbb8e',shirt:'#6a3a8a',pants:'#3a2a50',shoes:'#2a2030',
+    clothes:(g,p,back)=>{const b=p.b;g.px(back?[[20,27+b],[27,24+b],[23,31+b]]:[[20,26+b],[28,29+b],[24,32+b]],'#d8a46a')},   // spore spots on the shirt
+    face:(g,p)=>{const b=p.b,S='#bdbb8e';g.eye(19,11+b);g.eye(26,11+b);g.px([[17,14+b],[30,13+b]],'#d8a46a');if(p.atk)g.ball(24,16+b,2,1.6,'#3a1424',{fx:1});else smile(g,22,15+b)},
+    top:(g,p,back,f)=>{const b=p.b,cap=(x,y,r)=>{g.cyl(x-1,y+1,2,3,'#e8dcc4');g.ball(x,y,r,r*.6,'#e8803a')};cap(18,4.5+b,3.4);cap(25,2+b,4.4);cap(31,5+b,2.8);
+      g.px([[17,4+b],[24,1+b]],'#fff3d0');const puff=p.atk?[[8,8],[11,4],[38,6],[41,12],[35,2]]:p.reach?[[9,6],[39,4],[36,10]]:[[[8,10],[40,8],[37,2]],[[9,7],[41,11],[38,4]],[[7,12],[39,6],[36,3]],[[9,9],[42,9],[38,1]]][(p.b+1+p.s+3)%4];
+      g.px(puff,'#f3d38a',3)}},
+  bog:{skin:'#7fa79a',shirt:'#5c6b3e',pants:'#4a5a48',shoes:'#2e3a30',
+    under:(g,p)=>{g.shadow(24,45,14,3.2);g.ball(24,45,12,2,'#2f6378',{fx:1|2});g.px([[11,45],[37,45],[14,46],[34,44]],'#5fa6c4',3)},   // the puddle it stands in
+    clothes:(g,p,back)=>{const b=p.b,SM='#5c6b3e';g.px([[18,34],[20,35],[23,34],[26,35],[29,34]],dk(SM,.35));g.px(back?[[20,27+b],[21,29+b],[28,28+b],[27,31+b]]:[[19,28+b],[20,30+b],[28,27+b],[29,30+b]],dk(SM,.3))},
+    overArms:(g,p,back)=>{for(const side of [0,1]){const [, e,h]=zArm(p,back,side,{});const W='#3f7a3a',x=Math.round(e[0]),y=Math.round(e[1]);g.px([[x,y+2],[x,y+3],[x+(side?1:-1),y+4]],W,2)}},   // pond weed on the arms
+    face:(g,p)=>{const b=p.b,S='#7fa79a';g.px([[18,7+b],[19,8+b],[29,8+b],[30,7+b]],'#3f7a3a',2);socket(g,19,10+b,S);g.eye(19,10+b,{tall:true});g.eye(26,11+b);g.px([[18,13+b],[27,13+b]],dk(S,.35));zMouth(g,21,15+b,6,p,S)},
+    top:(g,p,back)=>{const b=p.b,k=p.reach?(p.claw?2:1):p.s+1;g.ball(24,4.5+b,9.5,2.5,'#4f9a44',{bias:.05});g.px([[24,3+b],[25,4+b],[25,5+b],[26,6+b]],dk('#4f9a44',.45),1);
+      const fy=k===2?-1:0;g.ball(29,2+b+fy,2.6,2,'#a6dc5a');g.px([[28,0+b+fy],[30,0+b+fy]],'#ffffff',3);g.px([[28,1+b+fy],[30,1+b+fy]],INK,3);
+      const drop=(x,y0,t)=>{const y=y0+t*4;if(y<44)g.px([[x,y],[x,y+1]],'#8fd0ff',3);else g.px([[x-1,44],[x+1,44]],'#8fd0ff',3)};
+      const t=(p.b+p.s+4+(p.reach?2:0))%4,hL=zArm(p,back,0,{})[2],hR=zArm(p,back,1,{})[2];drop(Math.round(hL[0]),Math.round(hL[1])+3,t);drop(Math.round(hR[0]),Math.round(hR[1])+3,(t+2)%4);if(!back)drop(24,18+b,(t+1)%4);
+      g.px([[20,7+b],[28,8+b],[19,29+b],[29,26+b]],'#d8f2ff',3)}},
+};
+for(const [k,z] of Object.entries(ZOMBIES)){def(k,48,(g,f)=>zombie(g,f,false,z),8,48,{atk:true,seq:'z'});def(k+'_b',48,(g,f)=>zombie(g,f,true,z),8,48,{atk:true,seq:'z'})}
 
 // ---------- Townsfolk (they face you; in a fight they stand at the top) ----------
 const SKIN='#f2c79a';
-function farmerFn(g,f){const p=pose(f),b=p.b,DEN='#4a6fb0';feetShadow(g);legs(g,DEN,'#5a3a20');torso(g,b,'#d24a3a');g.poly([[17,28+b],[31,28+b],[31,37],[17,37]],DEN,{round:true});g.px([[19,29+b],[29,29+b]],'#ffcf4a');
-  const fy=p.atk?-5:0;g.line(40,4+fy,40,40+fy,'#8a5a2b',{w:2});g.px([[37,4+fy],[38,4+fy],[39,4+fy],[40,4+fy],[41,4+fy],[42,4+fy],[43,4+fy],[37,3+fy],[37,2+fy],[37,1+fy],[40,3+fy],[40,2+fy],[40,1+fy],[43,3+fy],[43,2+fy],[43,1+fy]],'#c9cede');
-  g.cylH(33,26+b,6,5,'#d24a3a');g.ball(39,28+b,3,3,SKIN);g.cyl(10,25+b+p.s,5,10,'#d24a3a');g.ball(12.5,36+b+p.s,3,2.6,SKIN);
-  head(g,p,SKIN,{y:16,r:9.5});g.ball(24,10+b,15,5,'#e8c15a');g.ball(24,7+b,8,5,'#e8c15a',{bias:.05});g.rect(16,9+b,16,2,'#b53a2a',{L:.55});
-  g.eye(18,16+b,{tall:true});g.eye(28,16+b,{tall:true});g.px([[21,21+b],[22,21+b],[23,21+b],[24,21+b],[25,21+b],[26,21+b]],'#8a3a2a');g.px([[17,20+b],[31,20+b]],'#e89a7a');g.finish()}
-def('farmer',48,farmerFn,4,48,{atk:true});
-def('farmhand',48,(g,f)=>{const p=pose(f),b=p.b,SH='#4a9a5a';feetShadow(g);legs(g,'#6a5a4a','#3a2a20');torso(g,b,SH);
-  for(const x of [17,22,27,32])g.line(x,25+b,x,36,dk(SH,.3),{fx:1});armsDown(g,p,SH,'#e8b48a',{L:false,R:false});
-  // a hay bale held up in front, for blocking (pushed forward when striking)
-  const hy=p.atk?-5:-3;g.rect(9,26+b+hy,30,10,'#e8c15a',{L:.6});g.rect(9,23+b+hy,30,3,'#e8c15a',{L:.9});
-  g.px([[11,29+b+hy],[16,28+b+hy],[22,31+b+hy],[29,28+b+hy],[35,30+b+hy],[13,33+b+hy],[27,33+b+hy]],'#b8902a');g.rect(9,30+b+hy,30,1,'#a8782a',{fx:1});
-  head(g,p,'#e8b48a',{y:15,r:9.5});g.ball(24,8+b,10,5,'#e05a8a');g.poly([[32,8+b],[38,11+b],[34,12+b]],'#e05a8a',{round:true});g.px([[19,7+b],[24,6+b],[28,8+b]],'#ffffff');
-  g.eye(19,15+b,{tall:true});g.eye(27,15+b,{tall:true});smile(g,22,20+b);g.finish()},4,48,{atk:true});
-def('dog',48,(g,f)=>{const p=pose(f),C='#b07a4a',b=p.b,wag=f==='atk'?0:[0,2,0,-2][f];g.shadow(24,44,13,3);
-  g.poly(f==='atk'?[[34,38],[42,34],[43,36],[36,40]]:[[34,38],[41+wag,34],[42+wag,36],[35,40]],C,{round:true});   // wagging tail
-  g.ball(24,35,11,8,C);g.ball(18,42,4,2.6,C);g.ball(30,42,4,2.6,C);g.ball(24,20+b+(p.atk?3:0),10,9,C);
-  g.poly([[13,13+b],[17,12+b],[17,26+b],[12,24+b]],'#7a4a2a',{round:true});g.poly([[35,13+b],[31,12+b],[31,26+b],[36,24+b]],'#7a4a2a',{round:true});
-  g.ball(24,25+b+(p.atk?3:0),5,3.6,'#e8c8a0');g.rect(22,22+b+(p.atk?3:0),4,2,INK,{fx:1});g.eye(18,18+b+(p.atk?3:0),{tall:true});g.eye(28,18+b+(p.atk?3:0),{tall:true});
-  if(p.atk)g.rect(21,27+b+3,6,3,'#3a1424',{fx:1}),g.px([[22,27+b+3],[25,27+b+3]],'#ffffff');else if(f===1||f===2)g.rect(23,27+b,2,3,'#ff7aa8',{fx:1});
-  g.rect(15,28,18,3,'#d24a3a',{L:.6});g.ball(24,32,2,2,'#ffcf4a');g.finish()},4,48,{atk:true});
-def('constable',48,(g,f)=>{const p=pose(f),b=p.b,B='#3a5aa0';feetShadow(g);legs(g,'#2a3a6a','#141020');torso(g,b,B);
-  for(const y of [27,30,33])g.px([[24,y+b]],'#ffcf4a');g.px([[19,27+b],[20,27+b]],'#ffcf4a');
-  armsDown(g,p,B,SKIN,{R:false});const by=p.atk?-12:0;g.line(37,24+b+by,42,14+b+by,'#5a3a20',{w:3});g.ball(37,35+b+by*.6,3,2.6,SKIN);
-  head(g,p,SKIN,{y:16,r:9.5});g.ball(24,9+b,10,5,'#2a3a6a');g.rect(13,11+b,22,2,'#141020',{L:.4});g.rect(22,6+b,4,3,'#ffcf4a',{L:.8});
-  g.eye(18,16+b,{tall:true});g.eye(28,16+b,{tall:true});g.rect(21,21+b,6,1,'#6a3a2a',{fx:1});g.finish()},4,48,{atk:true});
-def('sheriff',48,(g,f)=>{const p=pose(f),b=p.b,SH='#e8d8b0',V='#8a5a3a';feetShadow(g);legs(g,'#5a4a3a','#3a2a20');torso(g,b,SH);
-  g.poly([[14,24+b],[21,24+b],[20,37],[13,37]],V,{round:true});g.poly([[27,24+b],[34,24+b],[35,37],[28,37]],V,{round:true});g.poly([[30,28+b],[31,26+b],[32,28+b],[31,30+b]],'#ffcf4a',{L:.9});
-  armsDown(g,p,SH,SKIN,{R:!p.atk});
-  if(p.atk){g.cylH(33,22+b,9,4,SH);g.ball(43,24+b,3,2.6,SKIN);g.line(44,18+b,46,14+b,'#8a5a3a',{w:2})}   // aiming the slingshot
-  head(g,p,SKIN,{y:16,r:9.5});g.ball(24,10+b,17,5,V);g.ball(24,6+b,8,5,V);g.rect(16,9+b,16,1,'#5a3a20',{fx:1});
-  g.eye(18,16+b,{tall:true});g.eye(28,16+b,{tall:true});g.poly([[17,21+b],[31,21+b],[29,23+b],[19,23+b]],'#5a3a20',{fx:1});g.finish()},4,48,{atk:true});
-def('guard',48,(g,f)=>{const p=pose(f),b=p.b,MAIL='#8d8aa3';feetShadow(g);legs(g,'#5a5a6a','#2a2030');torso(g,b,MAIL);g.poly([[18,24+b],[30,24+b],[31,38],[17,38]],'#b53a3a',{round:true});g.ball(24,30+b,2.4,2.4,'#ffcf4a');
-  armsDown(g,p,MAIL,SKIN,{R:false});const sy=p.atk?-8:0;g.line(40,2+sy,40,42+sy,'#8a5a2b',{w:2});g.poly([[38,3+sy],[40,-2+sy],[42,3+sy]],'#d6dbe8',{L:.9});g.ball(38,30+b,3,2.6,SKIN);
-  head(g,p,SKIN,{y:16,r:9.5});g.ball(24,10+b,12,7,'#b9bdd0',{bias:.05});g.rect(11,13+b,26,2,'#8d8aa3',{L:.5});
-  g.eye(18,17+b,{tall:true});g.eye(28,17+b,{tall:true});g.rect(21,22+b,6,1,'#6a3a2a',{fx:1});g.finish()},4,48,{atk:true});
-def('knight',48,(g,f)=>{const p=pose(f),b=p.b,M='#c9cede';feetShadow(g);legs(g,M,'#6f7690');torso(g,b,M);g.rect(18,26+b,12,2,'#8d93ab',{L:.5});
-  // shield on the left arm, sword in the right (raised high to strike)
-  g.poly([[4,23+b],[15,23+b],[15,34+b],[9.5,40+b],[4,34+b]],'#3a5aa0',{round:true});g.rect(9,25+b,2,12,'#ffcf4a',{L:.8});g.rect(6,29+b,8,2,'#ffcf4a',{L:.8});
-  const sw=p.atk?-12:0;g.line(39,2+sw+12,39,28+sw,'#e6eaf4',{w:3});g.rect(35,28+sw,9,2,'#ffcf4a',{L:.7});g.cyl(38,30+sw,3,4,'#8a5a2b');g.cyl(34,25+b,5,9,M);
-  g.ball(24,15+b,11,10,M);g.rect(15,14+b,18,3,'#1d1a2b',{fx:1});g.px([[18,15+b],[19,15+b],[28,15+b],[29,15+b]],'#5ef0ff');g.rect(23,17+b,2,6,'#8d93ab',{fx:1});
-  g.poly([[22,6+b],[25,-1+b],[30,2+b],[34,0+b],[30,6+b]],'#d24a3a',{round:true});g.finish()},4,48,{atk:true});
-def('wizard',48,(g,f)=>{const p=pose(f),b=p.b,R='#3a5aa0';feetShadow(g);g.poly([[13,26+b],[35,26+b],[38,45],[10,45]],R,{round:true});
-  armsDown(g,p,R,SKIN,{R:false});const st=p.atk?-6:0;g.line(40,8+st,40,44,'#8a5a2b',{w:2});g.ball(40.5,6+st,3.6,3.6,(f==='atk'||f===1)?'#d6f6ff':'#8fe3ff',{bias:.1});g.ball(38,30+b,3,2.6,SKIN);
-  head(g,p,SKIN,{y:17,r:9});g.poly([[18,20+b],[30,20+b],[29,31+b],[24,35+b],[19,31+b]],'#f4f2fb',{round:true});
-  g.ball(24,12+b,15,4.5,'#2a4a8a');g.poly([[13,12+b],[35,12+b],[27,4+b],[22,-2+b],[19,5+b]],'#2a4a8a',{round:true});g.px([[21,6+b],[27,9+b],[17,10+b]],'#ffcf4a');
-  g.eye(18,17+b,{size:1});g.eye(29,17+b,{size:1});g.px([[17,15+b],[18,15+b],[19,15+b],[28,15+b],[29,15+b],[30,15+b]],'#e8e8f4');
-  g.px(f==='atk'?[[34,2],[46,4],[44,0],[36,10]]:[[[35,3],[45,6]],[[36,1],[46,3]],[[34,5],[44,2]],[[37,2],[45,8]]][f]||[],'#d6f6ff',3);g.finish()},4,48,{atk:true});
-def('robot',48,(g,f)=>{const p=pose(f),M='#b9bdd0',b=p.b;g.shadow(24,45,13,3);
-  g.rect(12,38,24,7,'#5b5680',{L:.45});for(let x=14;x<35;x+=4)g.rect(x,40,2,3,'#8d8aa3',{fx:1});   // treads
-  g.cyl(15,22+b,18,16,M);const ay=p.atk?-6:p.s;g.cylH(4,24+b+ay,11,5,M);g.cylH(33,24+b-ay,11,5,M);
-  g.px([[3,22+b+ay],[2,24+b+ay],[3,27+b+ay],[44,22+b-ay],[45,24+b-ay],[44,27+b-ay],[16,21+b],[31,21+b]],'#e8c15a',3);   // straw poking out
-  g.rect(13,5+b,22,16,M,{L:.6});g.rect(13,3+b,22,2,M,{L:.92});g.cyl(23,0+b,2,4,M);g.ball(24,0+b,2,1.6,(f===1||f==='atk')?'#ff8a7a':'#e0302a');
-  g.rect(15,9+b,18,5,'#141020',{fx:1});g.rect(17,10+b,5,2,'#5ef0ff',{fx:1});g.rect(26,10+b,5,2,'#5ef0ff',{fx:1});g.rect(17,16+b,14,2,'#5b5680',{fx:1});
-  g.rect(19,26+b,10,8,'#5b5680',{L:.5});g.px([[21,28+b],[26,31+b]],'#7bd36b');g.finish()},4,48,{atk:true});
+// a townsperson's arm hanging at its side (it sways a little as they breathe); side 1 is the arm on your right
+const tArm=(p,side,o={})=>{const s=side?-p.s:p.s,pts=shiftY([[16.5,21],[15.3+s*.25,27],[15.4+s*.5,32.3]],p.b);return side?mirror(pts):pts};
+// the shared townsperson: legs, torso, clothes, arms (each holds something), neck, head, face and hat
+function folk(g,f,t){const p=tpose(f),b=p.b,hb=p.hb;
+  if(t.under)t.under(g,p);else feetShadow(g);
+  if(t.legs!==false)legs2(g,t.pants,t.shoes,{w:t.legW});
+  torso2(g,b,t.shirt,{w:t.w});if(t.clothes)t.clothes(g,p);
+  t.arms(g,p);
+  neck2(g,Math.min(b,hb),t.skin);head2(g,hb,t.skin,t.head||{});
+  t.face(g,p,hb);if(t.hat)t.hat(g,p,hb);if(t.front)t.front(g,p);
+  g.finish()}
+// eyes that blink (frame 5)
+const tEyes=(g,p,hb,y=10,c)=>{if(p.blink){g.eye(19,y+hb,{closed:true});g.eye(27,y+hb,{closed:true})}else{g.eye(19,y+hb,{tall:true,c});g.eye(27,y+hb,{tall:true,c})}};
+const FOLK={
+  farmer:{skin:SKIN,shirt:'#d24a3a',pants:'#4a6fb0',shoes:'#5a3a20',
+    clothes:(g,p)=>{const b=p.b,DEN='#4a6fb0';g.poly([[18.5,27+b],[29.5,27+b],[30,35],[18,35]],DEN,{round:true});g.rect(19,22+b,2,5,DEN,{L:.6});g.rect(27,22+b,2,5,DEN,{L:.6});g.px([[19,27+b],[28,27+b]],'#ffcf4a');g.rect(22,29+b,4,3,dk(DEN,.2),{L:.5})},   // overalls with a bib pocket
+    arms:(g,p)=>{arm2(g,tArm(p,0),'#d24a3a',SKIN,{fingers:1});
+      const fy=p.atk?-5:p.s>0?-1:0,hx=33.5;g.limb(36,2+fy,36,42+fy,1.8,'#8a5a2b');g.px([[33,2+fy],[34,2+fy],[35,2+fy],[36,2+fy],[37,2+fy],[38,2+fy],[39,2+fy],[33,1+fy],[33,0+fy],[36,1+fy],[36,0+fy],[39,1+fy],[39,0+fy]],'#c9cede');   // the pitchfork
+      arm2(g,shiftY([[31.5,21],[33.5,25.5],[35.5,28]],p.b),'#d24a3a',SKIN,{})},
+    face:(g,p,hb)=>{tEyes(g,p,hb);g.px([[21,15+hb],[22,15+hb],[23,15+hb],[24,15+hb],[25,15+hb],[26,15+hb]],'#8a3a2a');g.px([[17,13+hb],[30,13+hb]],'#e89a7a')},
+    hat:(g,p,hb)=>{g.ball(24,6+hb,13,3.6,'#e8c15a');g.ball(24,3.5+hb,7,3.6,'#e8c15a',{bias:.05});g.rect(17,5+hb,14,1,'#b53a2a',{L:.55});g.px([[13,7+hb],[35,6+hb],[20,2+hb]],dk('#e8c15a',.3))}},   // a straw hat with frayed straw
+  farmhand:{skin:'#e8b48a',shirt:'#4a9a5a',pants:'#6a5a4a',shoes:'#3a2a20',
+    clothes:(g,p)=>{const b=p.b,SH='#4a9a5a';for(const x of [19,23,27])g.line(x,22+b,x,34,dk(SH,.3),{fx:1})},   // a plaid shirt
+    arms:(g,p)=>{const b=p.b,hy=(p.atk?-5:-2)+b;
+      arm2(g,[[16.5,21+b],[15,25+b],[16,28+hy]],'#4a9a5a','#e8b48a',{hand:false});arm2(g,mirror([[16.5,21+b],[15,25+b],[16,28+hy]]),'#4a9a5a','#e8b48a',{hand:false});
+      g.rect(12,24+hy,24,9,'#e8c15a',{L:.6});g.rect(12,22+hy,24,2,'#e8c15a',{L:.9});g.rect(12,28+hy,24,1,'#a8782a',{fx:1});   // the hay bale, held up in front to block
+      g.px([[14,26+hy],[19,25+hy],[24,30+hy],[30,26+hy],[33,31+hy],[16,31+hy]],'#b8902a');g.ball(13,27+hy,1.8,2,'#e8b48a');g.ball(35,27+hy,1.8,2,'#e8b48a')},
+    face:(g,p,hb)=>{tEyes(g,p,hb);smile(g,22,14+hb);g.px([[17,13+hb],[30,13+hb]],'#e0907a')},
+    hat:(g,p,hb)=>{g.ball(24,5+hb,8.4,3.6,'#e05a8a');g.poly([[31,5+hb],[36,8+hb+(p.s>0?1:0)],[32,9+hb]],'#e05a8a',{round:true});g.px([[19,4+hb],[24,3+hb],[28,5+hb]],'#ffffff')}},   // a pink bandana, its tail flapping
+  constable:{skin:SKIN,shirt:'#3a5aa0',pants:'#2a3a6a',shoes:'#141020',
+    clothes:(g,p)=>{const b=p.b;for(const y of [24,27,30])g.px([[24,y+b]],'#ffcf4a');g.rect(18,32,12,2,'#141020',{L:.5});g.px([[23,32]],'#c9cede');g.px([[19,24+b],[20,24+b]],'#ffcf4a');g.px([[28,23+b],[28,24+b],[29,25+b]],'#c9cede')},   // brass buttons, a belt, a whistle on a chain
+    arms:(g,p)=>{arm2(g,tArm(p,0),'#3a5aa0',SKIN,{fingers:1});const up=p.atk;
+      const pts=up?shiftY([[31.5,21],[35,16],[35,11]],p.b):shiftY([[31.5,21],[33,26],[33.5,31]],p.b);arm2(g,pts,'#3a5aa0',SKIN,{});
+      const h=pts[2];g.limb(h[0],h[1],h[0]+(up?4:5),h[1]+(up?-8:-7),2.4,'#5a3a20')},   // the baton
+    face:(g,p,hb)=>{tEyes(g,p,hb);g.rect(21,15+hb,6,1,'#6a3a2a',{fx:1});g.rect(20,13+hb,8,1,'#6a4a3a',{fx:1})},   // a mustache
+    hat:(g,p,hb)=>{g.ball(24,4+hb,7.4,5.4,'#2a3a6a');g.rect(15,7+hb,18,2,'#141020',{L:.4});g.rect(22,1+hb,4,3,'#ffcf4a',{L:.85})}},   // the tall helmet with its badge
+  sheriff:{skin:SKIN,shirt:'#e8d8b0',pants:'#5a4a3a',shoes:'#3a2a20',
+    clothes:(g,p)=>{const b=p.b,V='#8a5a3a';g.poly([[16.5,21+b],[21,21+b],[20.5,35],[17.8,35]],V,{round:true});g.poly([[27,21+b],[31.5,21+b],[30.2,35],[27.5,35]],V,{round:true});
+      g.poly([[28.5,25+b],[29.5,23+b],[30.5,25+b],[29.5,27+b]],'#ffcf4a',{L:.95});g.rect(18,33,12,2,'#5a3a20',{L:.5});g.px([[24,33]],'#ffcf4a')},   // a vest, a star badge, a belt buckle
+    arms:(g,p)=>{arm2(g,tArm(p,0),'#e8d8b0',SKIN,{fingers:1});
+      if(p.atk){arm2(g,shiftY([[31.5,21],[36,20],[40,18]],p.b),'#e8d8b0',SKIN,{});g.limb(40,18+p.b,42,13+p.b,1.6,'#8a5a3a');g.limb(42,13+p.b,44,15+p.b,1.4,'#8a5a3a')}   // aiming the slingshot forward
+      else{const pts=tArm(p,1);arm2(g,pts,'#e8d8b0',SKIN,{});g.limb(pts[2][0]+1,pts[2][1]+1,pts[2][0]+1,pts[2][1]+6,1.4,'#8a5a3a')}},
+    face:(g,p,hb)=>{tEyes(g,p,hb);g.poly([[18,14+hb],[30,14+hb],[28.5,16+hb],[19.5,16+hb]],'#5a3a20',{fx:1})},   // a big mustache
+    hat:(g,p,hb)=>{g.ball(24,5+hb,14,3.8,'#8a5a3a');g.ball(24,2.5+hb,7,3.8,'#8a5a3a');g.rect(17,4+hb,14,1,'#5a3a20',{fx:1})}},
+  guard:{skin:SKIN,shirt:'#8d8aa3',pants:'#5a5a6a',shoes:'#2a2030',
+    clothes:(g,p)=>{const b=p.b;g.poly([[19,22+b],[29,22+b],[29.5,36],[18.5,36]],'#b53a3a',{round:true});g.ball(24,27+b,2,2,'#ffcf4a');g.px([[17,24+b],[17,27+b],[31,24+b],[31,27+b]],dk('#8d8aa3',.3))},   // a red tabard over chain mail
+    arms:(g,p)=>{arm2(g,tArm(p,0),'#8d8aa3',SKIN,{fingers:1});const sy=p.atk?-8:0;
+      g.limb(37,0+sy,37,42+sy,1.8,'#8a5a2b');g.poly([[35,1+sy],[37,-4+sy],[39,1+sy]],'#d6dbe8',{L:.9});arm2(g,shiftY([[31.5,21],[34.5,25],[36,28+sy*.5]],p.b),'#8d8aa3',SKIN,{})},   // the spear
+    face:(g,p,hb)=>{tEyes(g,p,hb,11);g.rect(21,16+hb,6,1,'#6a3a2a',{fx:1})},
+    hat:(g,p,hb)=>{g.ball(24,5+hb,9,6,'#b9bdd0',{bias:.05});g.rect(14,8+hb,20,2,'#8d8aa3',{L:.5});g.rect(23,8+hb,2,5,'#8d8aa3',{L:.55})}},   // a round helmet with a nose guard
+  knight:{skin:'#c9cede',shirt:'#c9cede',pants:'#c9cede',shoes:'#6f7690',w:1,head:{r:8.2,ry:7.6},
+    clothes:(g,p)=>{const b=p.b,M='#c9cede';g.rect(18,25+b,12,1,'#8d93ab',{L:.5});g.rect(18,30+b,12,1,'#8d93ab',{L:.5});g.ball(16.5,22.5+b,3.2,2.4,M);g.ball(31.5,22.5+b,3.2,2.4,M)},   // plate bands and shoulder plates
+    arms:(g,p)=>{const b=p.b,M='#c9cede';arm2(g,shiftY([[16.5,21],[14.5,26],[12,29]],b),M,'#8d93ab',{});
+      g.poly([[5,22+b],[15,22+b],[15,32+b],[10,38+b],[5,32+b]],'#3a5aa0',{round:true});g.rect(9,24+b,2,11,'#ffcf4a',{L:.8});g.rect(6,27+b,8,2,'#ffcf4a',{L:.8});   // the shield
+      const sw=p.atk?-12:p.s>0?-1:0;g.limb(37,4+sw,37,27+sw,2.6,'#e6eaf4');g.rect(33,27+sw,9,2,'#ffcf4a',{L:.7});g.limb(37,29+sw,37,32+sw,2.2,'#8a5a2b');
+      arm2(g,shiftY([[31.5,21],[34.5,25.5],[37,30+sw*.6]],b),M,'#8d93ab',{})},   // the sword, raised high to strike
+    face:(g,p,hb)=>{g.rect(17,9+hb,14,3,'#1d1a2b',{fx:1});const c=p.blink?'#2a8a9a':'#5ef0ff';g.px([[19,10+hb],[20,10+hb],[27,10+hb],[28,10+hb]],c);g.rect(23,12+hb,2,5,'#8d93ab',{fx:1});g.px([[20,14+hb],[22,15+hb],[26,15+hb],[28,14+hb]],'#8d93ab')},   // a visor with breathing holes
+    hat:(g,p,hb)=>{g.poly([[22,4+hb],[25,-2+hb],[30,1+hb+(p.s>0?1:0)],[34,-1+hb],[30,5+hb]],'#d24a3a',{round:true})}},   // the plume
+  wizard:{skin:SKIN,shirt:'#3a5aa0',pants:'#3a5aa0',shoes:null,legs:false,
+    under:(g,p)=>{feetShadow(g);g.poly([[17,24+p.b],[31,24+p.b],[35,45],[13,45]],'#3a5aa0',{round:true});g.px([[15,44],[20,45],[26,45],[32,44]],dk('#3a5aa0',.4))},   // a long robe to the ground
+    clothes:(g,p)=>{const b=p.b;g.rect(18,30+b,12,2,'#ffcf4a',{L:.6});g.px([[21,35],[27,38],[23,41]],'#ffcf4a')},   // a gold sash and stars on the robe
+    arms:(g,p)=>{arm2(g,tArm(p,0),'#3a5aa0',SKIN,{fingers:1});const st=p.atk?-6:p.s>0?-1:0;
+      g.limb(37,8+st,37,44,1.8,'#8a5a2b');g.ball(37.5,6+st,3.2,3.2,(p.atk||p.f===1||p.f===2)?'#d6f6ff':'#8fe3ff',{bias:.1});arm2(g,shiftY([[31.5,21],[34,26],[36,30+st*.5]],p.b),'#3a5aa0',SKIN,{});
+      g.px(p.atk?[[31,2],[43,4],[41,0],[33,10]]:[[[32,3],[42,6]],[[33,1],[43,3]],[[31,5],[41,2]],[[34,2],[42,8]]][(p.f||0)%4],'#d6f6ff',3)},   // sparkles round the orb
+    face:(g,p,hb)=>{if(p.blink)g.px([[19,11+hb],[20,11+hb],[27,11+hb],[28,11+hb]],INK);else{g.eye(19,11+hb,{size:1});g.eye(28,11+hb,{size:1})}g.px([[18,9+hb],[19,9+hb],[20,9+hb],[27,9+hb],[28,9+hb],[29,9+hb]],'#e8e8f4');
+      g.poly([[18.5,14+hb],[29.5,14+hb],[28.5,23+hb],[24,27+hb+(p.s>0?1:0)],[19.5,23+hb]],'#f4f2fb',{round:true})},   // a long white beard
+    hat:(g,p,hb)=>{g.ball(24,6+hb,13,3.6,'#2a4a8a');g.poly([[14,6+hb],[34,6+hb],[27,-1+hb],[22,-5+hb],[19,0+hb]],'#2a4a8a',{round:true});g.px([[21,0+hb],[27,3+hb],[17,4+hb]],'#ffcf4a')}},
+};
+for(const [k,t] of Object.entries(FOLK))def(k,48,(g,f)=>folk(g,f,t),8,48,{atk:true,cls:'ch'});
+// the guard dog: slimmer, with four legs, a snout, floppy ears, a collar and a wagging tail
+def('dog',48,(g,f)=>{const p=tpose(f),C='#b07a4a',D='#7a4a2a',b=p.b,a=p.atk?3:0,wag=p.atk?0:[0,2,3,2,0,-2,-3,-2][f]||0;g.shadow(24,44,12,2.6);
+  g.limb(33,37,39+wag,31,2.4,C);   // the tail
+  g.ball(24,35,8,6,C);g.limb(19,36,19,43.5,3,C);g.limb(29,36,29,43.5,3,C);g.limb(21,38,21,44,3,dk(C,.12));g.limb(27,38,27,44,3,dk(C,.12));   // body and four legs
+  g.px([[18,44],[20,44],[28,44],[30,44]],D);g.rect(18,28+b,12,2,'#d24a3a',{L:.6});g.ball(24,31+b,1.6,1.6,'#ffcf4a');   // paws, collar and tag
+  g.ball(24,20+b+a,8.5,7.6,C);g.poly([[15,13+b],[18.5,12+b],[18.5,25+b],[14,23+b]],D,{round:true});g.poly([[33,13+b],[29.5,12+b],[29.5,25+b],[34,23+b]],D,{round:true});
+  g.ball(24,25+b+a,4.4,3.2,'#e8c8a0');g.rect(22,22+b+a,4,2,INK,{fx:1});
+  if(p.blink){g.eye(19,18+b+a,{closed:true});g.eye(27,18+b+a,{closed:true})}else{g.eye(19,17+b+a,{tall:true});g.eye(27,17+b+a,{tall:true})}
+  if(p.atk){g.rect(21,27+b+3,6,3,'#3a1424',{fx:1});g.px([[22,27+b+3],[25,27+b+3]],'#ffffff')}else if(f===2||f===3||f===4)g.rect(23,27+b,2,3,'#ff7aa8',{fx:1});   // panting
+  g.finish()},8,48,{atk:true,cls:'ch'});
+// the Scarecrow-Bot: a slimmer tin body on treads, jointed arms with straw poking out, a blinking antenna
+def('robot',48,(g,f)=>{const p=tpose(f),M='#b9bdd0',b=p.b;g.shadow(24,45,12,3);
+  g.rect(14,38,20,7,'#5b5680',{L:.45});for(let x=15;x<33;x+=4)g.rect(x+(f%2),40,2,3,'#8d8aa3',{fx:1});   // treads (they creep)
+  g.cyl(18,33,12,6,'#5b5680');g.cyl(16,21+b,16,13,M);g.rect(19,25+b,10,6,'#5b5680',{L:.5});g.px([[21,27+b],[26,29+b]],p.blink?'#2a5a2a':'#7bd36b');
+  const ay=p.atk?-8:p.s;for(const side of [0,1]){const pts=shiftY(side?mirror([[16,22],[11,26+ay],[10,31+ay]]):[[16,22],[11,26-ay],[10,31-ay]],b);
+    g.limb(pts[0][0],pts[0][1],pts[1][0],pts[1][1],3.2,M);g.limb(pts[1][0],pts[1][1],pts[2][0],pts[2][1],2.8,M);g.ball(pts[1][0],pts[1][1],1.6,1.6,'#8d8aa3');
+    g.px([[Math.round(pts[2][0])-1,Math.round(pts[2][1])+2],[Math.round(pts[2][0])+1,Math.round(pts[2][1])+2],[Math.round(pts[2][0]),Math.round(pts[2][1])+3]],'#e8c15a',3)}   // straw for fingers
+  g.px([[17,20+b],[30,20+b],[16,22+b]],'#e8c15a',3);
+  g.rect(16,6+b,16,13,M,{L:.6});g.rect(16,4+b,16,2,M,{L:.92});g.cyl(23,0+b,2,4,M);g.ball(24,0+b,1.8,1.5,(f===1||f===2||p.atk)?'#ff8a7a':'#e0302a');
+  g.rect(18,9+b,12,4,'#141020',{fx:1});const e=p.blink?'#2a6a7a':'#5ef0ff';g.rect(19,10+b,3,2,e,{fx:1});g.rect(26,10+b,3,2,e,{fx:1});g.rect(19,15+b,10,1,'#5b5680',{fx:1});g.px([[20,16+b],[23,16+b],[26,16+b]],'#5b5680');
+  g.finish()},8,48,{atk:true,cls:'ch'});
 
 // ---------- Zombies rising: each one's own growing stage (40×40) ----------
 const zm=g=>mound(g,20,33,14,4);
@@ -650,7 +707,7 @@ window.artSize=key=>SP[key]?[SP[key].n,SP[key].h]:[32,32];
 // art(key): an <svg> with the sprite's frames. Idle frames take turns (.pf0 … .pf3); the attack pose (.pfa) shows while a fighter strikes.
 window.art=(key,cls='')=>{const s=SP[key],fr=frames(key),w=s?s.n:32,h=s?s.h:32;
   let body='';if(fr){fr.forEach((r,i)=>{body+=`<image${fr.length>1||fr.atk?' class="pf'+i+'"':''} href="${uri(key,i,r)}" width="${w}" height="${h}"/>`});if(fr.atk)body+=`<image class="pfa" href="${uri(key,'a',fr.atk)}" width="${w}" height="${h}"/>`}
-  return `<svg class="ic px f${fr?fr.length:1} ${cls}" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">${body}</svg>`};
+  return `<svg class="ic px f${s&&s.seq?s.seq:fr?fr.length:1}${s&&s.cls?' '+s.cls:''} ${cls}" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">${body}</svg>`};
 // artRects(key): the first frame as plain squares, for tools that write files and for page backgrounds
 window.artRects=key=>{const fr=frames(key),w=SP[key]?SP[key].n:32,h=SP[key]?SP[key].h:32;
   return `<svg class="ic px" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${fr?fr[0]:''}</svg>`};

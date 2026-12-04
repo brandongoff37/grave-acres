@@ -245,8 +245,22 @@ const { launch, GAME, OUT } = require('./browser');
   { const vp = await (await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
     vp.on('pageerror', e => errs.push(e.message));
     await vp.goto(GAME); await vp.waitForTimeout(300); await vp.click('#playBtn'); await vp.waitForTimeout(900); await vp.evaluate(() => closeSheet());
-    ok(await vp.evaluate(() => ART_KEYS.length >= 80 && SEEDS.every(s => ART_KEYS.includes(s.id) && ART_KEYS.includes(s.id + '_g')) && !ART_KEYS.includes('gate') && art('shamb').match(/<image/g).length === 5 && /class="pfa"/.test(art('farmer')) && SEEDS.filter(x => x.type === 'zom').every(x => ART_KEYS.includes(x.id + '_b'))),
-      'hi-bit art: every seed has its own picture and growing stage; characters have a 4-frame idle loop and an attack pose; zombies have a back view for fights');
+    ok(await vp.evaluate(() => ART_KEYS.length >= 80 && SEEDS.every(s => ART_KEYS.includes(s.id) && ART_KEYS.includes(s.id + '_g')) && !ART_KEYS.includes('gate') && art('shamb').match(/<image/g).length === 9 && /class="ic px fz/.test(art('shamb')) && art('farmer').match(/<image/g).length === 9 && /class="ic px f8 ch/.test(art('farmer')) && /class="pfa"/.test(art('farmer')) && SEEDS.filter(x => x.type === 'zom').every(x => ART_KEYS.includes(x.id + '_b'))),
+      'hi-bit art: every seed has its own picture and growing stage; characters have an 8-frame idle loop and an attack pose; zombies have a back view for fights');
+    // v43: no zombie ever holds its arms straight out to the sides (in any frame, front or back), and every zombie reaches:
+    // its reaching frames put both hands in front of it (front view: over the chest; back view: up beside the head)
+    const arms = await vp.evaluate(() => { const out = { wide: [], noReach: [] };
+      const px = u => { const svg = decodeURIComponent(u.slice(u.indexOf(',') + 1)), pts = []; for (const m of svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="1" fill="([^"]+)"/g)) { if (/^#0a0614/.test(m[4])) continue; for (let i = 0; i < +m[3]; i++) pts.push([+m[1] + i, +m[2]]); } return pts; };
+      for (const z of SEEDS.filter(x => x.type === 'zom')) for (const k of [z.id, z.id + '_b']) {
+        const hrefs = [...art(k).matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+        hrefs.forEach((u, f) => { if (px(u).some(([x, y]) => y >= 14 && y <= 36 && (x < 8 || x > 40))) out.wide.push(k + '/' + f); });
+        const zone = k.endsWith('_b') ? ([x, y]) => y >= 11 && y <= 19 && (x <= 17 || x >= 31) : ([x, y]) => y >= 25 && y <= 31 && x >= 17 && x <= 31;
+        const col = u => { const m = new Map(), svg = decodeURIComponent(u.slice(u.indexOf(',') + 1)); for (const r of svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="1" fill="([^"]+)"/g)) for (let i = 0; i < +r[3]; i++) m.set((+r[1] + i) + ',' + r[2], r[4]); return m; };
+        const c0 = col(hrefs[0]), c5 = col(hrefs[5]), changed = [...c5].filter(([key, c]) => zone(key.split(',').map(Number)) && c0.get(key) !== c).length;
+        if (changed < 14) out.noReach.push(k + ':' + changed); }
+      return out; });
+    ok(!arms.wide.length, 'zombies never hold their arms straight out to the sides, in any frame ' + (arms.wide.length ? JSON.stringify(arms.wide.slice(0, 6)) : ''));
+    ok(!arms.noReach.length, 'every zombie reaches for the townsfolk in its loop, front and back ' + (arms.noReach.length ? JSON.stringify(arms.noReach) : ''));
     ok(await vp.evaluate(() => { S.level = 10; const ids = SEEDS.map(s => s.id); S.plots = Array.from({ length: 20 }, (q, i) => i < ids.length ? { seed: ids[i], t: Date.now() - seed(ids[i]).time * 600 } : {}); refresh();
       const f = document.getElementById('field').children; return ids.every((id, i) => f[i].querySelector('.art image') && f[i].querySelector('.art image').getAttribute('href') === document.createRange().createContextualFragment(art(id + '_g')).querySelector('image').getAttribute('href')); }),
       'each crop and zombie shows its own growing stage once it is 45% grown');

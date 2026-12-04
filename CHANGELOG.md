@@ -3,6 +3,13 @@
 
 
 
+## v43 — redrawn characters: slimmer, more detailed, and zombies that reach (2026-12-04)
+
+- **Every zombie and townsperson is redrawn** with slimmer, better-defined bodies: a head on a neck, shoulders and a waist, arms in two pieces with elbows and hands, legs with knees and shoes. Each part is shaded and outlined on its own, so the figures read clearly even small.
+- **More detail.** The Shambler has stitches, rips and a rope belt; the Dasher's track jacket has a zip and its legs jog in place; the Lugnut has big fists, a bib with buttons and a scar across his scalp; the Mossback wears a moss mantle with a flower; the Wrapster trails a loose bandage; the Night Count's cape has a red lining and a high collar; the Sporeling has three caps and drifting spores; the Bogsoak drips into its puddle. The farmer has overalls with a bib pocket, the constable a mustache and a whistle, the sheriff a vest, star and buckle, the guard a tabard and nose guard, the knight plate bands and a visor with breathing holes, the wizard a long beard and a starry robe, the dog four legs and a collar tag, and the Scarecrow-Bot jointed arms with straw fingers.
+- **Twice the animation frames.** Every character now has 8 idle frames instead of 4. Townsfolk breathe, blink and sway their tools.
+- **Zombies reach for the townsfolk.** No zombie holds its arms straight out to the sides anymore. They stand with their arms hanging, then every so often raise them toward the townsfolk, grasp, and lower them again, over and over. Each zombie reaches at its own time, so a row never moves together. In fights (seen from behind) their hands rise beside their heads; in the Horde (seen from the front) they reach toward you. The Lugnut still raises both fists over his head to smash.
+
 ## v42 — grounded skylines, slower fights, and fight voices (2026-12-04)
 
 - **No more floating buildings.** In every fight, each building along the horizon (town houses, barns, the town's landmark, and your own graveyard's gargoyle, headstones, mausoleum and lamp post at home) now stands on the grass below the horizon, on its own grassy bank with a stone footing.
