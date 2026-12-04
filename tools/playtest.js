@@ -170,8 +170,9 @@ const { launch, GAME, OUT } = require('./browser');
     try{S.plots=Array.from({length:20},()=>({}));Math.random=()=>0;ripe(0,'lily');let c=S.coins;harvest(0,null,true);bloom=S.coins-c;
       Math.random=()=>.99;ripe(0,'lily');c=S.coins;harvest(0,null,true);plain=S.coins-c}finally{Math.random=real}
     return bloom===420*5&&plain===420`)), 'Corpse Lily: a rare bloom sells for 5×');
-  ok(await p.evaluate(() => { S.horde = []; S.plots = Array.from({ length: 20 }, (q, i) => i < 4 ? { seed: 'pepper', t: Date.now() } : {}); S.plots[4] = { seed: 'corn', t: Date.now() };
-    for (let k = 0; k < 3; k++) resolveMob(true); closeSheet(); return S.plots.filter(q => q.seed === 'pepper').length === 4 && !S.plots[4].seed; }), 'Ghost Pepper: torch mobs never trample it (they still trample other crops)');
+  // (every other grave holds corn, so the mobs must wreck some corn: the old version left most graves empty and passed only by luck)
+  ok(await p.evaluate(() => { S.horde = []; S.plots = Array.from({ length: 20 }, (q, i) => ({ seed: i < 4 ? 'pepper' : 'corn', t: Date.now() }));
+    for (let k = 0; k < 3; k++) resolveMob(true); closeSheet(); return S.plots.filter(q => q.seed === 'pepper').length === 4 && S.plots.filter(q => q.ruin).length >= 3 && S.plots.every(q => q.seed === 'pepper' || q.seed === 'corn' || q.ruin); }), 'Ghost Pepper: torch mobs never trample it (they still wreck the corn around it)');
   ok(await p.evaluate(() => { let heals = 0, splash = 0, bad = 0;
     for (let n = 0; n < 40; n++) { const mine = [makeZ({ id: 1, s: 'moss' }, 0), makeZ({ id: 2, s: 'spore' }, 1)], foes = [makeFoe(['knight', 7, 30], 0), makeFoe(['guard', 5, 20], 1), makeFoe(['farmer', 3, 12], 2)];
       const r = simulate(mine, foes); for (const st of r.steps) { if (st.kind === 'heal' && st.a[1] === 0 && st.a[0] === 'm') heals++; if (st.kind === 'splash') { splash++; if (st.t[0] !== 'f') bad++; } } }
@@ -354,6 +355,41 @@ const { launch, GAME, OUT } = require('./browser');
     await tp.click('#sheetBody .toolbar button.gold'); await tp.waitForTimeout(400);
     const after = await tp.evaluate(i => ({ p: S.plots[i], coins: S.coins, left: S.plots.filter(q => q && q.ruin).length }), g.ruined[0]);
     ok(after.p && !after.p.ruin && !after.p.seed && after.coins === g.coins - g.cost && after.left === 3, 'repairing a grave costs ' + g.cost + ' coins and opens it for planting again');
+    // v40: torch mobs set zombies on fire (mob fights only), the fire burns each turn, and few who fall to a mob crawl back
+    const fire = await tp.evaluate(() => {
+      const sq = ids => ids.map((s, i) => makeZ({ id: i, s, n: 'Z' + i, v: 3 }, i));
+      S.level = 7; S.beaten = { 0: 1, 1: 1, 2: 1 };
+      const out = { raidFire: 0, burns: 0, ignites: 0, ignOk: true, dmgOk: true, turnsOk: true, dogOk: true, townTorch: TOWNS.some((t, i) => townFoes(i).some(f => f.torch)) };
+      for (let n = 0; n < 60; n++) {
+        out.raidFire += simulate(sq(['brute', 'brute', 'vamp', 'mummy']), townFoes(2), townWall(2)).steps.filter(s => s.kind === 'burn' || s.ign).length;
+        const mine = sq(['mummy', 'brute', 'brute', 'sprint', 'sprint', 'sprint']), foes = mobForce().map((f, i) => makeFoe(f, i, f[3]));
+        foes.forEach(f => { if (f.torch === (f.k === 'dog')) out.dogOk = false; });
+        const r = simulate(mine, foes), left = {};
+        r.steps.forEach((s, j) => {
+          if (s.kind === 'hit' && s.a[0] === 'f' && s.t[0] === 'm') {
+            const up = s.hp[0][s.t[1]] > 0, torch = foes[s.a[1]].torch;
+            if (!!s.ign !== !!(up && torch)) out.ignOk = false;
+            if (s.ign) { out.ignites++; left[s.t[1]] = BURN_TURNS; }
+          }
+          if (s.kind === 'burn') {
+            out.burns++; const i = s.a[1], bd = Math.max(1, Math.round(mine[i].max * BURN)), lost = r.steps[j - 1].hp[0][i] - s.hp[0][i];
+            if (!(left[i] > 0)) out.turnsOk = false; left[i]--;
+            if (s.left !== (s.hp[0][i] > 0 ? left[i] : 0)) out.turnsOk = false;
+            if (lost !== bd) out.dmgOk = false;
+          }
+        });
+      }
+      return out;
+    });
+    ok(fire.raidFire === 0 && !fire.townTorch && fire.dogOk, 'torch mob fire: only mob townsfolk carry torches (dogs just bite, and raids never burn)');
+    ok(fire.ignOk && fire.ignites > 50, 'torch mob fire: every torch hit that leaves a zombie standing sets it on fire (' + fire.ignites + ' fires)');
+    ok(fire.burns > 50 && fire.dmgOk && fire.turnsOk, 'torch mob fire: a burning zombie loses ' + 8 + '% of its health at the start of each of its next 2 turns, and another hit relights it (' + fire.burns + ' burns)');
+    const crawl = await tp.evaluate(() => { const keep = S.horde, run = c => { let n = 0; for (let k = 0; k < 4000; k++) n += settleLosses([{ hp: 0, zid: -1 }], c).crawled; return n / 4000; }; const r = { mob: run(MOB_CRAWL), raid: run(CRAWL_HOME) }; S.horde = keep; return r; });
+    ok(crawl.mob > .07 && crawl.mob < .13 && crawl.raid > .16 && crawl.raid < .24, 'zombies who fall to a torch mob crawl back about 1 in 10 times (' + crawl.mob.toFixed(2) + '); after a raid, 1 in 5 (' + crawl.raid.toFixed(2) + ')');
+    // Spores splash damage really lands on a second townsperson (it was only written in the fight log in v37 to v39)
+    const sp = await tp.evaluate(() => { let n = 0, bad = 0; for (let k = 0; k < 30; k++) { const r = simulate([makeZ({ id: 0, s: 'spore', n: 'S', v: 3 }, 0)], [0, 1, 2].map(i => makeFoe(['farmer', 1, 60], i, 1)));
+      r.steps.forEach((s, j) => { if (s.kind === 'splash') { n++; const i = s.t[1], m = /for (\d+)/.exec(s.text); if (r.steps[j - 1].hp[1][i] - s.hp[1][i] !== +m[1]) bad++; } }); } return { n, bad }; });
+    ok(sp.n > 20 && sp.bad === 0, 'Spores: splash damage takes health off the second townsperson, exactly as the fight log says (' + sp.n + ' splashes)');
     await tp.close(); }
   // v35: fights glide, and no fighter is ever squashed, stretched or tilted at an odd angle (only slides and exact quarter turns)
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
@@ -367,6 +403,18 @@ const { launch, GAME, OUT } = require('./browser');
         if (performance.now() - t0 < 4000) requestAnimationFrame(tick); else res({ frames, most: Math.max(...[...seen.values()].map(s => s.size)), bad: [...bad].slice(0, 3) }); }; requestAnimationFrame(tick); }));
     ok(fm.bad.length === 0, 'fights: fighters only slide or turn in exact quarter turns, never squashed, stretched or tilted ' + (fm.bad.length ? JSON.stringify(fm.bad) : ''));
     ok(fm.most > fm.frames * .4, 'fights: moves glide smoothly (a fighter took ' + fm.most + ' positions in ' + fm.frames + ' screen refreshes)');
+    await tp.close(); }
+  // v40: on screen, a zombie a torch hits gets a flickering flame; skipping to the end puts every fire out
+  { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(GAME); await tp.waitForTimeout(300); await tp.click('#playBtn'); await tp.waitForTimeout(800);
+    await tp.evaluate(() => { closeSheet(); S.level = 6; S.beaten = { 0: 1 }; S.horde = []; ['brute', 'brute', 'mummy'].forEach((s, i) => S.horde.push({ id: S.zid++, s, n: 'Z' + i })); S.nextMob = Date.now() + 1e6; save(); refresh();
+      mobForce = () => [['farmer', 4, 999, 1, 'torch'], ['farmhand', 4, 999, 1, 'torch']]; resolveMob(false); });
+    const lit = await tp.waitForFunction(() => { const f = document.querySelector('#battle .u .flame'); return f && !f.closest('.foe') && f.querySelector('svg') && f.querySelector('.f2') ? true : false; }, null, { timeout: 20000 }).then(() => true, () => false);
+    const log = await tp.evaluate(() => document.getElementById('log').innerText);
+    ok(lit && /sets them on fire/.test(log), 'torch mob fight: a zombie a torch hits catches a flickering flame, and the log says so');
+    await tp.click('#skipBtn'); await tp.waitForTimeout(400);
+    ok(await tp.evaluate(() => !document.querySelector('#battle .flame') && /burned up for good|mob/i.test(document.getElementById('result').innerText)), 'skipping to the end puts every fire out, and the result says the fallen burned up');
     await tp.close(); }
   // v34: the graveyard's tree sways through 8 pixel frames (no slanting), the fog and lights glide; every town has its own building
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();

@@ -48,7 +48,7 @@ Option flags on any call: `{fx:1}` exact color (no lighting), `{fx:2}` no outlin
 ## Animation
 - **Characters:** a 4-frame idle loop (breathing and swaying) plus an **attack pose** that shows while they strike (`.atk` on the fighter). The drawing function gets the frame number (0 to 3, or `'atk'`); `pose(f)` turns it into a bob, an arm sway and an attack flag.
 - **Back views:** each zombie also has `<id>_b`, drawn by the same function with `back = true` (no face, back of the head and clothes). In a fight your zombies stand at the bottom facing the town, so they use their back views; the townsfolk face you.
-- **Two-frame sprites:** ripe crops sway; the torch has 4 flame frames; the gargoyle's eyes, the mausoleum's door glow, the crow in the tree and the loot chest flicker.
+- **Two-frame sprites:** ripe crops sway; the torch has 4 flame frames; the gargoyle's eyes, the mausoleum's door glow, the crow in the tree and the loot chest flicker. `flame` (v40, 16×16) is the fire a torch mob sets on a zombie: a teardrop drawn row by row in flat fire colors (orange outside, yellow, a pale core, no shading or outline, because fire glows), whose tip leans one pixel-step left, then right. In a fight it sits over the middle of the burning zombie's picture (`.u .a>.flame`).
 - The page shows exactly one frame at a time (`.f2` / `.f4` and `.pf0`…`.pf3` in `index.html`), with neighbors offset so a row doesn't move in lockstep. Everything else that moves does so **in steps** (about 12 frames a second) instead of gliding. With "reduce motion" on, the first frame just stays.
 
 ## The flat 3/4 scenes

@@ -190,7 +190,9 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 - If the game is open when a mob arrives, the fight is shown on the battlefield (`playBattle(..., atHome=true)`), then the result is applied. If the game was closed, the result is applied straight away and shown as a report.
 - Start after your first overrun town. Arrive every 7–12 minutes (also resolved when you reopen the game).
 - Size: 2 + level ÷ 2.5 (max 6). Stronger with level and with total town rebuilds.
-- Mob townsfolk hit with `MOB_ATK` (0.75) of their base attack and have the 50% health boost (v37).
+- Mob townsfolk hit with `MOB_ATK` (0.7) of their base attack and have the 50% health boost (v37).
+- **Fire (v40):** mob townsfolk carry torches (`mobForce()` tags each one `'torch'`, so `makeFoe` sets `u.torch`; dogs and Guard Dogs just bite, and town raids never have it). Every hit that leaves a zombie standing sets it on fire (`burn = BURN_TURNS`, 2). At the start of each of its turns a burning zombie takes `BURN` (8%) of its max health, at least 1, before it acts; if that drops it, it loses the turn. Another hit relights the fire (back to 2 turns; it doesn't stack). Steps: the hit carries `ign`, and a `'burn'` step carries `left` (turns of fire still to come). Playback puts a 2-frame `flame` on the zombie, sparks when it burns, and puts it out when the fire ends, the zombie falls or the fight is skipped.
+- **Burned for good (v40):** defenders who fall to a mob crawl back only `MOB_CRAWL` (1 in 10) of the time, against `CRAWL_HOME` (1 in 5) after a raid. `settleLosses(mine, crawl)` takes the chance.
 - **Win:** coins (10 × level), bones (1 + level ÷ 3), XP. **Lose:** 15% of coins stolen, and the mob **wrecks graves** (v37): `ruinCount` = mob size − 2, between 1 and 4, picked at random from open and planted graves (not Ghost Peppers). Whatever was growing there is lost.
 
 ## Wrecked graves (v37)
@@ -240,4 +242,4 @@ Plot costs (plots 9–20): 60, 90, 130, 180, 250, 330, 420, 520, 650, 800, 1000,
 | Pickleton, Hayford | 3–4 Shamblers/Dashers | ~85–95% (teaching) |
 | Mudbury → Castle Kale | level-appropriate squad, no mutants (two Lugnuts from Cobble Creek on) | ~25–35% (harder since v37: town walls and +50% townsfolk health; fights last about 2–2½ times longer) |
 | The Capital | level-10 squad | ~20% without mutants, ~85–90% with 3 mutants |
-| Torch mobs | reasonable home horde | ~100% early, ~50–80% later |
+| Torch mobs | reasonable home horde | ~100% early, ~35–75% later; deadlier since v40: about 2 defenders lost for good at level 4 and 4–5 at levels 7–10 (v39: 1.5 and 3) |

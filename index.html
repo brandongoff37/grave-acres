@@ -741,6 +741,11 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 /* the fight scene keeps its own height; a long fight log scrolls instead of stretching the scene */
 #battle>.stage{align-self:start}
 #battle>#log{max-height:min(60vh,440px);overflow-y:auto}
+/* a zombie on fire from a torch mob (v40): a flickering flame at its middle; it goes out when the burn ends or the zombie falls */
+.u .a{position:relative}
+.u .a>.flame{position:absolute;left:30%;top:34%;width:40%;height:40%;z-index:3;pointer-events:none}
+.u .flame svg{width:100%;height:100%;display:block}
+.u.dead .flame{display:none}
 </style>
 </head>
 <body>
@@ -829,7 +834,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=39"></script>
-<script src="game.js?v=39"></script>
+<script src="art.js?v=40"></script>
+<script src="game.js?v=40"></script>
 </body>
 </html>

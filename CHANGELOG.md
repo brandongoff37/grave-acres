@@ -3,6 +3,14 @@
 
 
 
+## v40 — torch mobs bring fire (2026-12-04)
+
+- **Torches burn.** Every hit from a torch sets the zombie on fire. A burning zombie loses 8% of its health at the start of each of its next 2 turns, and another hit lights it again. Burning zombies wear a flickering flame, sparks fly when the fire bites, and the fight log says "and sets them on fire" and "is on fire and burns for 2". Mob dogs just bite, and town raids never burn.
+- **Burned for good.** Zombies who fall to a torch mob crawl back only 1 time in 10 (it's still 1 in 5 after a raid). The result card now says how many defenders "burned up for good".
+- **Deadlier at every level past the start.** Typical home hordes now lose about 2 defenders for good to a level-4 mob (was 1.5) and 4 to 5 at levels 7 to 10 (was 3), and win a little less often (about 72% at level 4, 38% at level 7, 61% at level 10). Level-2 mobs are still an easy win for new players. The townsfolk's plain hits are a touch softer (`MOB_ATK` 0.75 → 0.7) because the fire now does much of the damage.
+- How to play, the torch mob card and the design notes explain the fire.
+- **Bug fix:** the Sporeling's Spores ability now really does its splash damage. Since v37 the fight log showed "Spores drift onto …" but the second townsperson never lost the health.
+
 ## v39 — holes in the wall, and a bigger sky (2026-12-04)
 
 - **The wall breaks open in holes.** Instead of the whole wall falling, it breaks open right where the Lugnuts hit it. Two Lugnuts always knock **one hole**; every extra Lugnut knocks one more (three Lugnuts, two holes; four, three).

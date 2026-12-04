@@ -50,7 +50,11 @@ const WALL_CUT = .5;                           // while a town's wall stands, zo
 const WALL_BASE = [20,28,36,40,56,66,80];      // how much smashing each town's wall takes (it rebuilds stronger, like the town)
 const townWall = i => Math.round((WALL_BASE[i]||30)*townMult(i));
 const TOWN_ATK = [1.07,.52,.37,.21,.27,.28,.44];           // how hard each town's townsfolk hit, tuned so raids are harder but winnable (see DESIGN.md)
-const MOB_ATK = .75;                            // the same for torch mobs
+const MOB_ATK = .7;                             // the same for torch mobs (a little softer since v40: their fire does the rest)
+// Torch mobs (v40) are deadlier to the horde: every hit from a torch sets the zombie on fire, and it burns for BURN of
+// its health at the start of each of its next BURN_TURNS turns (another hit relights it). Defenders who fall to a
+// torch mob are burned, so only MOB_CRAWL of them crawl back (raids: CRAWL_HOME).
+const BURN = .08, BURN_TURNS = 2, MOB_CRAWL = .1;
 const townFoes = ti => TOWNS[ti].foes.map((f,i)=>makeFoe([f[0],f[1]*TOWN_ATK[ti],f[2]],i,townMult(ti)));
 const RUIN_COST = () => 20+10*S.level;         // coins to repair one grave a torch mob ruined
 const ruinCount = mobSize => Math.max(1,Math.min(4,mobSize-2));   // a small mob ruins 1 grave, the biggest ruin 4
@@ -825,7 +829,7 @@ const alive = u => u.hp>0;
 function makeZ(z,i){const s=zStats(z);return{side:'m',idx:i,k:z.s,atk:s.atk,hp:s.hp,max:s.hp,zid:z.id,name:z.n||s.name,ab:s.ab||{},mut:z.mut,v:z.v||0}}
 // Every zombie still standing after a won fight earns a veteran star (up to 3). Returns the ones promoted.
 function promote(mine){const up=[];mine.filter(alive).forEach(u=>{const z=S.horde.find(z=>z.id===u.zid);if(z&&(z.v||0)<STAR_MAX){z.v=(z.v||0)+1;S.stats.stars++;up.push(z)}});return up}
-function makeFoe(f,i,mult=1){const d=FOES[f[0]];const hp=Math.round(f[2]*mult*FOE_HP);return{side:'f',idx:i,k:f[0],atk:Math.round(f[1]*mult*10)/10,hp,max:hp,name:d.name,ab:d.ab||{},scale:mult}}
+function makeFoe(f,i,mult=1){const d=FOES[f[0]];const hp=Math.round(f[2]*mult*FOE_HP);return{side:'f',idx:i,k:f[0],atk:Math.round(f[1]*mult*10)/10,hp,max:hp,name:d.name,ab:d.ab||{},scale:mult,torch:f[4]==='torch'&&f[0]!=='dog'}}   // a torch mob's people carry torches (dogs just bite)
 // wallMax (raids only): the town's wall. While it stands, zombies' hits on townsfolk do half damage. Lugnuts slam it every
 // turn (and hurt themselves doing it). The townsfolk patch it back to full at the end of every round unless two or more
 // Lugnuts hit it in that round, so one Lugnut can never break it alone.
@@ -845,6 +849,8 @@ function simulate(mine,foes,wallMax){
       if(!alive(a))continue;
       const us=a.side==='m'?mine:foes, them=a.side==='m'?foes:mine;
       if(!them.some(alive))break;
+      if(a.burn>0){const bd=Math.max(1,Math.round(a.max*BURN));a.hp-=bd;a.burn--;   // on fire from a torch mob
+        rec(a,null,a.name+' is on fire and burns for '+bd+(a.hp<=0?' — down!':''),'burn',{left:alive(a)?a.burn:0});if(!alive(a))continue}
       if(a.stunned){a.stunned=false;rec(a,null,a.name+' is wrapped up and loses a turn','stun');continue}
       if(wall&&wall.up&&a.side==='m'&&a.ab.wallbreak){
         smashers++;hitters.push(a.idx);const hit=Math.max(1,Math.round(a.atk*(.75+Math.random()*.5)));
@@ -873,9 +879,10 @@ function simulate(mine,foes,wallMax){
           let txt=a.name+(s?' strikes again —':' hits')+' '+t.name+' for '+dmg+(walled?(wall.up?' over the wall':' from behind the wall'):'')+(crit?' (critical!)':'');
           if(ab.drain){const h=Math.min(Math.ceil(dmg*ab.drain),a.max-a.hp);if(h>0){a.hp+=h;txt+=', drains '+h}}
           if(ab.stun&&t.hp>0&&Math.random()<ab.stun){t.stunned=true;txt+=' and wraps them up'}
+          let ign=false;if(a.torch&&t.side==='m'&&t.hp>0){if(!t.burn)txt+=' and sets them on fire';t.burn=BURN_TURNS;ign=true}
           if(t.hp<=0)txt+=' — down!';
-          rec(a,t,txt,'hit');
-          if(ab.splash){const near=them.filter(u=>alive(u)&&u!==t);if(near.length){const o=pick(near);const sd=Math.max(1,Math.round(dmg*ab.splash)-(o.ab.armor||0));   // (dmg already halved if the wall stands)o.hp-=sd;
+          rec(a,t,txt,'hit',ign?{ign:1}:null);
+          if(ab.splash){const near=them.filter(u=>alive(u)&&u!==t);if(near.length){const o=pick(near);const sd=Math.max(1,Math.round(dmg*ab.splash)-(o.ab.armor||0));o.hp-=sd;   // (dmg is already halved if the wall stands)
             rec(a,o,'Spores drift onto '+o.name+' for '+sd+(o.hp<=0?' — down!':''),'splash');
             if(o.hp<=0&&o.ab.rally){const os=o.side==='m'?mine:foes;os.filter(alive).forEach(u=>u.atk+=o.ab.rally);if(os.some(alive))rec(o,null,'The '+o.name+"'s rallying cry gives the others +"+o.ab.rally+' attack!','info')}}}
           const tside=t.side==='m'?mine:foes;
@@ -895,9 +902,9 @@ function simulate(mine,foes,wallMax){
   }
   return {win:!foes.some(alive)&&mine.some(alive),steps,wall:wall&&wall.up,holes:wall?wall.holes.length:0};
 }
-function settleLosses(mine){
+function settleLosses(mine,crawl=CRAWL_HOME){
   const fallen=mine.filter(u=>!alive(u));let crawled=0;
-  const lost=fallen.filter(()=>{if(Math.random()<CRAWL_HOME){crawled++;return false}return true}).map(u=>u.zid);
+  const lost=fallen.filter(()=>{if(Math.random()<crawl){crawled++;return false}return true}).map(u=>u.zid);
   S.horde=S.horde.filter(z=>!lost.includes(z.id));
   return {lost:lost.length,crawled};
 }
@@ -1007,6 +1014,8 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     el.style.translate='0px '+fy+'px';el.classList.add('thru')};
   const els={m:[],f:[]},shown={m:[],f:[]},list=side=>side==='m'?mine:foes;
   const body=el=>el.querySelector('.a svg')||el.querySelector('.a');
+  // a flickering flame on a zombie a torch mob has set on fire (v40)
+  const ignite=(el,on)=>{if(!el)return;let f=el.querySelector('.flame');if(on&&!f){f=document.createElement('span');f.className='flame';f.innerHTML=art('flame');(el.querySelector('.a')||el).appendChild(f)}else if(!on&&f)f.remove()};
   const A_=(el,frames,opt)=>anim&&el?el.animate(frames,opt):null;
   // ---- effect helpers: everything below draws on .fxl, a flat layer over the field, in stage pixels ----
   const at=el=>{const r=el.querySelector('.a').getBoundingClientRect(),s=stage.getBoundingClientRect();return [r.left+r.width/2-s.left,r.top+r.height*.55-s.top,r.width]};
@@ -1136,6 +1145,7 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     const from=k;while(k<result.steps.length)lines.push(result.steps[k++].text);
     const last=result.steps[result.steps.length-1];if(last){apply(last.hp,false,true);wallTo(last.w)}
     for(let j=from;j<result.steps.length;j++){const s=result.steps[j];if(s.kind==='wallfall')openHoles(s);else if(s.kind==='cross')goThru(els.m[s.a[1]],s.hole,0)}
+    els.m.forEach(el=>ignite(el,false));   // the fight's over: fires out
     showLog();fighting=false;
     const winners=els[result.win?'m':'f'].filter(el=>el&&!el.classList.contains('dead'));
     winners.forEach(el=>el.classList.add('cheer'));
@@ -1149,7 +1159,12 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     const st=result.steps[k++],d=stepTime();lines.push(st.text);showLog();
     const A=st.a&&els[st.a[0]][st.a[1]],T=st.t&&els[st.t[0]][st.t[1]],crit=/critical/.test(st.text);
     const au=st.a&&list(st.a[0])[st.a[1]],tu=st.t&&list(st.t[0])[st.t[1]];
-    if(st.kind==='hit'&&A&&T){
+    if(st.ign&&T)setTimeout(()=>{if(!over)ignite(T,true)},d*.55);   // a torch mob's hit sets the zombie on fire
+    if(st.kind==='burn'&&A){   // a burning zombie takes its fire damage at the start of its turn
+      if(anim){const r=at(A);burst(r[0],r[1]-r[2]*.1,{n:8,colors:['#ffc23a','#f0602a','#fff4c2'],spread:26,size:6,dur:620,grav:-60,up:30,cls:'soft'})}
+      A_(body(A),[{transform:'none'},{transform:'translateX(-2px)'},{transform:'translateX(2px)'},{transform:'none'}],{duration:d*.5,easing:'ease-in-out'});
+      timer=setTimeout(()=>{if(over)return;apply(st.hp,false);if(!st.left)ignite(A,false);timer=setTimeout(step,d*.45)},d*.35);
+    }else if(st.kind==='hit'&&A&&T){
       const dur=d*1.05,down=st.hp[st.t[0]==='m'?0:1][st.t[1]]<=0;
       attack(A,T,au,dur);
       timer=setTimeout(()=>{if(over)return;
@@ -1259,13 +1274,13 @@ function mobForce(){
   const pool=['farmer','farmhand','dog'].concat(L>=4?['constable']:[],L>=6?['guard','sheriff']:[],L>=9?['knight']:[]);
   const base={farmer:[2,11],farmhand:[3,13],dog:[3,10],constable:[4,18],guard:[6,26],sheriff:[6,22],knight:[9,40]};
   const m=1+L*.06+Object.values(S.beaten).reduce((a,b)=>a+b,0)*.025;
-  return Array.from({length:n},()=>{const k=pick(pool);return [k,base[k][0]*MOB_ATK,base[k][1],m]});
+  return Array.from({length:n},()=>{const k=pick(pool);return [k,base[k][0]*MOB_ATK,base[k][1],m,'torch']});
 }
 function mobRow(){
   if(!mobUnlocked())return '';
   if(!S.nextMob)scheduleMob();
   const left=(S.nextMob-Date.now())/1000;
-  return '<div class="row" style="background:#4a1f2466"><div class="em">'+art('torch')+'</div><div class="info"><b>Torch mob</b>The towns you raid will send angry mobs to your graveyard. Your strongest '+squadCap()+' zombies defend. Lose, and the mob wrecks graves (you pay to repair them) and steals coins.<br>Next mob in about <b style="color:var(--ink)">'+fmt(left)+'</b></div></div>';
+  return '<div class="row" style="background:#4a1f2466"><div class="em">'+art('torch')+'</div><div class="info"><b>Torch mob</b>The towns you raid will send angry mobs to your graveyard. Your strongest '+squadCap()+' zombies defend. Their torches set zombies on fire, and few who fall crawl back. Lose, and the mob wrecks graves (you pay to repair them) and steals coins.<br>Next mob in about <b style="color:var(--ink)">'+fmt(left)+'</b></div></div>';
 }
 function mobTick(){
   if(!mobUnlocked()){$('mobBanner').style.display='none';$('nbRaid').hidden=true;return}
@@ -1290,7 +1305,7 @@ function resolveMob(away){
   const mine=def.map(makeZ),foes=force.map((f,i)=>makeFoe(f,i,f[3]));
   const res=def.length?simulate(mine,foes):{win:false,steps:[]};
   const settle=()=>{
-    const {lost,crawled}=settleLosses(mine);const o={win:res.win,lost,crawled,any:def.length>0};
+    const {lost,crawled}=settleLosses(mine,MOB_CRAWL);const o={win:res.win,lost,crawled,any:def.length>0};   // burned defenders rarely make it back
     if(res.win){o.bones=1+Math.floor(S.level/3);o.coins=10*S.level;S.bones+=o.bones;S.coins+=o.coins;S.stats.mobWins++;gainXP(5*S.level);sfx.win();o.up=promote(mine)}
     else{
       // the mob wrecks graves: the tougher the mob, the more (1 to 4). Capsaicin: it won't touch a Ghost Pepper
@@ -1303,7 +1318,7 @@ function resolveMob(away){
   const story=o=>(o.win?'<p><b style="color:var(--green)">Your horde drove the mob off!</b> You scavenged '+o.coins+' coins and '+o.bones+' bones.</p>'
       :'<p><b style="color:var(--red)">'+(o.any?'The mob broke through!':'No zombies were home to stop the mob!')+'</b> They wrecked '+o.ruined+' grave'+(o.ruined===1?'':'s')+' and made off with '+o.stolen+' coins. Tap a wrecked grave to repair it ('+o.fix+' coins each).'+(o.peppers?' Your Ghost Pepper'+(o.peppers>1?'s were':' was')+' too hot to touch.':'')+'</p>')+
     (o.up&&o.up.length?'<p>'+mi('star')+' Veteran star'+(o.up.length>1?'s':'')+' for '+o.up.map(z=>z.n).join(', ')+'</p>':'')+
-    (o.lost?'<p>'+o.lost+' defender'+(o.lost>1?'s':'')+' fell for good'+(o.crawled?', and '+o.crawled+' crawled back':'')+'.</p>':o.crawled?'<p>'+o.crawled+' fallen defender'+(o.crawled>1?'s':'')+' crawled back home.</p>':'');
+    (o.lost?'<p>'+o.lost+' defender'+(o.lost>1?'s':'')+' burned up for good'+(o.crawled?', and '+o.crawled+' crawled back':'')+'.</p>':o.crawled?'<p>'+o.crawled+' fallen defender'+(o.crawled>1?'s':'')+' crawled back home.</p>':'');
   if(away||!def.length){
     const o=settle();refresh();
     return openSheet('<h3>'+mi('torch')+(away?'A mob came while you were away':'The torch mob is here!')+'</h3><div class="sumrow">'+foes.map(f=>'<div class="s">'+art(f.k)+'</div>').join('')+'</div>'+story(o)+
@@ -1392,6 +1407,7 @@ function howtoHTML(){
     '<p>Zombies who fall in a raid are lost, though 1 in '+Math.round(1/CRAWL_HOME)+' crawls home. Overrunning a town unlocks the next one. Beaten towns rebuild a little stronger each time and pay a bit less. During a fight, tap Speed for ×2 or ×4, or skip straight to the result. To skip every fight, change <b>Fights</b> in the gear menu.</p>')+
   sec('torch','Torch mobs',
     '<p>Once you overrun your first town, angry townsfolk come for your graveyard every 7 to 12 minutes, even while the game is closed. A warning shows when one is on the way. Your strongest zombies defend automatically.</p>'+
+    '<p><b>They bring fire.</b> Every hit from a torch sets the zombie on fire: it burns for '+Math.round(BURN*100)+'% of its health at the start of each of its next '+BURN_TURNS+' turns, and another hit lights it again. Zombies who fall to a mob are burned, so only 1 in '+Math.round(1/MOB_CRAWL)+' crawls back. Send your toughest zombies, and keep the horde big enough to take the losses.</p>'+
     '<p><b>Win:</b> coins, bones and XP. <b>Lose:</b> they steal 15% of your coins and <b>wreck graves</b>: 1 for a small mob, up to 4 for the biggest. A wrecked grave loses whatever was growing in it and can\'t be planted until you tap it and pay to repair it ('+RUIN_COST()+' coins each at your level). Ghost Peppers are too hot to touch, and a big, healthy horde is the best defense.</p>')+
   sec('stall','The Market and every day',
     '<p>Buy soil feeds one at a time or in packs of '+PACK+' ('+Math.round((1-PACK_OFF)*100)+'% off). One feed is on sale each day ('+Math.round((1-DEAL_OFF)*100)+'% off). <b>Crop upgrades</b> make a crop sell for more (Yield) or grow faster (Speed), up to 3 times each.</p>'+

@@ -256,6 +256,14 @@ def('tilePath',32,g=>{g.rect(0,6,32,20,SOIL,{L:.6,fx:16});g.rect(0,11,32,1,dk(SO
   g.px([[4,8],[13,15],[22,9],[28,23],[9,24],[19,18]],'#9a7048');g.px([[7,14],[25,16]],'#5a3d25');
   for(const x of [1,6,12,18,23,29]){g.px([[x,6],[x+1,5]],'#46634d');g.px([[x+2,26],[x+3,27]],'#46634d')}g.finish({rim:false})});
 // ground texture for the graveyard (repeats): dark grass with tufts and a few pebbles
+// a little flame on a zombie a torch mob set on fire (v40); frame 2 flickers
+def('flame',16,(g,f)=>{
+  // a teardrop of fire, drawn row by row in exact colors (fire glows, so no shading): orange outside, yellow, a pale core
+  const W=[0,0,.6,1,1.5,2,2.5,3,3.5,4,4.4,4.6,4.6,4.2,3.6,2.6];
+  for(let y=2;y<16;y++){const lean=y<8?(f?1:-1)*(8-y)/6:0,cx=8+lean;
+    for(let x=0;x<16;x++){const d=Math.abs(x+.5-cx),w=W[y];if(d>w)continue;
+      const c=d<w-3.2&&y>8?'#fff4c2':d<w-1.6&&y>5?'#ffc23a':'#f0602a';g.put(x,y,c,.6,1|2,0)}}
+  g.px([[f?3:12,f?3:2],[f?11:4,1]],'#ffc23a');g.out=g.c.slice()},2);
 // ---------- v37: wrecked graves and town walls ----------
 // a grave bed a torch mob tore up: churned clods, a scorch mark, chips of broken headstone
 def('bedRuin',48,g=>{const S=SOIL;g.rect(2,3,44,21,S,{L:.5,fx:16});g.rect(2,24,44,4,S,{L:.24});
