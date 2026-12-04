@@ -284,6 +284,17 @@ const { launch, GAME, OUT } = require('./browser');
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);
   ok(vs.length >= 5 && new Set(vs).size === 1, 'version numbers match everywhere (v' + [...new Set(vs)].join(', v') + ')');
+  // v30: the title screen moves in crisp pixel steps: the logo and hand only slide (no tilting, spinning or zooming), and leaving doesn't zoom
+  { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(GAME); const seen = [];
+    for (let i = 0; i < 14; i++) { await tp.waitForTimeout(370); seen.push(await tp.evaluate(() => ['.t-logo', '.t-hand', '.t-menu'].map(s => getComputedStyle(document.querySelector(s)).transform))); }
+    const flat = seen.flat(), only2D = flat.every(t => t === 'none' || /^matrix\(1, 0, 0, 1, -?[\d.]+, -?[\d.]+\)$/.test(t));
+    const moved = new Set(seen.map(r => r[0])).size > 1 && new Set(seen.map(r => r[1])).size > 1;
+    ok(only2D && moved, 'title screen: the logo and hand move in flat pixel steps (no tilt, spin or zoom) ' + (only2D ? '' : JSON.stringify([...new Set(flat)].slice(0, 4))));
+    await tp.click('#playBtn'); await tp.waitForTimeout(120);
+    ok(await tp.evaluate(() => getComputedStyle(document.getElementById('title')).transform === 'none'), 'title screen: leaving fades out without zooming');
+    await tp.close(); }
   // v28/v29: easy-to-read text. The reading font loads (and is saved for offline play), pixel lettering is only on a few big words, nothing visible is under 12px
   ok(['Jersey15', 'Atkinson-400', 'Atkinson-700', 'Atkinson-800'].every(f => sw.includes('./fonts/' + f + '.woff2') && fs.existsSync(__dirname + '/../fonts/' + f + '.woff2')), 'the reading font is in the game and saved for offline play');
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();

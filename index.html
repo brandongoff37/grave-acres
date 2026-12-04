@@ -613,6 +613,44 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 .u .a{width:54px;height:54px}
 .u.dead .b{transform:rotate(84deg) translate(8%,-6%) scale(.92)}
 .u.dead:nth-child(even) .b{transform:rotate(-84deg) translate(-8%,-6%) scale(.92)}
+
+/* ================= Title screen (v30) =================
+   Tight, crisp pixel motion: nothing tilts, spins or blurs. The logo drops in once and then bobs in two
+   steps, the hand shakes now and then as if clawing out (its fingers wiggle on their own), square stars
+   blink, a blinking arrow points at Play, and the menu pops in from the bottom. */
+.t-star{width:3px;height:3px;animation:twinkle 3s infinite}
+.t-star.x{box-shadow:0 -3px #fff9,0 3px #fff9,-3px 0 #fff9,3px 0 #fff9}   /* a plus-shaped sparkle */
+@keyframes twinkle{0%,64%{opacity:1}65%,82%{opacity:.2}83%,100%{opacity:1}}
+.t-moon{filter:none;right:-1%;top:-10px;width:56px;height:56px}
+.t-logo{animation:logoIn .5s both,logoBob 2.4s .5s infinite}
+@keyframes logoIn{0%{transform:translateY(-36px);opacity:0}60%{transform:translateY(4px);opacity:1}100%{transform:none}}
+@keyframes logoBob{0%,49%{transform:none}50%,100%{transform:translateY(-3px)}}
+.t-logo-px{filter:drop-shadow(0 6px 0 #0006)}   /* a hard pixel shadow under the logo instead of a blurry one */
+.t-hand{width:120px;height:120px;margin-left:-60px;animation:clawOut 4.2s 1.2s infinite}
+@keyframes clawOut{0%,82%{transform:none}84%{transform:translate(-2px,-2px)}87%{transform:translate(2px,-3px)}90%{transform:translate(-2px,-1px)}93%,100%{transform:none}}
+/* the ground: a strip of pixel grass the width of the scene, with a lit top edge */
+.t-scene::before{opacity:1;filter:brightness(.8);left:0;right:0}
+.t-scene::after{left:0;right:0;bottom:-22px;height:56px;background:var(--grass) 0 0/64px 64px;box-shadow:inset 0 3px 0 #ffffff1f,inset 0 -3px 0 #0006,0 4px 0 #0005}
+/* the menu: bigger, clearer words; Play gets a blinking pixel arrow instead of a soft glow */
+.t-menu{gap:10px}
+.t-menu #titleInfo{font-size:15px;text-wrap:balance;color:#ddd6f0;text-align:center;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px}
+#titleInfo .mi{width:20px;height:20px;margin-right:4px;vertical-align:-4px}
+#playBtn{font-size:26px;padding:12px;letter-spacing:1px;animation:none;display:flex;align-items:center;justify-content:center;gap:12px}
+#playBtn::before{content:"";width:0;height:0;border:8px solid transparent;border-left:10px solid currentColor;border-right:0;animation:arrow 1s infinite}
+@keyframes arrow{0%,49%{opacity:1;transform:none}50%,100%{opacity:1;transform:translateX(4px)}}
+.t-menu>.toolbar button{font-size:17px;padding-top:11px;padding-bottom:11px}
+.t-menu .newg .toolbar button{white-space:normal}   /* the New game panel's two buttons can wrap onto two lines on small phones */
+.t-menu>*{animation:menuIn .36s both}
+.t-menu>:nth-child(2){animation-delay:.05s}.t-menu>:nth-child(3){animation-delay:.1s}.t-menu>:nth-child(4){animation-delay:.16s}.t-menu>:nth-child(5){animation-delay:.2s}
+@keyframes menuIn{from{opacity:0;transform:translateY(12px)}}
+/* leaving: a quick fade, no zoom (zooming blurs pixel art) */
+#title{transition:opacity .3s}#title.gone{transform:none}
+/* tall phones: the logo, scene and menu sit together in the middle of the screen, not stuck to the top */
+@media (orientation:portrait){.t-top{margin-top:auto}.t-menu{margin-bottom:auto}.t-scene{margin-bottom:24px}}
+/* sideways computers: the menu is sized to match the logo next to it */
+@media (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4){.t-menu{zoom:1.2}}
+@media (orientation:landscape) and (min-width:900px) and (min-height:900px) and (min-aspect-ratio:5/4){.t-menu{zoom:1.45}}
+@media (prefers-reduced-motion:reduce){.t-logo,.t-hand,.t-star,#playBtn::before,.t-menu>*{animation:none}}
 </style>
 </head>
 <body>
@@ -680,7 +718,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 
 <div id="title">
   <div class="t-top" aria-hidden="true">
-    <div class="t-moon" data-art="moon"></div><i class="t-star" style="left:8%;top:20px"></i><i class="t-star" style="left:30%;top:6px;animation-delay:-.8s"></i><i class="t-star" style="left:55%;top:30px;animation-delay:-1.5s"></i><i class="t-star" style="left:16%;top:48px;animation-delay:-2s"></i>
+    <div class="t-moon" data-art="moon"></div><i class="t-star" style="left:8%;top:20px"></i><i class="t-star x" style="left:30%;top:9px;animation-delay:-.8s"></i><i class="t-star" style="left:55%;top:30px;animation-delay:-1.5s"></i><i class="t-star" style="left:16%;top:48px;animation-delay:-2.2s"></i><i class="t-star" style="left:44%;top:4px;animation-delay:-.4s"></i><i class="t-star x" style="left:4%;top:62px;animation-delay:-1.9s"></i><i class="t-star" style="left:68%;top:14px;animation-delay:-2.6s"></i>
     <h1 class="t-logo" aria-label="Grave Acres"><span class="t-logo-px" data-art="logo"></span></h1>
     <div class="t-scene"><span class="t-tree" data-art="tree"></span><span class="t-s a" data-art="garg0"></span><span class="t-s b" data-art="stone0"></span><span class="t-s c" data-art="wood2"></span><span class="t-hand" data-art="hand"></span></div>
   </div>
@@ -701,7 +739,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=29"></script>
-<script src="game.js?v=29"></script>
+<script src="art.js?v=30"></script>
+<script src="game.js?v=30"></script>
 </body>
 </html>

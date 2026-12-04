@@ -3,6 +3,14 @@
 
 
 
+## v30 — a tighter title screen (2026-12-04)
+
+- **Crisp pixel motion.** The logo used to tilt back and forth in 3D and the zombie hand rocked side to side, which stretched and smeared the pixel art. Now the logo drops in once and bobs in two clean steps, and the hand wiggles its fingers and now and then shakes as if it's clawing out of the ground.
+- **Pixel details.** Square stars that blink (two are little plus-shaped sparkles), the moon moved clear of the logo, a hard pixel shadow under the logo, and a strip of pixel grass for the ground instead of a flat slab.
+- **Play button.** A blinking pixel arrow points at Play instead of the soft glow. The menu pops in from the bottom when the game opens, and leaving the title screen is a quick fade instead of a blurry zoom.
+- **Text.** Bigger, brighter tagline and buttons, sized to match the logo on computers. Returning players see their level, zombies and coins with little icons.
+- **Layout.** On tall phones the logo, scene and menu sit together in the middle of the screen. On small phones, the New game panel's buttons wrap instead of getting cut off.
+
 ## v29 — text with a soft pixel look (2026-12-04)
 
 - **In between pixel and smooth.** Reading text now uses Jersey 15, a free font with a soft pixel look. It's easier to read than the old tiny pixel font but still fits the game's style. It takes the same space as v28's text, so nothing moved.

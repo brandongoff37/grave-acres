@@ -1376,7 +1376,7 @@ function fitTitle(){
 addEventListener('resize',fitTitle);
 function showTitle(){
   started=false;lockOrientation('portrait');
-  $('titleInfo').innerHTML=S.seen?'Level '+S.level+' · '+S.horde.length+' zombie'+(S.horde.length===1?'':'s')+' · '+fmtN(S.coins)+' coins':'Grow crops. Raise the dead. Raid the neighbors.';
+  $('titleInfo').innerHTML=S.seen?'<span>'+mi('star')+'Level '+S.level+'</span><span>'+mi('shamb')+S.horde.length+' zombie'+(S.horde.length===1?'':'s')+'</span><span>'+mi('coin')+fmtN(S.coins)+' coins</span>':'Grow crops. Raise the dead. Raid the neighbors.';
   $('playBtn').textContent=S.seen?'Continue':'Play';$('tNew').hidden=!S.seen;$('titlePanel').innerHTML='';$('title').classList.remove('gone');$('title').hidden=false;fitTitle();
 }
 function titlePanel(kind){
