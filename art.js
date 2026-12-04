@@ -256,6 +256,16 @@ def('tilePath',32,g=>{g.rect(0,6,32,20,SOIL,{L:.6,fx:16});g.rect(0,11,32,1,dk(SO
   g.px([[4,8],[13,15],[22,9],[28,23],[9,24],[19,18]],'#9a7048');g.px([[7,14],[25,16]],'#5a3d25');
   for(const x of [1,6,12,18,23,29]){g.px([[x,6],[x+1,5]],'#46634d');g.px([[x+2,26],[x+3,27]],'#46634d')}g.finish({rim:false})});
 // ground texture for the graveyard (repeats): dark grass with tufts and a few pebbles
+// the night sky over a fight (v36): bands of color that get lighter toward the horizon (with a checkerboard of pixels
+// between bands, the pixel-art way to blend), a few stars, and a line of distant hills. 64×24, repeats sideways, shown at 2×.
+def('tileSky',64,g=>{const B=['#15112a','#1e1838','#272046','#312855','#3b3163'];
+  const band=y=>y<4?0:y<8?1:y<11?2:y<14?3:4;
+  for(let y=0;y<24;y++)for(let x=0;x<64;x++){let b=band(y);if((y===3||y===7||y===10||y===13)&&(x+y)%2)b=Math.min(4,b+1);g.put(x,y,B[b],.6,1|2,0)}
+  g.px([[5,2],[19,5],[33,1],[46,4],[58,8],[27,9],[11,11],[52,1]],'#ffffff');g.px([[40,7],[14,6],[61,3],[24,2],[36,12]],'#9d93c8');
+  const hill=x=>Math.round(17.5-1.6*Math.sin(x/64*Math.PI*4)-1.2*Math.sin(x/64*Math.PI*10+1));
+  for(let x=0;x<64;x++){const h=hill(x);for(let y=h;y<24;y++)g.put(x,y,y===h?'#33405a':'#232c3c',.6,1|2,0)}
+  for(const tx of [9,10,30,47,48,49])g.px([[tx,hill(tx)-1]],'#1b2230');   // a few far-off trees
+  g.out=g.c.slice()},1,24);
 def('tileGrass',32,g=>{g.rect(0,0,32,32,'#34463c',{fx:1});
   for(const [x,y] of [[3,5],[17,3],[27,9],[9,18],[22,21],[5,27],[29,28],[14,12]]){g.px([[x,y],[x+1,y-1],[x+2,y]],'#46634d');g.px([[x+1,y]],'#56785a')}
   g.px([[11,7],[25,15],[7,23],[19,29]],'#2b3a33');g.px([[20,10],[4,14]],'#5a5772');g.finish({rim:false})});

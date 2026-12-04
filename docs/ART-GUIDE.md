@@ -15,6 +15,7 @@ Each sprite is a grid of square pixels:
 | 40×40 | crops, every growing stage, the rising hand |
 | 48×30 | grave beds (`bed`, `bedOpen`) |
 | 32×40 | headstones, obelisk, wooden board, lantern post, gargoyle, urn (no crosses) |
+| 64×24 | `tileSky`, the night sky over a fight (stars and distant hills; repeats sideways, shown at 2×) |
 | 48×48 | town buildings: `tPickle`, `tHay`, `tMud`, `tCobble`, `tFort`, `tCastle`, `tCapital` (one per town, in `TOWN_ART` in `game.js`), plus the plain `house` |
 | 64×64 | the dead oak and the mausoleum |
 | 32×32 | torch, chest, moon, ground and road tiles, app icon |

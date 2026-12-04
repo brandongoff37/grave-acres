@@ -361,7 +361,7 @@ const nextLockedIndex = () => S.plots.findIndex(p=>p===null);
 
 // The fence picture is handed to the CSS as a background (the back fence and the title screen use it)
 // the pixel ground and dirt textures repeat across the graveyard and the graves
-for(const [v,k] of [['--grass','tileGrass'],['--bedImg','bed'],['--bedOpenImg','bedOpen'],['--moonImg','moon'],['--path','tilePath']])document.documentElement.style.setProperty(v,'url("data:image/svg+xml,'+encodeURIComponent(artRects(k).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
+for(const [v,k] of [['--grass','tileGrass'],['--bedImg','bed'],['--bedOpenImg','bedOpen'],['--moonImg','moon'],['--path','tilePath'],['--sky','tileSky']])document.documentElement.style.setProperty(v,'url("data:image/svg+xml,'+encodeURIComponent(artRects(k).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
 document.documentElement.style.setProperty('--fence','url("data:image/svg+xml,'+encodeURIComponent(artRects('fence').replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
 // Which headstone each grave keeps: rounded stones, obelisks, wooden boards, lantern posts, a gargoyle and an urn. No crosses.
 const GROW_STAGE=.45;

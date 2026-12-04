@@ -677,6 +677,23 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 .u .b{transition:opacity .5s,filter .5s}
 .u.dead .b{transform:rotate(90deg) translate(12%,-4%)}
 .u.dead:nth-child(even) .b{transform:rotate(-90deg) translate(-12%,-4%)}
+
+/* ================= Fight backdrop (v36) =================
+   A strip of night sky runs across the top of the fight (stars, then distant hills at the horizon), so the moon hangs in
+   the sky instead of sitting on the grass. The town's buildings stand along the horizon, staggered: two small, dim ones
+   far back, two bigger, brighter ones up front, and the middle one (a town's landmark) behind and between them. */
+.stage{background:var(--sky) 0 0/128px 48px repeat-x,var(--grass) 0 0/64px 64px}
+.stage::before{top:6px;right:5%;width:30px;height:30px}
+.skyline{position:absolute;left:0;right:0;top:-62px;height:62px;display:block;opacity:1;filter:none}
+.skyline span{position:absolute;display:block}
+.skyline span:nth-child(1){left:3%;bottom:14px;width:40px;height:40px;z-index:1;filter:brightness(.58)}
+.skyline span:nth-child(2){left:17%;bottom:0;width:48px;height:48px;z-index:3;filter:brightness(.86)}
+.skyline span:nth-child(3){left:calc(50% - 24px);bottom:9px;width:48px;height:48px;z-index:2;filter:brightness(.72)}
+.skyline span:nth-child(4){left:62%;bottom:1px;width:48px;height:48px;z-index:3;filter:brightness(.86)}
+.skyline span:nth-child(5){left:77%;bottom:14px;width:40px;height:40px;z-index:1;filter:brightness(.58)}
+/* the "Raiding Hayford" label stands at the left end of the dirt road like a sign, so it doesn't hide the houses */
+.mid{position:relative}
+.vs{top:50%;left:6px;right:auto;transform:translateY(-50%);font-size:14px;z-index:1;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -723,11 +740,10 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
     <div id="raidPick"></div>
     <div id="battle" style="display:none">
       <div class="stage" id="stage">
-        <div class="vs" id="vsTxt">VS</div>
         <div class="ground">
           <div class="skyline" id="skyline" aria-hidden="true"></div>
           <div class="side" id="foes"></div>
-          <div class="mid"></div>
+          <div class="mid"><div class="vs" id="vsTxt">VS</div></div>
           <div class="side" id="mine"></div>
         </div>
       </div>
@@ -765,7 +781,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=35"></script>
-<script src="game.js?v=35"></script>
+<script src="art.js?v=36"></script>
+<script src="game.js?v=36"></script>
 </body>
 </html>

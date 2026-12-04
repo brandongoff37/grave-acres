@@ -3,6 +3,12 @@
 
 
 
+## v36 — a night sky over fights, and staggered houses (2026-12-04)
+
+- **A sky behind the fight.** A strip of pixel-art night sky now runs across the top of the fight scene: darker at the top and lighter toward the horizon, with stars and a line of distant hills. The moon hangs in the sky instead of looking like it's sitting on the grass.
+- **Staggered houses.** The town's buildings no longer stand in one straight row. Two small, dim ones sit far back near the hills, two bigger, brighter ones stand up front, and the middle one (the fort, castle or capitol on the bigger towns) stands behind and between them, so the town has depth.
+- The "Raiding …" label now sits at the left end of the dirt road like a sign, so it doesn't cover the houses.
+
 ## v35 — smooth fights (2026-12-04)
 
 - **Fights glide.** Running in, lunges, hops, knockbacks, sparks, damage numbers, screen shakes and the loot chest used to move in jerky steps about 12 times a second. Now they move smoothly, like the graveyard's background. Fighters still play their own drawn frames (the idle loop and the attack pose).
