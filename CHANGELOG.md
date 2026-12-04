@@ -3,6 +3,10 @@
 
 
 
+## v44 — zombies reach outward (2026-12-04)
+
+- When a zombie reaches for the townsfolk, its arms now go **out, away from its body**, instead of curling in toward its chest or head. From behind (in fights) the arms rise up and out past the shoulders, clear of the head; from the front they reach down and out toward you. They stay at a slant, so arms are still never held straight out to the sides. When it grasps, its hands stretch a little further out.
+
 ## v43 — redrawn characters: slimmer, more detailed, and zombies that reach (2026-12-04)
 
 - **Every zombie and townsperson is redrawn** with slimmer, better-defined bodies: a head on a neck, shoulders and a waist, arms in two pieces with elbows and hands, legs with knees and shoes. Each part is shaded and outlined on its own, so the figures read clearly even small.

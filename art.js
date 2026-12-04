@@ -476,21 +476,25 @@ function arm2(g,pts,sleeve,skin,o={}){const [s,e,h]=pts;g.limb(s[0],s[1],e[0],e[
   if(o.hand===false)return;const hr=o.hr||2;g.ball(h[0],h[1]+.4,hr,hr*1.05,skin);
   const hx=Math.round(h[0]-.5),hy=Math.round(h[1]+hr-.4);
   if(o.claw)g.px([[hx-1,hy+1],[hx,hy+2],[hx+1,hy+1]],dk(skin,.55));else if(o.fingers)g.px([[hx-1,hy+1],[hx+1,hy+1]],dk(skin,.42))}
-// zombie arms: hanging (sway), rising, reaching, attacking. From the front the arms come toward you, so the hands end up in
-// front of the chest; from behind they reach away from you, up the screen, so the hands rise beside the head.
+// zombie arms: hanging (sway), rising, reaching, attacking. v43.1: when a zombie reaches, its arms go OUT, away from its
+// body, at a slant (never straight out to the sides). From the front they reach toward you, down and out past its
+// hips; from behind they reach away up the screen and out past its shoulders, clear of its head. Frame 6 grasps a
+// little further out.
 function zArm(p,back,side,z){const s=side?-p.s:p.s;let pts;
   if(p.atk&&z.atkArm)pts=z.atkArm(back);
-  else if(p.atk)pts=back?[[16.5,21],[15.5,16.5],[16.8,11.5]]:[[16.5,21],[14.5,24],[17.5,24.5]];
-  else if(p.reach>=1)pts=back?[[16.5,21],[16,18.2],[16.8,15.2]]:[[16.5,21],[15,24.5],[18,27.8]];
-  else if(p.reach>0)pts=back?[[16.5,21],[15.5,20.5],[15.6,17.6]]:[[16.5,21],[15,25.8],[16.8,29.5]];
+  else if(p.atk)pts=back?[[16.5,21],[13.6,16],[11.6,11]]:[[16.5,21],[13.6,23.8],[11.8,25.6]];
+  else if(p.reach>=1){const o=p.claw?.6:0;pts=back?[[16.5,21],[13.8,17],[11.8-o,13-o*.5]]:[[16.5,21],[13.8,24.6],[12-o,27.4-o*.3]]}
+  else if(p.reach>0)pts=back?[[16.5,21],[14.6,19.4],[13.2,16.2]]:[[16.5,21],[14.4,26],[12.8,29.6]];
   else pts=[[16.5,21],[15.2+s*.35,27],[15.2+s*.7,32.3]];
-  if(z.armDx)pts=pts.map(([x,y],i)=>[x-(i?z.armDx:z.armDx*.6),y]);
+  if(z.armDx){const k=p.reach&&!p.atk?0:1;pts=pts.map(([x,y],i)=>[x-(i?z.armDx:z.armDx*.6)*k,y])}   // a broad zombie's arms start further out (less so when reaching, so they stay on screen)
   pts=shiftY(pts,p.b);return side?mirror(pts):pts}
+// for the playtest: where a zombie's hand is in a given frame
+window.zHand=(k,f,back,side)=>zArm(zpose(f),back,side||0,ZOMBIES[k]||{})[2];
 // the shared zombie: legs, torso, clothes, arms, neck and head, then its own face and hair
 function zombie(g,f,back,z){const p=zpose(f),b=p.b;
   if(z.under)z.under(g,p,back);else feetShadow(g);
   if(z.legs!==false)legs2(g,z.pants,z.shoes,Object.assign({w:z.legW},z.legOpt?z.legOpt(p,f,back):{}));
-  const behind=back&&(p.reach>0||p.atk)&&!(p.atk&&z.armsUp),arms=()=>{for(const side of [0,1])arm2(g,zArm(p,back,side,z),z.sleeve||z.shirt,z.skin,{bare:z.bare,cuff:z.cuff,claw:p.claw||p.atk,fingers:!p.claw&&!p.atk,uw:z.uw,fw:z.fw,hr:(z.hr||2)*(p.reach>=1&&!back?1.2:1)})};   // reaching toward you, the hands come closer, so they look bigger
+  const behind=back&&(p.reach>0||p.atk)&&!(p.atk&&z.armsUp),arms=()=>{for(const side of [0,1])arm2(g,zArm(p,back,side,z),z.sleeve||z.shirt,z.skin,{bare:z.bare,cuff:z.cuff,claw:p.claw||p.atk,fingers:!p.claw&&!p.atk,uw:z.uw,fw:z.fw,hr:(z.hr||2)*(p.reach>=1&&!back&&!z.hr?1.2:1)})};   // reaching toward you, the hands come closer, so they look bigger
   if(behind)arms();   // reaching away from you: the head and shoulders hide where the arms start
   torso2(g,b,z.shirt,{w:z.w});if(z.clothes)z.clothes(g,p,back);
   const over=p.atk&&z.armsUp;   // fists raised over the head are drawn last, in front of it

@@ -254,13 +254,14 @@ const { launch, GAME, OUT } = require('./browser');
       for (const z of SEEDS.filter(x => x.type === 'zom')) for (const k of [z.id, z.id + '_b']) {
         const hrefs = [...art(k).matchAll(/href="([^"]+)"/g)].map(m => m[1]);
         hrefs.forEach((u, f) => { if (px(u).some(([x, y]) => y >= 14 && y <= 36 && (x < 8 || x > 40))) out.wide.push(k + '/' + f); });
-        const zone = k.endsWith('_b') ? ([x, y]) => y >= 11 && y <= 19 && (x <= 17 || x >= 31) : ([x, y]) => y >= 25 && y <= 31 && x >= 17 && x <= 31;
-        const col = u => { const m = new Map(), svg = decodeURIComponent(u.slice(u.indexOf(',') + 1)); for (const r of svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="1" fill="([^"]+)"/g)) for (let i = 0; i < +r[3]; i++) m.set((+r[1] + i) + ',' + r[2], r[4]); return m; };
-        const c0 = col(hrefs[0]), c5 = col(hrefs[5]), changed = [...c5].filter(([key, c]) => zone(key.split(',').map(Number)) && c0.get(key) !== c).length;
-        if (changed < 14) out.noReach.push(k + ':' + changed); }
+        // v43.1: when it reaches, each hand goes OUT, away from the body (further from the middle than when resting, and past
+        // the shoulder), and up from where it hangs, at a slant: never level with the shoulder like arms held out sideways
+        const back = k.endsWith('_b'), rest = zHand(z.id, 0, back), r = zHand(z.id, 5, back), grab = zHand(z.id, 6, back), sh = 16.5 - (z.id === 'brute' ? 0 : 0);
+        const outward = 24 - r[0] > 24 - rest[0] + 1.5 && r[0] < sh - 3 && 24 - grab[0] >= 24 - r[0], raised = r[1] < rest[1] - 2, slanted = Math.abs(r[1] - 21) >= .5 * Math.abs(r[0] - 16.5);
+        if (!(outward && raised && slanted)) out.noReach.push(k + ' ' + JSON.stringify({ rest, r })); }
       return out; });
     ok(!arms.wide.length, 'zombies never hold their arms straight out to the sides, in any frame ' + (arms.wide.length ? JSON.stringify(arms.wide.slice(0, 6)) : ''));
-    ok(!arms.noReach.length, 'every zombie reaches for the townsfolk in its loop, front and back ' + (arms.noReach.length ? JSON.stringify(arms.noReach) : ''));
+    ok(!arms.noReach.length, 'every zombie reaches for the townsfolk in its loop, front and back, with its arms going out away from its body at a slant ' + (arms.noReach.length ? JSON.stringify(arms.noReach) : ''));
     ok(await vp.evaluate(() => { S.level = 10; const ids = SEEDS.map(s => s.id); S.plots = Array.from({ length: 20 }, (q, i) => i < ids.length ? { seed: ids[i], t: Date.now() - seed(ids[i]).time * 600 } : {}); refresh();
       const f = document.getElementById('field').children; return ids.every((id, i) => f[i].querySelector('.art image') && f[i].querySelector('.art image').getAttribute('href') === document.createRange().createContextualFragment(art(id + '_g')).querySelector('image').getAttribute('href')); }),
       'each crop and zombie shows its own growing stage once it is 45% grown');
