@@ -3,6 +3,12 @@
 
 
 
+## v38 — tougher town walls (2026-12-04)
+
+- **Walls are harder to break, and get harder town by town.** Wall strength goes 20, 28, 36, 46, 56, 66, 80 from Pickleton to The Capital (it was 12 → 48), and still grows each time a town rebuilds. Two Lugnuts now need about 10 slams to bring down Cobble Creek's wall, 12 at Fort Turnip and 14 at Castle Kale (it was 6–9).
+- **The Capital is a fortress.** Two ordinary Lugnuts almost never break its wall. Bring three (it falls about 4 times in 10), four (about 9 in 10), or mutant or veteran Lugnuts.
+- Each town's townsfolk were retuned so first tries stay in the same "harder but winnable" range: about 90% at Pickleton and Hayford, 25–35% from Mudbury to Castle Kale, and about 85% at The Capital with 3 mutants. Since the wall stands longer, more of each fight is spent at half damage, so fights in the walled-up towns run a little longer.
+
 ## v37 — town walls, Wallbreaker Lugnuts, tougher townsfolk, and wrecked graves (2026-12-04)
 
 - **Every town has a wall.** It runs along the townsfolk's side of the road in raids. While it stands, your zombies only do **half damage** to the townsfolk ("hits Constable for 2 over the wall").

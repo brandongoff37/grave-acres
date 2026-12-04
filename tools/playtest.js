@@ -308,6 +308,7 @@ const { launch, GAME, OUT } = require('./browser');
     ok(w.lone === 0 && w.loneHurt, 'town wall: one Lugnut never breaks it, and hurts himself every time he slams it (' + w.lone + ' falls in 60)');
     ok(w.pair >= 50 && w.overOnlyWhileUp, 'town wall: two or more Lugnuts break it (' + w.pair + '/60), and "over the wall" hits stop once it falls');
     ok(w.pr > .4 && w.pr < .62, 'town wall: zombies do about half damage while it stands (' + w.pr.toFixed(2) + ' of normal)');
+    ok(await tp.evaluate(() => TOWNS.every((t, i) => !i || townWall(i) > townWall(i - 1)) && townWall(6) >= 4 * townWall(0) && townWall(0) >= 20), 'town walls get tougher town by town (' + (await tp.evaluate(() => TOWNS.map((t, i) => townWall(i)).join(', '))) + ')');
     ok(w.wallbreaker && w.foeHp, 'Lugnut is a Wallbreaker (no more Tough), and townsfolk have 50% more health');
     // a lost torch mob wrecks graves (not Ghost Peppers); a wrecked grave can't be planted and costs coins to repair
     const g = await tp.evaluate(() => {

@@ -47,9 +47,9 @@ const townArt = i => TOWN_ART[i] || 'house';
 // ---- Town walls, tougher townsfolk and ruined graves (v37) ----
 const FOE_HP = 1.5;                            // townsfolk have 50% more health than before v37
 const WALL_CUT = .5;                           // while a town's wall stands, zombies' hits on townsfolk do half damage
-const WALL_BASE = [12,16,20,26,32,40,48];      // how much smashing each town's wall takes (it rebuilds stronger, like the town)
+const WALL_BASE = [20,28,36,46,56,66,80];      // how much smashing each town's wall takes (it rebuilds stronger, like the town)
 const townWall = i => Math.round((WALL_BASE[i]||30)*townMult(i));
-const TOWN_ATK = [1.1,.52,.38,.33,.38,.41,.46];           // how hard each town's townsfolk hit, tuned so raids are harder but winnable (see DESIGN.md)
+const TOWN_ATK = [1.07,.52,.37,.24,.29,.3,.44];           // how hard each town's townsfolk hit, tuned so raids are harder but winnable (see DESIGN.md)
 const MOB_ATK = .75;                            // the same for torch mobs
 const townFoes = ti => TOWNS[ti].foes.map((f,i)=>makeFoe([f[0],f[1]*TOWN_ATK[ti],f[2]],i,townMult(ti)));
 const RUIN_COST = () => 20+10*S.level;         // coins to repair one grave a torch mob ruined

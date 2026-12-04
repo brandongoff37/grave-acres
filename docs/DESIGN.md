@@ -105,7 +105,7 @@ Mossback and Sporeling were tuned in fights, not just on paper: 4 Mossbacks beat
 | Scarecrow-Bot (`robot`) | **Sweep** — Armored, and every swing hits two zombies |
 
 ## Towns
-**v37: townsfolk have 50% more health (`FOE_HP`)** and each town's attack is scaled by `TOWN_ATK` (`[1.1, .52, .38, .33, .38, .41, .46]`), tuned with the town walls so raids are harder than before but winnable (see Balance targets). The table below shows the base numbers before those two changes.
+**v37: townsfolk have 50% more health (`FOE_HP`)** and each town's attack is scaled by `TOWN_ATK` (`[1.07, .52, .37, .24, .29, .3, .44]`, retuned in v38 for the tougher walls), tuned with the town walls so raids are harder than before but winnable (see Balance targets). The table below shows the base numbers before those two changes.
 
 Each town must be overrun before the next unlocks. After each win the town rebuilds **20% stronger** (up to +200%); repeat loot is 60% coins (+10% per rebuild), half bones, half XP.
 
@@ -126,7 +126,7 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 
 ## Town walls (v37)
 - Every raid is fought against the town's wall (`simulate(mine, foes, townWall(ti))`). Torch mobs at your graveyard have no wall.
-- Wall strength: `WALL_BASE` = 12, 16, 20, 26, 32, 40, 48 for Pickleton → The Capital, times the town's rebuild strength (`townMult`).
+- Wall strength (v38, tougher and climbing faster): `WALL_BASE` = 20, 28, 36, 46, 56, 66, 80 for Pickleton → The Capital (it was 12 → 48 in v37), times the town's rebuild strength (`townMult`, +20% per rebuild). With a typical squad's two ordinary Lugnuts the wall falls about every time at Cobble Creek and Fort Turnip, about 6 times in 10 at Castle Kale, and almost never at The Capital, which needs 3 Lugnuts (falls ~40%), 4 (~90%), or mutant/veteran Lugnuts.
 - While the wall stands, zombies' hits on townsfolk (and spore splash) do **half damage** (`WALL_CUT`, at least 1). The log says "over the wall".
 - **Lugnuts** (Wallbreaker) slam the wall instead of attacking, every turn while it stands: the wall loses the Lugnut's attack × 75–125%, and he loses 7% of his max health (at least 1), which can knock him out.
 - **One Lugnut can't break it:** the wall never drops below 1 from a round's first Lugnut, and at the end of every round in which fewer than two Lugnuts hit it, the townsfolk patch it back to full (step `patch`). When two or more Lugnuts hit it in the same round, the damage sticks, and it falls when it reaches 0 (step `wallfall`). After that, every hit does full damage and Lugnuts fight normally.
