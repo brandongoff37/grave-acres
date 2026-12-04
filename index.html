@@ -712,6 +712,35 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 .plot .fix{position:relative;top:14%;display:inline-flex;align-items:center;gap:2px;font-size:12px;color:#ffe9a3;background:#120c1ecc;padding:1px 5px;white-space:nowrap}
 .plot .fix .mi{width:13px;height:13px}
 .wline{margin:6px 0 4px;font-size:13px;color:var(--muted);line-height:1.35}.wline .mi{margin-right:4px}
+
+/* ================= Compact battlefield, holes in the wall (v39) =================
+   More sky: the night sky is 80px tall and the moon sits high in it; the fighters stand in one row on each side
+   (shrinking a little on narrow screens instead of wrapping onto a second row), and the road is narrower.
+   The wall now stands along the zombies' side of the road, so the road is the townsfolk's yard. It's built from
+   40px sections: when it breaks, the sections where the Lugnuts hit become holes (rubble), and zombies that squeeze
+   through stand in the yard, right in front of the townsfolk. Painting order: townsfolk, then the wall, then zombies. */
+.stage{padding-top:92px;background:var(--sky) 0 0/128px 80px repeat-x,var(--grass) 0 0/64px 64px}
+.stage::before{top:10px;right:6%;width:30px;height:30px}
+.vs{position:absolute;top:8px;left:8px;right:auto;transform:none;z-index:4;font-size:14px;white-space:nowrap}
+.ground{padding:4px 4px 6px}
+.side{flex-wrap:nowrap;gap:0 2px;min-height:0}
+.u{flex:0 1 54px;width:auto;min-width:30px}
+.u .a{width:100%;max-width:54px;height:auto;aspect-ratio:1}
+.u .hp{width:min(40px,80%)}
+.mid{height:40px}
+.skyline{top:-92px;height:92px}
+.skyline span:nth-child(1),.skyline span:nth-child(5){bottom:16px}
+.skyline span:nth-child(3){bottom:10px}
+.skyline span:nth-child(2),.skyline span:nth-child(4){bottom:2px}
+.twall{top:auto;bottom:0;height:24px;background:none;z-index:auto}
+.twall .seg{position:absolute;top:0;width:40px;height:24px;background:var(--wall) 0 0/64px 24px repeat-x}
+.twall.cracked .seg{background-image:var(--wallCrack)}
+.twall .seg.hole{background-image:var(--wallBroke)}
+.twall.breached .whp{display:none}
+.u.thru{z-index:2}
+/* the fight scene keeps its own height; a long fight log scrolls instead of stretching the scene */
+#battle>.stage{align-self:start}
+#battle>#log{max-height:min(60vh,440px);overflow-y:auto}
 </style>
 </head>
 <body>
@@ -758,10 +787,11 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
     <div id="raidPick"></div>
     <div id="battle" style="display:none">
       <div class="stage" id="stage">
+        <div class="vs" id="vsTxt">VS</div>
         <div class="ground">
           <div class="skyline" id="skyline" aria-hidden="true"></div>
           <div class="side" id="foes"></div>
-          <div class="mid"><div class="twall" id="twall" aria-hidden="true"><div class="whp"><i></i></div></div><div class="vs" id="vsTxt">VS</div></div>
+          <div class="mid"><div class="twall" id="twall" aria-hidden="true"></div></div>
           <div class="side" id="mine"></div>
         </div>
       </div>
@@ -799,7 +829,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=38"></script>
-<script src="game.js?v=38"></script>
+<script src="art.js?v=39"></script>
+<script src="game.js?v=39"></script>
 </body>
 </html>

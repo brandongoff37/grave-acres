@@ -47,9 +47,9 @@ const townArt = i => TOWN_ART[i] || 'house';
 // ---- Town walls, tougher townsfolk and ruined graves (v37) ----
 const FOE_HP = 1.5;                            // townsfolk have 50% more health than before v37
 const WALL_CUT = .5;                           // while a town's wall stands, zombies' hits on townsfolk do half damage
-const WALL_BASE = [20,28,36,46,56,66,80];      // how much smashing each town's wall takes (it rebuilds stronger, like the town)
+const WALL_BASE = [20,28,36,40,56,66,80];      // how much smashing each town's wall takes (it rebuilds stronger, like the town)
 const townWall = i => Math.round((WALL_BASE[i]||30)*townMult(i));
-const TOWN_ATK = [1.07,.52,.37,.24,.29,.3,.44];           // how hard each town's townsfolk hit, tuned so raids are harder but winnable (see DESIGN.md)
+const TOWN_ATK = [1.07,.52,.37,.21,.27,.28,.44];           // how hard each town's townsfolk hit, tuned so raids are harder but winnable (see DESIGN.md)
 const MOB_ATK = .75;                            // the same for torch mobs
 const townFoes = ti => TOWNS[ti].foes.map((f,i)=>makeFoe([f[0],f[1]*TOWN_ATK[ti],f[2]],i,townMult(ti)));
 const RUIN_COST = () => 20+10*S.level;         // coins to repair one grave a torch mob ruined
@@ -829,26 +829,31 @@ function makeFoe(f,i,mult=1){const d=FOES[f[0]];const hp=Math.round(f[2]*mult*FO
 // wallMax (raids only): the town's wall. While it stands, zombies' hits on townsfolk do half damage. Lugnuts slam it every
 // turn (and hurt themselves doing it). The townsfolk patch it back to full at the end of every round unless two or more
 // Lugnuts hit it in that round, so one Lugnut can never break it alone.
+// v39: when it breaks (checked at the end of the round, so every Lugnut gets his slam in), it breaks open in holes where
+// the Lugnuts hit: one hole for two Lugnuts, and one more for every Lugnut after that (3 → 2 holes, 4 → 3). Zombies then
+// squeeze through one at a time: each hole lets one zombie through per round. A zombie that's through hits in full; the
+// rest still attack from behind the wall at half damage.
 function simulate(mine,foes,wallMax){
   const steps=[];const snap=()=>[mine.map(u=>u.hp),foes.map(u=>u.hp)];
-  const wall=wallMax?{hp:wallMax,max:wallMax,up:true}:null;
-  const rec=(actor,target,text,kind,extra)=>steps.push(Object.assign({a:actor&&[actor.side,actor.idx],t:target&&[target.side,target.idx],text,kind,hp:snap(),w:wall&&{hp:wall.hp,max:wall.max,up:wall.up}},extra||{}));
+  const wall=wallMax?{hp:wallMax,max:wallMax,up:true,holes:[],used:0}:null;
   let rounds=0;
+  const rec=(actor,target,text,kind,extra)=>steps.push(Object.assign({a:actor&&[actor.side,actor.idx],t:target&&[target.side,target.idx],text,kind,hp:snap(),rd:rounds,w:wall&&{hp:wall.hp,max:wall.max,up:wall.up,holes:wall.holes.length}},extra||{}));
   while(mine.some(alive)&&foes.some(alive)&&rounds++<200){
     const order=shuffle([...mine.filter(alive),...foes.filter(alive)]);
-    let smashers=0;   // Lugnuts that hit the wall this round
+    let smashers=0;const hitters=[];   // Lugnuts that hit the wall this round
     for(const a of order){
       if(!alive(a))continue;
       const us=a.side==='m'?mine:foes, them=a.side==='m'?foes:mine;
       if(!them.some(alive))break;
       if(a.stunned){a.stunned=false;rec(a,null,a.name+' is wrapped up and loses a turn','stun');continue}
       if(wall&&wall.up&&a.side==='m'&&a.ab.wallbreak){
-        smashers++;const hit=Math.max(1,Math.round(a.atk*(.75+Math.random()*.5)));
+        smashers++;hitters.push(a.idx);const hit=Math.max(1,Math.round(a.atk*(.75+Math.random()*.5)));
         wall.hp=smashers>=2?wall.hp-hit:Math.max(1,wall.hp-hit);   // a lone Lugnut can't finish it off
         const hurt=Math.max(1,Math.round(a.max*a.ab.wallbreak));a.hp-=hurt;
         rec(a,null,a.name+' slams the wall for '+hit+' and hurts himself for '+hurt+(a.hp<=0?' — down!':''),'wall',{wd:hit});
-        if(wall.hp<=0){wall.up=false;wall.hp=0;rec(null,null,'The wall comes down! The townsfolk are open to attack','wallfall')}
         continue}
+      // through a hole: one zombie per hole per round gets through, and from then on hits in full
+      if(wall&&!wall.up&&a.side==='m'&&!a.thru&&wall.used<wall.holes.length){const h=wall.used++;a.thru=true;rec(a,null,a.name+' squeezes through a hole in the wall','cross',{hole:h})}
       const ab=a.ab;
       if(ab.regen&&a.hp<a.max){const h=Math.min(ab.regen,a.max-a.hp);a.hp+=h;rec(a,a,a.name+' soaks up the light and heals '+h,'heal')}   // Photosynthesis, then it still attacks
       if(ab.heal){const hurt=us.filter(u=>alive(u)&&u.hp<u.max*.6).sort((x,y)=>x.hp/x.max-y.hp/y.max)[0];
@@ -862,10 +867,10 @@ function simulate(mine,foes,wallMax){
           if(t.ab.shield&&!t.blocked){t.blocked=true;rec(a,t,a.name+' swings at '+t.name+' — blocked by a hay bale!','block');continue}
           const crit=Math.random()<(ab.crit||.08);
           let dmg=Math.max(1,Math.round(a.atk*(.75+Math.random()*.5))*(crit?2:1)-(t.ab.armor||0));
-          const walled=wall&&wall.up&&t.side==='f';if(walled)dmg=Math.max(1,Math.round(dmg*WALL_CUT));   // the wall takes the brunt
+          const walled=wall&&t.side==='f'&&(wall.up||!a.thru);if(walled)dmg=Math.max(1,Math.round(dmg*WALL_CUT));   // the wall takes the brunt (and still does for zombies that haven't got through)
           const wasAbove=t.hp>t.max/2;
           t.hp-=dmg;
-          let txt=a.name+(s?' strikes again —':' hits')+' '+t.name+' for '+dmg+(walled?' over the wall':'')+(crit?' (critical!)':'');
+          let txt=a.name+(s?' strikes again —':' hits')+' '+t.name+' for '+dmg+(walled?(wall.up?' over the wall':' from behind the wall'):'')+(crit?' (critical!)':'');
           if(ab.drain){const h=Math.min(Math.ceil(dmg*ab.drain),a.max-a.hp);if(h>0){a.hp+=h;txt+=', drains '+h}}
           if(ab.stun&&t.hp>0&&Math.random()<ab.stun){t.stunned=true;txt+=' and wraps them up'}
           if(t.hp<=0)txt+=' — down!';
@@ -882,9 +887,13 @@ function simulate(mine,foes,wallMax){
         }
       }
     }
-    if(wall&&wall.up&&smashers<2&&wall.hp<wall.max&&foes.some(alive)&&mine.some(alive)){wall.hp=wall.max;rec(null,null,'The townsfolk patch the wall back up','patch')}
+    if(wall&&wall.up&&foes.some(alive)&&mine.some(alive)){
+      if(smashers>=2&&wall.hp<=0){const n=Math.max(1,smashers-1);wall.up=false;wall.hp=0;wall.holes=hitters.slice(-n);
+        rec(null,null,'The wall breaks! '+(n>1?n+' holes open up':'A hole opens up')+' where the Lugnuts hit. Zombies can squeeze through one at a time','wallfall',{holes:wall.holes.slice()})}
+      else if(smashers<2&&wall.hp<wall.max){wall.hp=wall.max;rec(null,null,'The townsfolk patch the wall back up','patch')}}
+    if(wall)wall.used=0;   // every hole is free again next round
   }
-  return {win:!foes.some(alive)&&mine.some(alive),steps,wall:wall&&wall.up};
+  return {win:!foes.some(alive)&&mine.some(alive),steps,wall:wall&&wall.up,holes:wall?wall.holes.length:0};
 }
 function settleLosses(mine){
   const fallen=mine.filter(u=>!alive(u));let crawled=0;
@@ -914,7 +923,7 @@ function renderRaid(){
   if(fighting||battleOpen)return;
   $('raidPick').style.display='';$('battle').style.display='none';
   const bestSquad=strongest(squadCap()),best=power(bestSquad);
-  $('raidPick').innerHTML='<div class="hint">Best squad power: <b style="color:var(--ink)">'+Math.round(best)+'</b> · Squad size: <b style="color:var(--ink)">'+squadCap()+'</b><br>'+(S.horde.length?'Every town hides behind a wall: your hits do half damage until two or more Lugnuts break it. Fallen zombies are usually lost. Towns rebuild stronger every time you overrun them.':'<b style="color:var(--gold)">You have no zombies yet.</b> Plant a zombie seed on the Harvest tab, dig it up when it is ready, then come back to raid.')+'</div>'+
+  $('raidPick').innerHTML='<div class="hint">Best squad power: <b style="color:var(--ink)">'+Math.round(best)+'</b> · Squad size: <b style="color:var(--ink)">'+squadCap()+'</b><br>'+(S.horde.length?'Every town hides behind a wall: your hits do half damage until two or more Lugnuts break holes in it and your zombies squeeze through. Fallen zombies are usually lost. Towns rebuild stronger every time you overrun them.':'<b style="color:var(--gold)">You have no zombies yet.</b> Plant a zombie seed on the Harvest tab, dig it up when it is ready, then come back to raid.')+'</div>'+
     mobRow()+
     TOWNS.map((t,i)=>{
       const lock=S.level<t.lvl||(i>0&&!wins(i-1));const fp=foePower(t,i);const o=lock||!S.horde.length?odds(0):odds(winRate(bestSquad,i));const L=loot(t,i);
@@ -943,7 +952,7 @@ function drawSquad(ti){
 // What the town's wall means for the squad you've picked (v37): it updates as you pick zombies
 function wallLine(sel,ti){
   const lug=sel.filter(z=>(seed(z.s).ab||{}).wallbreak).length,w=townWall(ti);
-  const msg=lug>=2?'<b style="color:var(--green)">your '+lug+' Lugnuts can break it</b>, then every hit lands in full'
+  const msg=lug>=2?'<b style="color:var(--green)">your '+lug+' Lugnuts can break it</b> open in '+(lug-1>1?(lug-1)+' holes':'one hole')+'; zombies squeeze through one per hole each round, then hit in full'
     :lug===1?'<b style="color:var(--gold)">one Lugnut can\'t break it alone</b>, so your hits do half damage the whole fight (bring two)'
     :'<b style="color:var(--gold)">no Lugnuts</b>, so your hits do half damage the whole fight';
   return '<p class="wline">'+mi('hammer')+'Town wall (strength '+w+'): '+msg+'.</p>';
@@ -980,9 +989,22 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
   // the skyline: your own graveyard at home; on a raid, the town's own buildings (villages repeat theirs, a fort, castle or the capital stands in the middle)
   const tk=townArt(town);
   $('skyline').innerHTML=(atHome?['garg0','stone0','mausoleum','stone2','wood0']:town>=4?['house','house',tk,'house','house']:['house',tk,'house',tk,'house']).map(k=>'<span>'+art(k)+'</span>').join('');
-  // the town's wall (raids only): whole at the start, with its strength bar full
-  const wl=$('twall'),wbar=wl.querySelector('.whp i');wl.className='twall'+(atHome||!result.steps.some(x=>x.w)?' none':'');wbar.style.width='100%';
-  const wallTo=w=>{if(!w)return;wbar.style.width=Math.max(0,100*w.hp/w.max)+'%';wl.classList.toggle('cracked',w.up&&w.hp<w.max);wl.classList.toggle('down',!w.up)};
+  // the town's wall (raids only), built from 40px sections so it can break open in holes; a strength bar sits on it
+  const wl=$('twall'),SEG=40;wl.className='twall'+(atHome||!result.steps.some(x=>x.w)?' none':'');
+  const nSeg=Math.max(1,Math.ceil((wl.clientWidth||400)/SEG));
+  wl.innerHTML='<div class="whp"><i></i></div>'+Array.from({length:nSeg},(_,i)=>'<span class="seg" style="left:'+i*SEG+'px;background-position:'+(-i*SEG)+'px 0"></span>').join('');
+  const wbar=wl.querySelector('.whp i'),segs=[...wl.querySelectorAll('.seg')],holeAt=[];   // holeAt[h]: which section hole h is
+  const wallTo=w=>{if(!w)return;wbar.style.width=Math.max(0,100*w.hp/w.max)+'%';wl.classList.toggle('cracked',w.up&&w.hp<w.max);wl.classList.toggle('breached',!w.up)};
+  // the wall breaks open where the Lugnuts hit it (each hole in a section of its own)
+  const openHoles=s=>{const wr=wl.getBoundingClientRect();(s.holes||[]).forEach(i=>{const el=els.m[i];let k=0;
+      if(el){const r=el.getBoundingClientRect();k=Math.floor((r.left+r.width/2-wr.left)/SEG)}
+      k=Math.max(0,Math.min(segs.length-1,k));for(let d=1;holeAt.includes(k)&&d<segs.length;d++){const a=k+d,b=k-d;if(a<segs.length&&!holeAt.includes(a)){k=a;break}if(b>=0&&!holeAt.includes(b)){k=b;break}}
+      holeAt.push(k);segs[k].classList.add('hole')})};
+  // a zombie squeezes through hole h: along its row to the hole, up through it, then over to stand in the yard in front of the townsfolk
+  const goThru=(el,h,dur)=>{if(!el)return;const ar=el.getBoundingClientRect(),wr=wl.getBoundingClientRect();
+    const hx=Math.round(wr.left+(holeAt[h]??0)*SEG+SEG/2-(ar.left+ar.width/2)),fy=Math.round(wr.top-1-ar.bottom);
+    if(dur&&anim)el.animate([{translate:'0px 0px'},{translate:hx+'px 0px',offset:.35},{translate:hx+'px '+fy+'px',offset:.72},{translate:'0px '+fy+'px'}],{duration:dur,easing:'ease-in-out'});
+    el.style.translate='0px '+fy+'px';el.classList.add('thru')};
   const els={m:[],f:[]},shown={m:[],f:[]},list=side=>side==='m'?mine:foes;
   const body=el=>el.querySelector('.a svg')||el.querySelector('.a');
   const A_=(el,frames,opt)=>anim&&el?el.animate(frames,opt):null;
@@ -1051,7 +1073,7 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
   function attack(A,T,u,dur){
     if(!anim)return;const m=MOVES[u.k]||{move:'run'};
     setTimeout(()=>{if(!over)A.classList.add('atk')},dur*.22);setTimeout(()=>A.classList.remove('atk'),dur*.72);   // the sprite switches to its attack pose for the blow
-    const dx=(T.offsetLeft-A.offsetLeft)*.72,dy=(T.offsetTop-A.offsetTop)*.72,dir=Math.sign(dx)||(A.classList.contains('foe')?1:-1),lean=dir*12;
+    const ra=A.getBoundingClientRect(),rt=T.getBoundingClientRect(),dx=(rt.left-ra.left)*.72,dy=(rt.top-ra.top)*.72,dir=Math.sign(dx)||(A.classList.contains('foe')?1:-1),lean=dir*12;
     const tr=(f,z)=>'translate3d('+dx*f+'px,'+dy*f+'px,'+z+'px)';
     const legs={
       run:  [[0,0,0],[.12,-.08,0],[.24,.25,14],[.32,.5,2],[.40,.75,14],[hitAt,1,4],[.7,.45,18],[1,0,0]],
@@ -1082,7 +1104,7 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
   // The target takes the blow: a white flash, knocked back away from the attacker, squashed, sparks fly
   function struck(A,T,u,t,crit,down){
     if(!anim)return;const m=MOVES[u.k]||{fx:'claw'};
-    const vx=T.offsetLeft-A.offsetLeft,vy=T.offsetTop-A.offsetTop,len=Math.hypot(vx,vy)||1,kx=vx/len*(crit?20:11),ky=vy/len*(crit?20:11),flip=vx<0;
+    const ra=A.getBoundingClientRect(),rt=T.getBoundingClientRect(),vx=rt.left-ra.left,vy=rt.top-ra.top,len=Math.hypot(vx,vy)||1,kx=vx/len*(crit?20:11),ky=vy/len*(crit?20:11),flip=vx<0;
     const [x,y,w]=at(T);
     slash(T,m.fx==='bite'?'claw':m.fx==='claw2'?'claw2':m.fx,flip,crit);
     if(m.fx==='slam'){const r=document.createElement('span');r.className='ring big';T.appendChild(r);setTimeout(()=>r.remove(),520);dust(T,8);shake(crit)}
@@ -1111,8 +1133,9 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
   function finish(){
     if(over)return;over=true;clearTimeout(timer);battleSkip=null;
     fxl.innerHTML='';
-    while(k<result.steps.length)lines.push(result.steps[k++].text);
+    const from=k;while(k<result.steps.length)lines.push(result.steps[k++].text);
     const last=result.steps[result.steps.length-1];if(last){apply(last.hp,false,true);wallTo(last.w)}
+    for(let j=from;j<result.steps.length;j++){const s=result.steps[j];if(s.kind==='wallfall')openHoles(s);else if(s.kind==='cross')goThru(els.m[s.a[1]],s.hole,0)}
     showLog();fighting=false;
     const winners=els[result.win?'m':'f'].filter(el=>el&&!el.classList.contains('dead'));
     winners.forEach(el=>el.classList.add('cheer'));
@@ -1144,10 +1167,13 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
         if(anim){burst(x,y,{n:10,colors:['#9a96a8','#6f6c88','#d8d4e8'],spread:44,size:8,dur:620,grav:34,up:12,cls:'soft'});
           const n=part(x,y-14,'wallnum','-'+st.wd);gone(n.animate([{transform:'translate(-50%,-50%)',opacity:1},{transform:'translate(-50%,-150%)',opacity:1,offset:.6},{transform:'translate(-50%,-200%)',opacity:0}],{duration:800,easing:'ease-out'}),n)}
         apply(st.hp,false);timer=setTimeout(step,d*.62)},dur*.45);
-    }else if(st.kind==='wallfall'){   // two Lugnuts in one round: the wall crumbles
-      wallTo(st.w);shake(true);say('WALL DOWN!','crit');
-      if(anim){const wr=wl.getBoundingClientRect(),sr=stage.getBoundingClientRect();for(let i=0;i<4;i++)burst(wr.width*(.15+.23*i),wr.top-sr.top+wr.height*.4,{n:9,colors:['#9a96a8','#6f6c88','#b9a98c'],spread:50,size:9,dur:800,grav:50,up:20,cls:'soft'})}
+    }else if(st.kind==='wallfall'){   // two or more Lugnuts in one round: the wall breaks open where they hit
+      wallTo(st.w);const before=holeAt.length;openHoles(st);shake(true);say('WALL BREACHED!','crit');
+      if(anim){const wr=wl.getBoundingClientRect(),sr=stage.getBoundingClientRect();holeAt.slice(before).forEach(k=>burst(wr.left-sr.left+k*SEG+SEG/2,wr.top-sr.top+wr.height*.4,{n:12,colors:['#9a96a8','#6f6c88','#b9a98c'],spread:44,size:9,dur:800,grav:50,up:20,cls:'soft'}))}
       timer=setTimeout(step,d*1.2);
+    }else if(st.kind==='cross'&&A){   // one zombie through a hole
+      const dur=d*1.15;goThru(A,st.hole,dur);A_(body(A),[{transform:'none'},{transform:'translateY(-4px)',offset:.2},{transform:'none',offset:.4},{transform:'translateY(-4px)',offset:.6},{transform:'none',offset:.8},{transform:'translateY(-3px)'}],{duration:dur,easing:'ease-in-out'});
+      timer=setTimeout(()=>{if(over)return;pop(A,'Through!','txt');apply(st.hp,false);timer=setTimeout(step,d*.3)},dur);
     }else if(st.kind==='patch'){   // the townsfolk patch the wall between rounds
       wallTo(st.w);
       if(anim){const wr=wl.getBoundingClientRect(),sr=stage.getBoundingClientRect(),n=part(wr.left-sr.left+wr.width*.5,wr.top-sr.top,'wallnum','Patched!');gone(n.animate([{opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.7},{opacity:0}],{duration:900}),n)}
@@ -1362,7 +1388,7 @@ function howtoHTML(){
     zoms.map(s=>'<li><b>'+s.name+'</b> (level '+s.lvl+') · <i>'+s.abName+':</i> '+s.abTxt+'</li>').join('')+'</ul>')+
   sec('swords','Raiding towns',
     '<p>In the Raid tab, choose a town, pick a squad (up to 3 + half your level: '+squadCap()+' right now) and check the odds: <b>Easy</b>, <b>Fair</b>, <b>Risky</b> or <b>Deadly</b> (the game plays quick practice fights with that squad to work them out). Win for coins, bones, XP and a loot chest.</p>'+
-    '<p><b>Town walls.</b> Every town hides behind a wall. While it stands, your zombies only do <b>half damage</b> to the townsfolk. <b>Lugnuts</b> slam the wall every turn and get hurt each time. The townsfolk patch it back up between rounds, so one Lugnut can never break it alone; <b>two or more</b> hitting it in the same round wear it down until it falls. Then the townsfolk are open to full-strength attacks.</p>'+
+    '<p><b>Town walls.</b> Every town hides behind a wall. While it stands, your zombies only do <b>half damage</b> to the townsfolk. <b>Lugnuts</b> slam the wall every turn and get hurt each time. The townsfolk patch it back up between rounds, so one Lugnut can never break it alone; <b>two or more</b> hitting it in the same round wear it down until it breaks open in <b>holes</b> where they hit: two Lugnuts knock one hole, and every extra Lugnut one more (3 Lugnuts, 2 holes). Zombies squeeze through <b>one at a time</b>: each hole lets one zombie through per round. A zombie that\'s through hits in full; the rest still hit from behind the wall at half damage.</p>'+
     '<p>Zombies who fall in a raid are lost, though 1 in '+Math.round(1/CRAWL_HOME)+' crawls home. Overrunning a town unlocks the next one. Beaten towns rebuild a little stronger each time and pay a bit less. During a fight, tap Speed for ×2 or ×4, or skip straight to the result. To skip every fight, change <b>Fights</b> in the gear menu.</p>')+
   sec('torch','Torch mobs',
     '<p>Once you overrun your first town, angry townsfolk come for your graveyard every 7 to 12 minutes, even while the game is closed. A warning shows when one is on the way. Your strongest zombies defend automatically.</p>'+

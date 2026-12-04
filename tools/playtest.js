@@ -306,8 +306,34 @@ const { launch, GAME, OUT } = require('./browser');
       return { lone, loneHurt, pair, overOnlyWhileUp, pr, wallbreaker: brute.abName === 'Wallbreaker' && !brute.ab.armor && brute.ab.wallbreak > 0, foeHp: makeFoe(['farmer', 2, 10], 0, 1).max === 15 };
     });
     ok(w.lone === 0 && w.loneHurt, 'town wall: one Lugnut never breaks it, and hurts himself every time he slams it (' + w.lone + ' falls in 60)');
-    ok(w.pair >= 50 && w.overOnlyWhileUp, 'town wall: two or more Lugnuts break it (' + w.pair + '/60), and "over the wall" hits stop once it falls');
+    ok(w.pair >= 50 && w.overOnlyWhileUp, 'town wall: two or more Lugnuts break it (' + w.pair + '/60), and "over the wall" hits stop once it breaks');
     ok(w.pr > .4 && w.pr < .62, 'town wall: zombies do about half damage while it stands (' + w.pr.toFixed(2) + ' of normal)');
+    // v39: the wall breaks open in holes where the Lugnuts hit: 2 Lugnuts → 1 hole, then one more per Lugnut (3 → 2, 4 → 3).
+    // Each hole lets one zombie through per round; zombies through it hit in full, the rest still hit from behind the wall at half damage.
+    const hz = await tp.evaluate(() => {
+      const sq = ids => ids.map((s, i) => makeZ({ id: i, s, n: 'Z' + i, v: 3 }, i));
+      const out = { two: new Set(), three: {}, four: {}, perHoleOk: true, onceOk: true, textOk: true, ruleOk: true };
+      const look = (r, tally) => {
+        const f = r.steps.findIndex(s => s.kind === 'wallfall'); if (f < 0) return;
+        const brk = r.steps[f], hitters = r.steps.filter(s => s.kind === 'wall' && s.rd === brk.rd).length;
+        if (brk.holes.length !== Math.max(1, hitters - 1)) out.ruleOk = false;
+        if (tally) tally[brk.holes.length] = (tally[brk.holes.length] || 0) + 1; else out.two.add(brk.holes.length);
+        const crossed = new Set(), perRound = {};
+        r.steps.forEach((s, j) => {
+          if (s.kind === 'cross') { const id = s.a[1]; if (crossed.has(id)) out.onceOk = false; crossed.add(id); perRound[s.rd] = (perRound[s.rd] || 0) + 1; if (perRound[s.rd] > brk.holes.length) out.perHoleOk = false; }
+          if (j > f && s.kind === 'hit' && s.a && s.a[0] === 'm') { const thru = crossed.has(s.a[1]); if (thru === /from behind the wall/.test(s.text)) out.textOk = false; }
+        });
+      };
+      for (let n = 0; n < 60; n++) {
+        look(simulate(sq(['brute', 'brute', 'vamp', 'vamp', 'mummy']), townFoes(0), townWall(0)));
+        look(simulate(sq(['brute', 'brute', 'brute', 'vamp', 'mummy']), townFoes(0), townWall(0)), out.three);
+        look(simulate(sq(['brute', 'brute', 'brute', 'brute', 'vamp']), townFoes(1), townWall(1)), out.four);
+      }
+      out.two = [...out.two]; return out;
+    });
+    ok(hz.ruleOk && hz.two.length === 1 && hz.two[0] === 1, 'wall holes: two Lugnuts always make exactly one hole; each extra Lugnut makes one more (' + JSON.stringify({ three: hz.three, four: hz.four }) + ')');
+    ok((hz.three[2] || 0) > (hz.three[1] || 0) && (hz.four[3] || 0) > 0, 'wall holes: three Lugnuts usually make 2 holes, four make 3');
+    ok(hz.perHoleOk && hz.onceOk && hz.textOk, 'wall holes: one zombie per hole per round gets through; only zombies through the wall hit in full, the rest hit from behind it');
     ok(await tp.evaluate(() => TOWNS.every((t, i) => !i || townWall(i) > townWall(i - 1)) && townWall(6) >= 4 * townWall(0) && townWall(0) >= 20), 'town walls get tougher town by town (' + (await tp.evaluate(() => TOWNS.map((t, i) => townWall(i)).join(', '))) + ')');
     ok(w.wallbreaker && w.foeHp, 'Lugnut is a Wallbreaker (no more Tough), and townsfolk have 50% more health');
     // a lost torch mob wrecks graves (not Ghost Peppers); a wrecked grave can't be planted and costs coins to repair

@@ -283,14 +283,15 @@ def('tileWallBroke',32,g=>{const W='#9a96a8';
   g.px([[4,10],[14,9],[24,10]],dk(W,.4));g.finish({rim:false})},1,12);
 // the night sky over a fight (v36): bands of color that get lighter toward the horizon (with a checkerboard of pixels
 // between bands, the pixel-art way to blend), a few stars, and a line of distant hills. 64×24, repeats sideways, shown at 2×.
-def('tileSky',64,g=>{const B=['#15112a','#1e1838','#272046','#312855','#3b3163'];
-  const band=y=>y<4?0:y<8?1:y<11?2:y<14?3:4;
-  for(let y=0;y<24;y++)for(let x=0;x<64;x++){let b=band(y);if((y===3||y===7||y===10||y===13)&&(x+y)%2)b=Math.min(4,b+1);g.put(x,y,B[b],.6,1|2,0)}
-  g.px([[5,2],[19,5],[33,1],[46,4],[58,8],[27,9],[11,11],[52,1]],'#ffffff');g.px([[40,7],[14,6],[61,3],[24,2],[36,12]],'#9d93c8');
-  const hill=x=>Math.round(17.5-1.6*Math.sin(x/64*Math.PI*4)-1.2*Math.sin(x/64*Math.PI*10+1));
-  for(let x=0;x<64;x++){const h=hill(x);for(let y=h;y<24;y++)g.put(x,y,y===h?'#33405a':'#232c3c',.6,1|2,0)}
+def('tileSky',64,g=>{const B=['#120e22','#15112a','#1e1838','#272046','#312855','#3b3163'];   // v39: taller (64×40), more sky over the fight
+  const band=y=>y<6?0:y<12?1:y<18?2:y<23?3:y<27?4:5;
+  for(let y=0;y<40;y++)for(let x=0;x<64;x++){let b=band(y);if((y===5||y===11||y===17||y===22||y===26)&&(x+y)%2)b=Math.min(5,b+1);g.put(x,y,B[b],.6,1|2,0)}
+  g.px([[5,2],[19,5],[33,1],[46,4],[58,8],[27,9],[11,13],[52,15],[38,18],[3,21],[23,17],[61,24],[44,27],[14,26]],'#ffffff');
+  g.px([[40,7],[14,6],[61,3],[24,2],[36,12],[8,9],[55,19],[30,22],[18,29],[49,11]],'#9d93c8');
+  const hill=x=>Math.round(33.5-1.6*Math.sin(x/64*Math.PI*4)-1.2*Math.sin(x/64*Math.PI*10+1));
+  for(let x=0;x<64;x++){const h=hill(x);for(let y=h;y<40;y++)g.put(x,y,y===h?'#33405a':'#232c3c',.6,1|2,0)}
   for(const tx of [9,10,30,47,48,49])g.px([[tx,hill(tx)-1]],'#1b2230');   // a few far-off trees
-  g.out=g.c.slice()},1,24);
+  g.out=g.c.slice()},1,40);
 def('tileGrass',32,g=>{g.rect(0,0,32,32,'#34463c',{fx:1});
   for(const [x,y] of [[3,5],[17,3],[27,9],[9,18],[22,21],[5,27],[29,28],[14,12]]){g.px([[x,y],[x+1,y-1],[x+2,y]],'#46634d');g.px([[x+1,y]],'#56785a')}
   g.px([[11,7],[25,15],[7,23],[19,29]],'#2b3a33');g.px([[20,10],[4,14]],'#5a5772');g.finish({rim:false})});

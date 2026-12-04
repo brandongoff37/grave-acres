@@ -105,7 +105,7 @@ Mossback and Sporeling were tuned in fights, not just on paper: 4 Mossbacks beat
 | Scarecrow-Bot (`robot`) | **Sweep** — Armored, and every swing hits two zombies |
 
 ## Towns
-**v37: townsfolk have 50% more health (`FOE_HP`)** and each town's attack is scaled by `TOWN_ATK` (`[1.07, .52, .37, .24, .29, .3, .44]`, retuned in v38 for the tougher walls), tuned with the town walls so raids are harder than before but winnable (see Balance targets). The table below shows the base numbers before those two changes.
+**v37: townsfolk have 50% more health (`FOE_HP`)** and each town's attack is scaled by `TOWN_ATK` (`[1.07, .52, .37, .21, .27, .28, .44]`, retuned in v39 for holes and going through one at a time), tuned with the town walls so raids are harder than before but winnable (see Balance targets). The table below shows the base numbers before those two changes.
 
 Each town must be overrun before the next unlocks. After each win the town rebuilds **20% stronger** (up to +200%); repeat loot is 60% coins (+10% per rebuild), half bones, half XP.
 
@@ -130,7 +130,10 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 - While the wall stands, zombies' hits on townsfolk (and spore splash) do **half damage** (`WALL_CUT`, at least 1). The log says "over the wall".
 - **Lugnuts** (Wallbreaker) slam the wall instead of attacking, every turn while it stands: the wall loses the Lugnut's attack × 75–125%, and he loses 7% of his max health (at least 1), which can knock him out.
 - **One Lugnut can't break it:** the wall never drops below 1 from a round's first Lugnut, and at the end of every round in which fewer than two Lugnuts hit it, the townsfolk patch it back to full (step `patch`). When two or more Lugnuts hit it in the same round, the damage sticks, and it falls when it reaches 0 (step `wallfall`). After that, every hit does full damage and Lugnuts fight normally.
-- On screen: the wall runs along the townsfolk's side of the road (`#twall`), cracks while damaged, shows a strength bar, and falls to rubble (`tileWall`, `tileWallCrack`, `tileWallBroke`).
+- **Holes (v39).** The break is checked at the end of the round, so every Lugnut gets his slam in. The wall breaks open in `max(1, Lugnuts that hit that round − 1)` holes, where the last of those Lugnuts hit: two Lugnuts always make one hole, three make two, four make three (step `wallfall` with `holes`: the Lugnuts' indexes).
+- **Through one at a time (v39).** On a zombie's turn, if a hole is free this round, it squeezes through (step `cross`, `hole` = which one) and from then on hits in full. Each hole lets one zombie through per round. Zombies still behind the wall keep hitting at half damage ("from behind the wall"). Lugnuts stop slamming once it's broken and go through like the rest.
+- On screen: the wall runs along the zombies' side of the road (`#twall`), so the road is the townsfolk's yard. It's built from 40px sections (`.seg`): it cracks while damaged, shows a strength bar, and when it breaks the sections where the Lugnuts stood turn to rubble (`tileWallBroke`). A zombie that gets through walks along its row to the hole, up through it, and over to stand in the yard in front of the townsfolk (moved with the CSS `translate` property, so attacks still animate on top; lunges are measured on screen). Painting order: townsfolk, wall, zombies.
+- Wall strength (v39): `WALL_BASE` = 20, 28, 36, 40, 56, 66, 80 (Cobble Creek eased from 46 to 40 for the holes).
 
 ## Computers and tablets (v25)
 - A wide window (landscape, at least 900 px wide and 601 px tall, and at least 5:4) gets the same sideways layout as a phone on its side: tabs down the left, graveyard 5 across in the middle, side column on the right. The media query is the second line of the sideways `@media` in `index.html`; `SIDEWAYS` in `game.js` is the same query for the code (`fitTitle()`, wheel zoom). Squarer or narrower windows keep the upright layout.

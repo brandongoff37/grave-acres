@@ -3,6 +3,14 @@
 
 
 
+## v39 — holes in the wall, and a bigger sky (2026-12-04)
+
+- **The wall breaks open in holes.** Instead of the whole wall falling, it breaks open right where the Lugnuts hit it. Two Lugnuts always knock **one hole**; every extra Lugnut knocks one more (three Lugnuts, two holes; four, three).
+- **Through the wall one at a time.** Each hole lets one zombie squeeze through per round. Once through, a zombie walks into the townsfolk's yard and hits in full; everyone still behind the wall keeps attacking from a distance at half damage ("hits Farmer for 3 from behind the wall"). More holes get your horde through faster.
+- **A more compact battlefield with more sky.** The night sky is taller with the moon high in it, fighters stand in one row on each side (they shrink a little on narrow screens instead of wrapping onto a second row), and the road is narrower. The wall now runs along the zombies' side of the road, so the road is the townsfolk's yard. On small phones the whole fight now fits the screen, and on computers the fight scene no longer stretches as the fight log grows.
+- The "Raiding …" label is back in the top corner of the sky.
+- Towns retuned for the slower push through the wall (first tries still about 90% at the teaching towns, 25–35% in the middle, ~85% at The Capital with mutants). Cobble Creek's wall eased slightly (46 → 40) so it stays winnable for a level-5 squad.
+
 ## v38 — tougher town walls (2026-12-04)
 
 - **Walls are harder to break, and get harder town by town.** Wall strength goes 20, 28, 36, 46, 56, 66, 80 from Pickleton to The Capital (it was 12 → 48), and still grows each time a town rebuilds. Two Lugnuts now need about 10 slams to bring down Cobble Creek's wall, 12 at Fort Turnip and 14 at Castle Kale (it was 6–9).
