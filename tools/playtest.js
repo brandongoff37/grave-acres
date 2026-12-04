@@ -273,7 +273,7 @@ const { launch, GAME, OUT } = require('./browser');
     const lvl = await vp.evaluate(() => !!document.querySelector('#lvlUp .card'));
     await vp.evaluate(() => document.querySelector('#lvlUp .card').click());
     ok(lvl && await vp.evaluate(() => !document.querySelector('#lvlUp .card')), 'the level-up card is still up after 6 seconds, and a tap closes it');
-    ok(await vp.evaluate(() => { const t = []; S.speed = 1; t.push(stepTime()); S.speed = 2; t.push(stepTime()); S.speed = 4; t.push(stepTime()); S.speed = 1; return t.join() === '900,450,225'; }), 'fights: slow at ×1 (900 ms a step), with ×2 and ×4');
+    ok(await vp.evaluate(() => { const t = []; S.speed = 1; t.push(stepTime()); S.speed = 2; t.push(stepTime()); S.speed = 4; t.push(stepTime()); S.speed = 1; return t.join() === '1300,650,325' && FIGHT_FX > 1; }), 'fights: slower at ×1 (1.3 seconds a step, hit effects 35% longer than before), with ×2 and ×4');
     await vp.evaluate(() => { S.skipFights = true; S.horde = [{ id: 1, s: 'vamp', n: 'Vlad' }]; S.zid = 2; squadSel = [1]; view = 'raid'; setView(); refresh(); raid(0); });
     await vp.waitForTimeout(400);
     ok(await vp.evaluate(() => document.getElementById('battleDone').style.display !== 'none'), 'fights: "always skip" goes straight to the result');
@@ -415,6 +415,17 @@ const { launch, GAME, OUT } = require('./browser');
     ok(bog.douses > 30 && bog.onlyBurning && bog.outOk && bog.stillHits, 'Bogsoak: each turn it puts out one burning squadmate (that zombie stops burning), and still attacks (' + bog.douses + ' fires put out)');
     const dp = await tp.evaluate(() => { const keep = S.horde; S.horde = [{ id: 1, s: 'vamp' }, { id: 2, s: 'moss' }, { id: 3, s: 'bog' }];
       const r = { def: defenders(2).map(z => z.s).join(','), raid: strongest(2).map(z => z.s).join(',') }; S.horde = keep; return r; });
+    // v42: every fighter has its own voice; hurt and knocked-out sounds render without errors and none is silent
+    const snd = await tp.evaluate(async () => { const keep = [AC, SG, NOISE, S.sound, S.sfxVol]; S.sound = true; S.sfxVol = 1;
+      const render = async fn => { const sr = 22050; AC = new OfflineAudioContext(1, sr * 1.2, sr); SG = AC.createGain(); SG.connect(AC.destination); NOISE = AC.createBuffer(1, sr * .2, sr); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        fn(); const x = (await AC.startRendering()).getChannelData(0); let pk = 0, last = 0; for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > pk) pk = a; if (a > .003) last = i; } return { pk, len: last / sr }; };
+      const kinds = Object.keys(MOVES), res = { allVoiced: kinds.every(k => VOICE[k]), quiet: [], longer: true, loud: 0 };
+      for (const k of kinds) { const o = await render(() => fightSfx.ouch({ k, idx: 0 })), d = await render(() => fightSfx.die({ k, idx: 0 }));
+        if (o.pk < .02) res.quiet.push('hurt ' + k); if (d.pk < .02) res.quiet.push('knocked out ' + k); if (!(d.len > o.len + .3)) res.longer = false; res.loud = Math.max(res.loud, o.pk, d.pk); }
+      res.twoFarmers = voiceMul({ k: 'farmer', idx: 0 }) !== voiceMul({ k: 'farmer', idx: 1 }); res.mutantDeeper = voiceMul({ k: 'shamb', idx: 0, mut: 1 }) < voiceMul({ k: 'shamb', idx: 0 });
+      [AC, SG, NOISE, S.sound, S.sfxVol] = keep; return res; });
+    ok(snd.allVoiced && !snd.quiet.length && snd.loud < .5, 'fight sounds: every zombie and townsperson has its own voice for getting hurt and for getting knocked out ' + (snd.quiet.length ? JSON.stringify(snd.quiet) : ''));
+    ok(snd.longer && snd.twoFarmers && snd.mutantDeeper, 'fight sounds: a knock-out cry lasts longer than a hurt grunt, two of the same kind sound different, and mutants sound deeper');
     ok(dp.def === 'vamp,bog' && dp.raid === 'vamp,moss', 'home defense picks a Bogsoak over a stronger Mossback (' + dp.def + '); raids still go by plain power (' + dp.raid + ')');
     await tp.close(); }
   // v35: fights glide, and no fighter is ever squashed, stretched or tilted at an odd angle (only slides and exact quarter turns)
@@ -429,16 +440,23 @@ const { launch, GAME, OUT } = require('./browser');
         if (performance.now() - t0 < 4000) requestAnimationFrame(tick); else res({ frames, most: Math.max(...[...seen.values()].map(s => s.size)), bad: [...bad].slice(0, 3) }); }; requestAnimationFrame(tick); }));
     ok(fm.bad.length === 0, 'fights: fighters only slide or turn in exact quarter turns, never squashed, stretched or tilted ' + (fm.bad.length ? JSON.stringify(fm.bad) : ''));
     ok(fm.most > fm.frames * .4, 'fights: moves glide smoothly (a fighter took ' + fm.most + ' positions in ' + fm.frames + ' screen refreshes)');
+    // v42: no building in the skyline floats: each one's base stands below the horizon (where the sky picture ends), on its own footing
+    const sky = await tp.evaluate(() => { const st = document.querySelector('#battle .stage'), r0 = st.getBoundingClientRect(), horizon = parseFloat(getComputedStyle(st).backgroundSize.split(',')[0].split(' ')[1]);
+      return { horizon, spans: [...document.querySelectorAll('#skyline span')].map(sp => { const r = sp.getBoundingClientRect(), a = getComputedStyle(sp, '::after'); return { base: Math.round(r.bottom - r0.top), footing: a.content !== 'none' && /url\(/.test(a.backgroundImage) && a.width === '56px' }; }) }; });
+    ok(sky.spans.length === 5 && sky.spans.every(x => x.base > sky.horizon && x.footing), 'fight skyline: every building stands below the horizon (' + sky.horizon + 'px) on its own footing (bases at ' + sky.spans.map(x => x.base).join(', ') + 'px)');
     await tp.close(); }
   // v40: on screen, a zombie a torch hits gets a flickering flame; skipping to the end puts every fire out
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
     tp.on('pageerror', e => errs.push(e.message));
     await tp.goto(GAME); await tp.waitForTimeout(300); await tp.click('#playBtn'); await tp.waitForTimeout(800);
     await tp.evaluate(() => { closeSheet(); S.level = 6; S.beaten = { 0: 1 }; S.horde = []; ['brute', 'brute', 'mummy'].forEach((s, i) => S.horde.push({ id: S.zid++, s, n: 'Z' + i })); S.nextMob = Date.now() + 1e6; save(); refresh();
+      window.__snd = { ouch: 0, die: 0, impact: 0 }; for (const k of ['ouch', 'die', 'impact']) { const f = fightSfx[k]; fightSfx[k] = (...a) => { __snd[k]++; return f(...a); }; }
       mobForce = () => [['farmer', 4, 999, 1, 'torch'], ['farmhand', 4, 999, 1, 'torch']]; resolveMob(false); });
     const lit = await tp.waitForFunction(() => { const f = document.querySelector('#battle .u .flame'); return f && !f.closest('.foe') && f.querySelector('svg') && f.querySelector('.f2') ? true : false; }, null, { timeout: 20000 }).then(() => true, () => false);
     const log = await tp.evaluate(() => document.getElementById('log').innerText);
     ok(lit && /sets them on fire/.test(log), 'torch mob fight: a zombie a torch hits catches a flickering flame, and the log says so');
+    const heard = await tp.evaluate(() => __snd);
+    ok(heard.impact > 0 && heard.ouch > 0, 'fight sounds: every blow lands with a thump and the one hit cries out (' + JSON.stringify(heard) + ')');
     await tp.click('#skipBtn'); await tp.waitForTimeout(400);
     ok(await tp.evaluate(() => !document.querySelector('#battle .flame') && /burned up for good|mob/i.test(document.getElementById('result').innerText)), 'skipping to the end puts every fire out, and the result says the fallen burned up');
     await tp.close(); }

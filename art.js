@@ -300,6 +300,16 @@ def('tileSky',64,g=>{const B=['#120e22','#15112a','#1e1838','#272046','#312855',
   for(let x=0;x<64;x++){const h=hill(x);for(let y=h;y<40;y++)g.put(x,y,y===h?'#33405a':'#232c3c',.6,1|2,0)}
   for(const tx of [9,10,30,47,48,49])g.px([[tx,hill(tx)-1]],'#1b2230');   // a few far-off trees
   g.out=g.c.slice()},1,40);
+// v42: the ground every building in a fight's skyline stands on: a low grassy bank with a stone footing along its front,
+// so no building floats above the horizon. Drawn in the grass tile's own colors; 56×8, always shown at exactly 1×.
+def('footing',56,g=>{const G0='#2b3a33',G1='#34463c',G2='#46634d',G3='#56785a',ST='#5a5772',ST2='#6f6b8a',DK='#211c2c';
+  for(let x=0;x<56;x++){const e=Math.min(x,55-x),top=e<4?3-Math.floor(e*.75):0;   // rounded ends
+    for(let y=top;y<8;y++){let c=y<3?(y===top?G3:G2):y===7?G0:G1;g.put(x,y,c,.6,1|2,0)}}
+  // the stone footing: a row of set stones along the front, with dark joints
+  for(let x=5;x<51;x++){const j=(x-5)%6===5;g.put(x,3,j?DK:ST2,.6,1|2,0);g.put(x,4,j?DK:ST,.6,1|2,0);g.put(x,5,(x+3)%6===5?DK:ST,.6,1|2,0)}
+  for(let x=5;x<51;x++)g.put(x,6,DK,.6,1|2,0);
+  g.px([[2,6],[9,7],[17,7],[30,7],[42,7],[53,6],[24,7]],G2,3);g.px([[3,5],[52,5],[10,7],[43,7]],G3,3);   // grass tufts over the edge
+  g.out=g.c.slice()},1,8);
 def('tileGrass',32,g=>{g.rect(0,0,32,32,'#34463c',{fx:1});
   for(const [x,y] of [[3,5],[17,3],[27,9],[9,18],[22,21],[5,27],[29,28],[14,12]]){g.px([[x,y],[x+1,y-1],[x+2,y]],'#46634d');g.px([[x+1,y]],'#56785a')}
   g.px([[11,7],[25,15],[7,23],[19,29]],'#2b3a33');g.px([[20,10],[4,14]],'#5a5772');g.finish({rim:false})});

@@ -3,6 +3,14 @@
 
 
 
+## v42 — grounded skylines, slower fights, and fight voices (2026-12-04)
+
+- **No more floating buildings.** In every fight, each building along the horizon (town houses, barns, the town's landmark, and your own graveyard's gargoyle, headstones, mausoleum and lamp post at home) now stands on the grass below the horizon, on its own grassy bank with a stone footing.
+- **Slower fights.** Each move takes 1.3 seconds instead of 0.9, and the hit flashes, damage numbers, tumbles and knockdowns play longer to match. Speed ×2 and ×4 still speed everything up.
+- **Hit sounds.** Every blow lands with a thump (harder with a crack on a critical hit), metal rings when a Town Guard, Knight or Scarecrow-Bot gets hit, and a Bogsoak's slap splashes.
+- **Every fighter has a voice.** Whoever gets hit cries out in its own voice: a slow Shambler groan, a Dasher snarl, a deep Lugnut grunt, a gurgling Mossback, a Wrapster muffled under bandages, a bubbly Bogsoak, a hissing Night Count, a wheezing Sporeling, and for the townsfolk an "oof!", a higher "hup!", "oh!", a gruff "agh", armored grunts, a quavering wizard, a yelping dog and a buzzing robot. Two of the same kind never sound quite alike, and mutants sound deeper.
+- **Knock-out sounds.** A fighter knocked out gives a long falling cry, then the thud of its body hitting the ground (armor clatters, the robot powers down, a Bogsoak splashes, a Sporeling puffs). Burns sizzle and a douse splashes.
+
 ## v41 — the Bogsoak, a fireproof swamp zombie (2026-12-04)
 
 - **New zombie: the Bogsoak** (level 7, 170 coins, grows in 4m 20s, attack 6, health 36). A waterlogged swamp zombie with a lily pad for a hat (a little frog rides on top), pond weed hanging off its arms, water dripping off it frame by frame, and a puddle at its feet. It rises from the grave lily pad first, out of a bubbling puddle.

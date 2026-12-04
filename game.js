@@ -253,6 +253,83 @@ function bindSound(root){
     inp.onchange=()=>{save();if(inp.dataset.vol==='sfxVol')sfx.coin()};
   });
 }
+// ---- Fight voices (v42): every kind of zombie and townsperson has its own voice ----
+// A voice is a buzzy tone (the "vocal cords") shaped by two filters (the "mouth": where they sit makes an "uh", "oh" or
+// "ah"), plus a little breath noise and a wobble. Hurt: a short grunt that bends down. Knocked out: a long cry that falls
+// away, then the thud of the body. Two of the same kind never sound quite alike: each one's pitch is nudged by its place
+// in line, and mutants sound deeper. f = pitch (Hz), m = the mouth (two filter pitches), br = breathiness,
+// wob/rate = how far and how fast the voice wobbles.
+const VOICE = {
+  shamb:{f:98,m:[520,880],br:.3,wob:.04,rate:5},              // a slow, low "uhhh"
+  sprint:{f:150,m:[680,1250],br:.5,wob:.03,rate:11},          // a quick, ragged snarl
+  brute:{f:78,m:[430,760],br:.22,wob:.03,rate:4},             // a deep grunt
+  moss:{f:112,m:[400,980],br:.3,wob:.09,rate:13},             // a gurgling moan
+  mummy:{f:118,m:[360,700],br:.2,wob:.03,rate:6,muffle:1},    // muffled under the bandages
+  bog:{f:102,m:[420,940],br:.35,wob:.14,rate:17,wet:1},       // a bubbly, waterlogged gargle
+  vamp:{f:138,m:[600,1500],br:.65,wob:.02,rate:7},            // a hiss with a growl under it
+  spore:{f:182,m:[700,1650],br:.5,wob:.05,rate:10,puff:1},    // a reedy wheeze and a puff of spores
+  farmer:{f:196,m:[650,1080],br:.15,wob:.02,rate:6},          // "oof!"
+  farmhand:{f:232,m:[720,1220],br:.15,wob:.02,rate:6},        // a higher "hup!"
+  constable:{f:176,m:[560,960],br:.12,wob:.02,rate:5},        // "oh!"
+  sheriff:{f:158,m:[600,1000],br:.2,wob:.02,rate:5},          // a gruff "agh"
+  guard:{f:148,m:[520,900],br:.15,wob:.02,rate:5,metal:.6},   // "ugh", and his breastplate rings
+  knight:{f:132,m:[480,820],br:.12,wob:.02,rate:5,metal:1,muffle:1},   // inside a helmet, in clanking armor
+  wizard:{f:262,m:[430,1700],br:.2,wob:.09,rate:6},           // a quavering "ooh"
+  dog:{f:640,dog:1},                                          // yelps and whimpers
+  robot:{f:330,bot:1,metal:.8},                               // buzzes, beeps and powers down
+};
+const SFX_ON = () => S.sound&&S.sfxVol&&audio()&&AC.state!=='closed';
+// a short envelope on a gain: up fast, hold, then fade
+function env(gn,t,v,att,hold,rel){gn.gain.setValueAtTime(.0001,t);gn.gain.linearRampToValueAtTime(v,t+att);gn.gain.setValueAtTime(v,t+att+hold);gn.gain.exponentialRampToValueAtTime(.0001,t+att+hold+rel);gn.gain.linearRampToValueAtTime(0,t+att+hold+rel+.02)}
+function noiseSrc(t,d){const n=AC.createBufferSource();n.buffer=NOISE;n.loop=true;n.start(t,Math.random()*.15);n.stop(t+d+.05);return n}
+// one cry from a fighter: mul nudges the pitch, from/to bend it over d seconds
+function vox(t,k,mul,d,from,to,vol){
+  const v=VOICE[k]||VOICE.shamb,f=v.f*mul,o=AC.createOscillator(),mouth=AC.createGain(),out=AC.createGain();
+  o.type=v.bot?'square':'sawtooth';o.frequency.setValueAtTime(f*from,t);o.frequency.exponentialRampToValueAtTime(f*to,t+d);
+  if(v.wob){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=v.rate;lg.gain.value=f*v.wob;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+d+.1)}
+  (v.m||[900,1800]).forEach((fm,i)=>{const b=AC.createBiquadFilter();b.type='bandpass';b.frequency.value=fm;b.Q.value=i?6:4;o.connect(b);b.connect(mouth)});
+  mouth.gain.value=v.bot?2.4:2.6;
+  if(v.br){const n=noiseSrc(t,d),b=AC.createBiquadFilter(),ng=AC.createGain();b.type='bandpass';b.frequency.value=(v.m||[0,1500])[1];b.Q.value=1.2;ng.gain.value=v.br*1.6;n.connect(b);b.connect(ng);ng.connect(mouth)}
+  let last=mouth;if(v.muffle){const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=950;mouth.connect(lp);last=lp}
+  if(v.bot){const trem=AC.createOscillator(),tg=AC.createGain(),am=AC.createGain();trem.type='square';trem.frequency.value=38;tg.gain.value=.5;am.gain.value=.5;trem.connect(tg);tg.connect(am.gain);last.connect(am);last=am;trem.start(t);trem.stop(t+d+.1)}   // a robot's buzz chops on and off
+  last.connect(out);env(out,t,vol,.012,d*.35,d*.65);out.connect(SG);o.start(t);o.stop(t+d+.1);
+}
+// a dog's yelp: a quick bend up and back down (twice if it's hurt badly, a long fall when it's knocked out)
+function yelp(t,f,d,fall,vol){const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';
+  o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.7,t+d*.3);o.frequency.exponentialRampToValueAtTime(f*fall,t+d);env(g,t,vol,.008,d*.3,d*.7);o.connect(g);g.connect(SG);o.start(t);o.stop(t+d+.05)}
+// the body of a hit: a low thump with a slap of noise on top
+function thump(t,f,d,vol,bright){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.38,t+d);env(g,t,vol,.004,0,d);o.connect(g);g.connect(SG);o.start(t);o.stop(t+d+.05);
+  const n=noiseSrc(t,d),b=AC.createBiquadFilter(),ng=AC.createGain();b.type='lowpass';b.frequency.value=bright?3200:1100;n.connect(b);b.connect(ng);env(ng,t,vol*.9,.002,0,d*.6);ng.connect(SG)}
+// metal ringing (armor, a breastplate, a robot's shell): three out-of-tune partials, like a struck pot
+function clang(t,vol,base){[[1,1],[2.76,.6],[5.4,.35]].forEach(([r,a])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=base*r*(1+Math.random()*.01);env(g,t,vol*a,.002,0,.35/r+.12);o.connect(g);g.connect(SG);o.start(t);o.stop(t+.6)})}
+// a splash of swamp water: a spray of hiss and a couple of bubbles popping
+function splash(t,vol){const n=noiseSrc(t,.3),b=AC.createBiquadFilter(),g=AC.createGain();b.type='highpass';b.frequency.value=1800;n.connect(b);b.connect(g);env(g,t,vol,.004,.02,.22);g.connect(SG);
+  [0,.07,.15].forEach((dt,i)=>{const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.setValueAtTime(300+i*120,t+dt);o.frequency.exponentialRampToValueAtTime(900+i*200,t+dt+.05);env(og,t+dt,vol*.8,.003,0,.06);o.connect(og);og.connect(SG);o.start(t+dt);o.stop(t+dt+.1)})}
+// a soft puff (spores), and a sizzle (a zombie on fire)
+function puff(t,vol){const n=noiseSrc(t,.35),b=AC.createBiquadFilter(),g=AC.createGain();b.type='bandpass';b.frequency.value=900;b.Q.value=.8;n.connect(b);b.connect(g);env(g,t,vol,.03,.05,.25);g.connect(SG)}
+function sizzle(t,vol){const n=noiseSrc(t,.45),b=AC.createBiquadFilter(),g=AC.createGain();b.type='highpass';b.frequency.value=3500;n.connect(b);b.connect(g);env(g,t,vol,.01,.15,.28);g.connect(SG)}
+const voiceMul = u => (u.mut?.84:1)*(1+(((u.idx||0)*37+((u.k||'').length*11))%9-4)*.03);   // each fighter's own pitch
+const fightSfx = {
+  // the blow landing: a thump (harder on a critical), ringing metal on armor, a splash from a Bogsoak's wet slap
+  impact(a,t,crit){if(!SFX_ON())return;const n=AC.currentTime+.01,tv=VOICE[t&&t.k]||{};
+    thump(n,crit?190:150,crit?.2:.14,crit?.07:.05,crit);if(crit){const c=noiseSrc(n,.05),g=AC.createGain(),b=AC.createBiquadFilter();b.type='highpass';b.frequency.value=2500;c.connect(b);b.connect(g);env(g,n,.07,.001,.01,.04);g.connect(SG)}
+    if(tv.metal)clang(n,.03*tv.metal*(crit?1.4:1),t.k==='robot'?380:t.k==='guard'?620:520);
+    if(a&&a.k==='bog')splash(n,.04)},
+  // the one who got hit cries out in its own voice
+  ouch(u){if(!SFX_ON()||!u)return;const n=AC.currentTime+.04,v=VOICE[u.k]||VOICE.shamb,m=voiceMul(u)*(.94+Math.random()*.12);
+    if(v.dog)return yelp(n,v.f*m,.16,.8,.045);
+    vox(n,u.k,m,v.bot?.16:.22,1.12,.82,.045);if(v.wet&&Math.random()<.5)splash(n+.08,.02);if(v.puff)puff(n+.05,.025)},
+  // knocked out: a long falling cry, then the body hits the ground (armor clatters, a robot powers down)
+  die(u){if(!SFX_ON()||!u)return;const n=AC.currentTime+.04,v=VOICE[u.k]||VOICE.shamb,m=voiceMul(u);
+    if(v.dog){yelp(n,v.f*m,.2,.9,.045);yelp(n+.24,v.f*m*.9,.55,.4,.04)}
+    else if(v.bot)vox(n,u.k,m,.9,1.4,.18,.05);
+    else vox(n,u.k,m,.75,1.2,.48,.05);
+    const fall=n+(v.dog?.6:.55);thump(fall,110,.24,.065,false);
+    if(v.metal)[0,.09,.2].forEach((dt,i)=>clang(fall+dt,.028*v.metal/(i+1),u.k==='robot'?380:500+i*60));
+    if(v.wet)splash(fall,.05);if(v.puff)puff(fall,.05)},
+  burn(){if(SFX_ON())sizzle(AC.currentTime+.01,.03)},
+  douse(){if(SFX_ON())splash(AC.currentTime+.01,.05)},
+};
 const sfx = {
   plant:()=>tone(420,.07,'triangle',.05),
   water:()=>{tone(900,.05,'sine',.04);tone(700,.06,'sine',.04,.05)},
@@ -378,7 +455,7 @@ const nextLockedIndex = () => S.plots.findIndex(p=>p===null);
 
 // The fence picture is handed to the CSS as a background (the back fence and the title screen use it)
 // the pixel ground and dirt textures repeat across the graveyard and the graves
-for(const [v,k] of [['--grass','tileGrass'],['--bedImg','bed'],['--bedOpenImg','bedOpen'],['--moonImg','moon'],['--path','tilePath'],['--sky','tileSky'],['--bedRuinImg','bedRuin'],['--wall','tileWall'],['--wallCrack','tileWallCrack'],['--wallBroke','tileWallBroke']])document.documentElement.style.setProperty(v,'url("data:image/svg+xml,'+encodeURIComponent(artRects(k).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
+for(const [v,k] of [['--grass','tileGrass'],['--bedImg','bed'],['--bedOpenImg','bedOpen'],['--moonImg','moon'],['--path','tilePath'],['--sky','tileSky'],['--bedRuinImg','bedRuin'],['--wall','tileWall'],['--footing','footing'],['--wallCrack','tileWallCrack'],['--wallBroke','tileWallBroke']])document.documentElement.style.setProperty(v,'url("data:image/svg+xml,'+encodeURIComponent(artRects(k).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
 document.documentElement.style.setProperty('--fence','url("data:image/svg+xml,'+encodeURIComponent(artRects('fence').replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
 // Which headstone each grave keeps: rounded stones, obelisks, wooden boards, lantern posts, a gargoyle and an urn. No crosses.
 const GROW_STAGE=.45;
@@ -984,7 +1061,8 @@ function toggleSquad(ti,id){
 // The picture itself (the svg) is what moves like a body: it sways while idle, squashes, stretches, leans and spins.
 function unitHTML(u,i,side){return '<div class="u'+(side==='f'?' foe':'')+(u.mut?' mut':'')+'" id="'+side+i+'" data-k="'+u.k+'" style="--idel:-'+(Math.random()*1.4).toFixed(2)+'s"><div class="b"><div class="hp"><div></div></div><div class="a">'+art(side==='m'&&ART_KEYS.includes(u.k+'_b')?u.k+'_b':u.k)+'</div></div><div class="fx"></div></div>'}
 // Time for each step of a fight, in thousandths of a second. ×1 is deliberately slow so every move can be followed; ×2 and ×4 speed it up.
-const FIGHT_STEP=900, SPEEDS=[1,2,4];
+const FIGHT_STEP=1300, SPEEDS=[1,2,4];   // v42: fights play about 45% slower than before (900)
+const FIGHT_FX=1.35;                      // and so do the hit effects, flashes and knockdowns
 const stepTime = () => Math.round(FIGHT_STEP/(S.speed||1));
 let battleSkip=null;
 // How each fighter attacks: how it gets there (move) and what the hit looks like (fx)
@@ -994,6 +1072,7 @@ const MOVES = {
   guard:{move:'run',fx:'stab'}, knight:{move:'run',fx:'sword'}, wizard:{move:'shoot',fx:'zap'}, robot:{move:'spin',fx:'sword'},
 };
 function playBattle(title,mine,foes,result,onDone,atHome,town){
+  const F=ms=>Math.round(ms*FIGHT_FX/Math.sqrt(S.speed||1));   // v42: every hit, flash and tumble plays slower too (and quicker at Speed ×2 and ×4)
   fighting=true;battleOpen=true;$('battleDone').textContent=atHome?'Back to the graveyard':'Back to the towns';
   $('raidPick').style.display='none';$('battle').style.display='';$('battleDone').style.display='none';$('skipBtn').style.display='';$('speedBtn').style.display='';
   $('speedBtn').textContent='Speed ×'+S.speed;
@@ -1031,59 +1110,59 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
   const part=(x,y,cls,html)=>{const p=document.createElement('span');p.className='pt '+(cls||'');if(html)p.innerHTML=html;p.style.left=x+'px';p.style.top=y+'px';fxl.appendChild(p);return p};
   const gone=(a,p)=>{if(a)a.onfinish=()=>p.remove();else p.remove()};
   // A spray of bits flying out from (x,y): sparks, goo, dust, stars, confetti
-  function burst(x,y,o){if(!anim)return;o=Object.assign({n:8,colors:['#fff','#ffe58a'],spread:34,size:7,dur:520,grav:24,up:0,cls:''},o);
+  function burst(x,y,o){if(!anim)return;o=Object.assign({n:8,colors:['#fff','#ffe58a'],spread:34,size:7,dur:F(520),grav:24,up:0,cls:''},o);
     for(let i=0;i<o.n;i++){const ang=Math.random()*Math.PI*2,d=o.spread*(.45+Math.random()*.7),c=o.colors[i%o.colors.length],sz=o.size*(.6+Math.random()*.8);
       const p=part(x,y,o.cls);p.style.width=p.style.height=sz+'px';p.style.marginLeft=p.style.marginTop=-sz/2+'px';p.style.background=c;
       const dx=Math.cos(ang)*d,dy=Math.sin(ang)*d*.7-o.up;
       gone(p.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:'translate('+dx+'px,'+dy+'px) scale(.9)',opacity:1,offset:.55},{transform:'translate('+dx*1.15+'px,'+(dy+o.grav)+'px) scale(.3)',opacity:0}],{duration:o.dur*(.8+Math.random()*.4),easing:'cubic-bezier(.2,.7,.4,1)'}),p)}}
-  const dust=(el,n)=>{const [x,y,w]=at(el);burst(x,y+w*.42,{n:n||6,colors:['#b9a98c','#8c7c63','#d8cbb0'],spread:w*.6,size:9,dur:600,grav:-6,up:6,cls:'soft'})};
+  const dust=(el,n)=>{const [x,y,w]=at(el);burst(x,y+w*.42,{n:n||6,colors:['#b9a98c','#8c7c63','#d8cbb0'],spread:w*.6,size:9,dur:F(600),grav:-6,up:6,cls:'soft'})};
   // Claw marks, a blade arc, or a pitchfork jab, drawn as quick strokes over the target
   function slash(el,kind,flip,big){if(!anim)return;const [x,y,w]=at(el),s=(big?1.35:1)*w/50;
     const paths={claw:['M-14 -16 Q-4 0 -12 18','M-3 -18 Q7 -1 -1 18','M8 -16 Q18 0 10 18'],claw2:['M-14 -16 Q-4 0 -12 18','M-3 -18 Q7 -1 -1 18','M8 -16 Q18 0 10 18','M-16 8 Q0 -2 16 10'],
       sword:['M-22 14 Q-6 -24 22 -10'],stab:['M-20 10 L18 -8','M-18 16 L20 -2'],whip:['M-22 0 Q-8 -18 4 0 T24 -2'],shove:['M-18 -6 H14','M-18 4 H16','M-18 14 H12']}[kind]||['M-14 -14 L14 14','M14 -14 L-14 14'];
     const col={sword:'#e9f1ff',stab:'#fff6d0',whip:'#f3ead2'}[kind]||'#fff';
     const p=part(x,y,'slash','<svg viewBox="-30 -30 60 60" width="'+60*s+'" height="'+60*s+'" style="margin:'+(-30*s)+'px 0 0 '+(-30*s)+'px;transform:scaleX('+(flip?-1:1)+')">'+paths.map(d=>'<path d="'+d+'" pathLength="1" stroke="#0009" stroke-width="7" fill="none" stroke-linecap="round"/><path d="'+d+'" pathLength="1" stroke="'+col+'" stroke-width="3.6" fill="none" stroke-linecap="round"/>').join('')+'</svg>');
-    p.querySelectorAll('path').forEach((q,i)=>{q.style.strokeDasharray='1';q.animate([{strokeDashoffset:1},{strokeDashoffset:0,offset:.45},{strokeDashoffset:0}],{duration:300,delay:Math.floor(i/2)*45,fill:'both',easing:'ease-out'})});
-    gone(p.animate([{opacity:1,transform:'scale(.85)'},{opacity:1,transform:'scale(1.05)',offset:.5},{opacity:0,transform:'scale(1.15)'}],{duration:420,easing:'ease-out'}),p)}
+    p.querySelectorAll('path').forEach((q,i)=>{q.style.strokeDasharray='1';q.animate([{strokeDashoffset:1},{strokeDashoffset:0,offset:.45},{strokeDashoffset:0}],{duration:F(300),delay:Math.floor(i/2)*45,fill:'both',easing:'ease-out'})});
+    gone(p.animate([{opacity:1,transform:'scale(.85)'},{opacity:1,transform:'scale(1.05)',offset:.5},{opacity:0,transform:'scale(1.15)'}],{duration:F(420),easing:'ease-out'}),p)}
   // Something thrown or cast from one fighter to another (a slingshot pebble, a spark of magic, a healing orb)
   function shot(A,T,cls,dur){if(!anim)return;const [x1,y1]=at(A),[x2,y2]=at(T);const p=part(x1,y1,'shot '+cls);
     gone(p.animate([{transform:'translate(0,0) scale(.6)'},{transform:'translate('+(x2-x1)/2+'px,'+((y2-y1)/2-26)+'px) scale(1.1)',offset:.5},{transform:'translate('+(x2-x1)+'px,'+(y2-y1)+'px) scale(.8)'}],{duration:dur,easing:'linear'}),p)}
   // A stream of little drops flowing from one fighter to another (vampire drain, healing light)
-  function stream(F,T,colors,n,dur){if(!anim)return;const [x1,y1]=at(F),[x2,y2]=at(T);
+  function stream(Src,T,colors,n,dur){if(!anim)return;const [x1,y1]=at(Src),[x2,y2]=at(T);
     for(let i=0;i<n;i++){const p=part(x1+(Math.random()-.5)*14,y1+(Math.random()-.5)*14,'drop');p.style.background=colors[i%colors.length];
       const bend=(Math.random()-.5)*50;gone(p.animate([{transform:'translate(0,0) scale(.5)',opacity:0},{transform:'translate('+((x2-x1)/2+bend)+'px,'+((y2-y1)/2-18)+'px) scale(1.2)',opacity:1,offset:.5},{transform:'translate('+(x2-x1)+'px,'+(y2-y1)+'px) scale(.4)',opacity:0}],{duration:dur,delay:i*dur/n*.6,easing:'ease-in-out',fill:'backwards'}),p)}}
   // Bandages winding round a fighter (Wrapster's wrap)
   function wrap(el){if(!anim)return;const [x,y,w]=at(el);for(let i=0;i<3;i++){const p=part(x,y-w*.15+i*w*.22,'band');p.style.width=w*1.1+'px';p.style.marginLeft=-w*.55+'px';
-    gone(p.animate([{transform:'scaleX(0) rotate('+(i%2?-14:14)+'deg)',opacity:0},{transform:'scaleX(1.1) rotate('+(i%2?-8:8)+'deg)',opacity:1,offset:.35},{transform:'scaleX(1) rotate('+(i%2?-8:8)+'deg)',opacity:1,offset:.8},{opacity:0}],{duration:900,delay:i*80,easing:'ease-out',fill:'backwards'}),p)}}
+    gone(p.animate([{transform:'scaleX(0) rotate('+(i%2?-14:14)+'deg)',opacity:0},{transform:'scaleX(1.1) rotate('+(i%2?-8:8)+'deg)',opacity:1,offset:.35},{transform:'scaleX(1) rotate('+(i%2?-8:8)+'deg)',opacity:1,offset:.8},{opacity:0}],{duration:F(900),delay:i*80,easing:'ease-out',fill:'backwards'}),p)}}
   // A hay bale pops up in front of a Farmhand to soak up the hit
   function bale(el){if(!anim)return;const [x,y,w]=at(el);const p=part(x,y+w*.1,'bale','<svg viewBox="0 0 40 28" width="'+w*.8+'" height="'+w*.56+'"><rect x="2" y="3" width="36" height="22" rx="4" fill="#e8c46a" stroke="#1b1626" stroke-width="2.5"/><path d="M6 9h28M6 15h28M6 21h28" stroke="#b58a2c" stroke-width="1.6"/><path d="M14 3v22M26 3v22" stroke="#8a5a2b" stroke-width="2.4"/></svg>');
-    p.style.marginLeft=-w*.4+'px';gone(p.animate([{transform:'translateY(18px) scale(.3)',opacity:0},{transform:'translateY(-6px) scale(1.15)',opacity:1,offset:.25},{transform:'translateY(0) scale(1)',offset:.4},{transform:'translateY(0) scale(1)',opacity:1,offset:.8},{transform:'translateY(4px) scale(.9)',opacity:0}],{duration:900}),p);
-    burst(x,y,{n:7,colors:['#ffe58a','#e8c46a','#fff'],spread:30,size:5,dur:420})}
+    p.style.marginLeft=-w*.4+'px';gone(p.animate([{transform:'translateY(18px) scale(.3)',opacity:0},{transform:'translateY(-6px) scale(1.15)',opacity:1,offset:.25},{transform:'translateY(0) scale(1)',offset:.4},{transform:'translateY(0) scale(1)',opacity:1,offset:.8},{transform:'translateY(4px) scale(.9)',opacity:0}],{duration:F(900)}),p);
+    burst(x,y,{n:7,colors:['#ffe58a','#e8c46a','#fff'],spread:30,size:5,dur:F(420)})}
   // Knocked out: little stars spin round a townsperson's head; a zombie lets out a puff of green smoke
   function ko(el,side){if(!anim)return;const [x,y,w]=at(el);
-    if(side==='f'){for(let i=0;i<3;i++){const p=part(x,y-w*.55,'dizzy','★');gone(p.animate(Array.from({length:9},(_,k)=>{const a=(k/8+i/3)*Math.PI*2;return{transform:'translate('+Math.cos(a)*w*.32+'px,'+Math.sin(a)*w*.1+'px)',opacity:k<7?1:0}}),{duration:1300,easing:'linear'}),p)}}
-    else burst(x,y-w*.2,{n:9,colors:['#9be886','#7bd36b','#c9f2b8'],spread:w*.5,size:11,dur:900,grav:-30,up:14,cls:'soft'})}
+    if(side==='f'){for(let i=0;i<3;i++){const p=part(x,y-w*.55,'dizzy','★');gone(p.animate(Array.from({length:9},(_,k)=>{const a=(k/8+i/3)*Math.PI*2;return{transform:'translate('+Math.cos(a)*w*.32+'px,'+Math.sin(a)*w*.1+'px)',opacity:k<7?1:0}}),{duration:F(1300),easing:'linear'}),p)}}
+    else burst(x,y-w*.2,{n:9,colors:['#9be886','#7bd36b','#c9f2b8'],spread:w*.5,size:11,dur:F(900),grav:-30,up:14,cls:'soft'})}
   const shake=big=>{if(!anim)return;stage.classList.remove('shake','shake2');void stage.offsetWidth;stage.classList.add(big?'shake2':'shake')};
-  const say=(text,cls)=>{if(!anim)return;const p=part(stage.clientWidth/2,stage.clientHeight*.42,'say '+(cls||''),text);gone(p.animate([{transform:'translate(-50%,-50%) scale(2.6)',opacity:0},{transform:'translate(-50%,-50%) scale(1)',opacity:1,offset:.18},{transform:'translate(-50%,-50%) scale(1.05)',opacity:1,offset:.75},{transform:'translate(-50%,-50%) scale(1.4)',opacity:0}],{duration:1000,easing:'ease-out'}),p)};
+  const say=(text,cls)=>{if(!anim)return;const p=part(stage.clientWidth/2,stage.clientHeight*.42,'say '+(cls||''),text);gone(p.animate([{transform:'translate(-50%,-50%) scale(2.6)',opacity:0},{transform:'translate(-50%,-50%) scale(1)',opacity:1,offset:.18},{transform:'translate(-50%,-50%) scale(1.05)',opacity:1,offset:.75},{transform:'translate(-50%,-50%) scale(1.4)',opacity:0}],{duration:F(1000),easing:'ease-out'}),p)};
   // ---- fighters ----
   const add=(u,i,side,drop)=>{
     const box=$(side==='m'?'mine':'foes');box.insertAdjacentHTML('beforeend',unitHTML(u,i,side));
     const el=box.lastChild;els[side][i]=el;shown[side][i]=u.max;
     if(drop&&anim){   // a summoned Guard Dog comes running in from the side of the field
       const from=el.offsetLeft<box.clientWidth/2?-1:1;
-      el.animate([{transform:'translate3d('+from*220+'px,0,0)'},{transform:'translate3d('+from*30+'px,0,10px)',offset:.6},{transform:'translate3d(0,0,0)'}],{duration:520,easing:'ease-out'});
-      A_(body(el),[{transform:'translateY(-4px)'},{transform:'none',offset:.3},{transform:'translateY(-3px)',offset:.6},{transform:'none'}],{duration:520,easing:'ease-in-out'});setTimeout(()=>dust(el,5),480)}
+      el.animate([{transform:'translate3d('+from*220+'px,0,0)'},{transform:'translate3d('+from*30+'px,0,10px)',offset:.6},{transform:'translate3d(0,0,0)'}],{duration:F(520),easing:'ease-out'});
+      A_(body(el),[{transform:'translateY(-4px)'},{transform:'none',offset:.3},{transform:'translateY(-3px)',offset:.6},{transform:'none'}],{duration:F(520),easing:'ease-in-out'});setTimeout(()=>dust(el,5),480)}
   };
   mine.forEach((u,i)=>add(u,i,'m'));foes.forEach((u,i)=>{if(!u.summoned)add(u,i,'f')});
   // Both sides march onto the field, then the fight is called
   if(anim){[['m',1],['f',-1]].forEach(([side,dir])=>els[side].forEach((el,i)=>{if(!el)return;
-    el.animate([{transform:'translate3d(0,'+dir*70+'px,0)',opacity:0},{opacity:1,offset:.3},{transform:'translate3d(0,0,0)',opacity:1}],{duration:620,delay:i*70,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});
-    A_(body(el),[{transform:'translateY(0)'},{transform:'translateY(-6px)'},{transform:'translateY(0)'},{transform:'translateY(-6px)'},{transform:'translateY(0)'}],{duration:620,delay:i*70,easing:'ease-in-out'})}));
-    setTimeout(()=>{if(!over){say('FIGHT!','fight');shake()}},640)}
+    el.animate([{transform:'translate3d(0,'+dir*70+'px,0)',opacity:0},{opacity:1,offset:.3},{transform:'translate3d(0,0,0)',opacity:1}],{duration:F(620),delay:i*70,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});
+    A_(body(el),[{transform:'translateY(0)'},{transform:'translateY(-6px)'},{transform:'translateY(0)'},{transform:'translateY(-6px)'},{transform:'translateY(0)'}],{duration:F(620),delay:i*70,easing:'ease-in-out'})}));
+    setTimeout(()=>{if(!over){say('FIGHT!','fight');shake()}},F(640))}
   // A number or word pops up over a fighter's head
   const pop=(el,text,cls)=>{
     const sp=document.createElement('span');sp.className='dmg '+(cls||'');sp.textContent=text;el.querySelector('.fx').appendChild(sp);
-    if(anim)sp.animate([{transform:'translate(-50%,8px) scale(.4)',opacity:0},{transform:'translate(-50%,-16px) scale(1.3)',opacity:1,offset:.22},{transform:'translate(-50%,-22px) scale(1)',opacity:1,offset:.6},{transform:'translate(-50%,-44px) scale(.9)',opacity:0}],{duration:850,easing:'ease-out'}).onfinish=()=>sp.remove();
+    if(anim)sp.animate([{transform:'translate(-50%,8px) scale(.4)',opacity:0},{transform:'translate(-50%,-16px) scale(1.3)',opacity:1,offset:.22},{transform:'translate(-50%,-22px) scale(1)',opacity:1,offset:.6},{transform:'translate(-50%,-44px) scale(.9)',opacity:0}],{duration:F(850),easing:'ease-out'}).onfinish=()=>sp.remove();
     else setTimeout(()=>sp.remove(),800);
   };
   // The attacker winds up, crosses the field its own way, strikes, and goes back.  hitAt (0..1) is when the blow lands.
@@ -1115,7 +1194,7 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     }[m.move]||[{offset:0,transform:'none'},{offset:.12,transform:T_(-dir*2,3)},{offset:.3,transform:T_(0,-5)},{offset:.4,transform:T_(dir*2,-3)},{offset:hitAt,transform:T_(dir*5,1)},{offset:.62,transform:T_(dir,0)},{offset:1,transform:'none'}];
     A_(body(A),poses,{duration:dur,easing:'ease-in-out'});
     if(m.move==='dash')for(let g=1;g<=3;g++)setTimeout(()=>{if(over)return;const [x,y,w]=at(A);const ghost=part(x,y,'ghost',art(u.k));ghost.style.width=ghost.style.height=w+'px';ghost.style.marginLeft=-w/2+'px';ghost.style.marginTop=-w*.55+'px';
-      gone(ghost.animate([{opacity:.5},{opacity:0}],{duration:260}),ghost)},dur*(.18+g*.07));
+      gone(ghost.animate([{opacity:.5},{opacity:0}],{duration:F(260)}),ghost)},dur*(.18+g*.07));
     if(m.move==='leap'||m.move==='run'||m.move==='pounce')setTimeout(()=>{if(!over)dust(A,4)},dur*.14);
     if(m.move==='shoot')setTimeout(()=>{if(!over)shot(A,T,m.fx==='zap'?'zap':'pebble',dur*(hitAt-.3))},dur*.3);
   }
@@ -1125,28 +1204,29 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     const ra=A.getBoundingClientRect(),rt=T.getBoundingClientRect(),vx=rt.left-ra.left,vy=rt.top-ra.top,len=Math.hypot(vx,vy)||1,kx=vx/len*(crit?20:11),ky=vy/len*(crit?20:11),flip=vx<0;
     const [x,y,w]=at(T);
     if(m.fx==='splat'){const r=document.createElement('span');r.className='ring wet';T.appendChild(r);setTimeout(()=>r.remove(),520);   // a wet slap: a splash of swamp water instead of claw marks
-      burst(x,y,{n:crit?14:10,colors:['#8fd0ff','#d8f2ff','#4f8ab0'],spread:crit?46:32,size:6,dur:560,grav:34,up:8})}
+      burst(x,y,{n:crit?14:10,colors:['#8fd0ff','#d8f2ff','#4f8ab0'],spread:crit?46:32,size:6,dur:F(560),grav:34,up:8})}
     else slash(T,m.fx==='bite'?'claw':m.fx==='claw2'?'claw2':m.fx,flip,crit);
     if(m.fx==='slam'){const r=document.createElement('span');r.className='ring big';T.appendChild(r);setTimeout(()=>r.remove(),520);dust(T,8);shake(crit)}
-    if(m.fx==='bonk')burst(x,y-w*.4,{n:5,colors:['#ffe58a'],spread:24,size:6,dur:500,up:8});
+    if(m.fx==='bonk')burst(x,y-w*.4,{n:5,colors:['#ffe58a'],spread:24,size:6,dur:F(500),up:8});
     burst(x,y,{n:crit?14:8,colors:t.side==='m'?['#9be886','#c9f2b8','#fff']:['#fff','#ffe58a','#ffb56a'],spread:crit?52:34,size:crit?8:6,dur:crit?650:480});
     if(crit){shake(true);say('CRITICAL!','crit')}
-    A_(body(T),[{filter:'brightness(3.2) saturate(.2)',transform:'translate('+(flip?-3:3)+'px,1px)'},{filter:'none',transform:'translate('+(flip?2:-2)+'px,0)',offset:.45},{filter:'none',transform:'none'}],{duration:340,easing:'ease-out'});
+    A_(body(T),[{filter:'brightness(3.2) saturate(.2)',transform:'translate('+(flip?-3:3)+'px,1px)'},{filter:'none',transform:'translate('+(flip?2:-2)+'px,0)',offset:.45},{filter:'none',transform:'none'}],{duration:F(340),easing:'ease-out'});
     if(down){   // knocked clean off its feet: flies back, spins, and lands
-      T.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+kx*2+'px,'+ky*2+'px,60px)',offset:.4},{transform:'translate3d('+kx*3+'px,'+ky*3+'px,0)',offset:.8},{transform:'translate3d('+kx*2.6+'px,'+ky*2.6+'px,8px)',offset:.9},{transform:'translate3d(0,0,0)'}],{duration:760,easing:'ease-out'});
-      {const q=n=>({transform:'rotate('+Math.min(n,4)*(flip?-90:90)+'deg)',offset:Math.min(1,n*.2),easing:'steps(1,end)'});A_(body(T),[{transform:'none',offset:0,easing:'steps(1,end)'},q(1),q(2),q(3),q(4),q(5)],{duration:760})}   // tumbles in quarter turns
-      setTimeout(()=>{if(!over){dust(T,7);ko(T,t.side)}},600);
-    }else T.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+kx+'px,'+ky+'px,6px)',offset:.25},{transform:'translate3d(0,0,0)'}],{duration:360,easing:'ease-out'});
+      T.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+kx*2+'px,'+ky*2+'px,60px)',offset:.4},{transform:'translate3d('+kx*3+'px,'+ky*3+'px,0)',offset:.8},{transform:'translate3d('+kx*2.6+'px,'+ky*2.6+'px,8px)',offset:.9},{transform:'translate3d(0,0,0)'}],{duration:F(760),easing:'ease-out'});
+      {const q=n=>({transform:'rotate('+Math.min(n,4)*(flip?-90:90)+'deg)',offset:Math.min(1,n*.2),easing:'steps(1,end)'});A_(body(T),[{transform:'none',offset:0,easing:'steps(1,end)'},q(1),q(2),q(3),q(4),q(5)],{duration:F(760)})}   // tumbles in quarter turns
+      setTimeout(()=>{if(!over){dust(T,7);ko(T,t.side)}},F(600));
+    }else T.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+kx+'px,'+ky+'px,6px)',offset:.25},{transform:'translate3d(0,0,0)'}],{duration:F(360),easing:'ease-out'});
   }
   // Bring every health bar up to date. Anyone whose health changed gets a number; anyone at zero ends up lying flat.
   const apply=(hp,crit,quiet)=>[['m',hp[0]],['f',hp[1]]].forEach(([side,arr])=>arr.forEach((v,i)=>{
     const u=list(side)[i];if(!els[side][i])add(u,i,side,!quiet);
     const el=els[side][i],was=shown[side][i];shown[side][i]=v;
     el.querySelector('.hp>div').style.width=Math.max(0,100*v/u.max)+'%';
-    if(v<=0){if(quiet||!anim)el.classList.add('dead');else setTimeout(()=>el.classList.add('dead'),640)}
+    if(v<=0){if(quiet||!anim)el.classList.add('dead');else setTimeout(()=>el.classList.add('dead'),F(640))}
     if(quiet||v===was)return;
+    if(v<was){if(v<=0&&was>0)fightSfx.die(u);else if(v>0)fightSfx.ouch(u)}   // v42: each fighter's own voice
     if(v<was&&anim){const r=document.createElement('span');r.className='ring'+(crit?' crit':'');el.appendChild(r);setTimeout(()=>r.remove(),480)}
-    if(v<was)pop(el,String(v-was),crit?'crit':'');else{pop(el,'+'+(v-was),'heal');if(anim){const [x,y,w]=at(el);burst(x,y,{n:8,colors:['#9be886','#e6ffd9'],spread:w*.5,size:6,dur:800,grav:-34,up:20})}}
+    if(v<was)pop(el,String(v-was),crit?'crit':'');else{pop(el,'+'+(v-was),'heal');if(anim){const [x,y,w]=at(el);burst(x,y,{n:8,colors:['#9be886','#e6ffd9'],spread:w*.5,size:6,dur:F(800),grav:-34,up:20})}}
   }));
   const lines=[];let k=0,timer=0,over=false;
   const showLog=()=>{const l=$('log');l.innerHTML=lines.slice(-30).join('<br>');l.scrollTop=1e9};
@@ -1160,7 +1240,7 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     showLog();fighting=false;
     const winners=els[result.win?'m':'f'].filter(el=>el&&!el.classList.contains('dead'));
     winners.forEach(el=>el.classList.add('cheer'));
-    if(anim&&winners.length){const sw=stage.clientWidth;for(let i=0;i<3;i++)setTimeout(()=>burst(sw*(.25+.25*i),stage.clientHeight*.3,{n:14,colors:result.win?['#ffcf4a','#7bd36b','#fff','#a06ac8']:['#ff6b6b','#ffcf4a','#fff'],spread:70,size:7,dur:1100,grav:60,up:30}),i*160)}
+    if(anim&&winners.length){const sw=stage.clientWidth;for(let i=0;i<3;i++)setTimeout(()=>burst(sw*(.25+.25*i),stage.clientHeight*.3,{n:14,colors:result.win?['#ffcf4a','#7bd36b','#fff','#a06ac8']:['#ff6b6b','#ffcf4a','#fff'],spread:70,size:7,dur:F(1100),grav:60,up:30}),i*160)}
     onDone(m=>{lines.push(m);showLog()},(html,win)=>{const r=$('result');r.innerHTML='<div class="card '+(win?'win':'lose')+'">'+html+'</div>';r.className='show'});
     $('battleDone').style.display='';$('skipBtn').style.display='none';$('speedBtn').style.display='none';
   }
@@ -1171,23 +1251,24 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     const A=st.a&&els[st.a[0]][st.a[1]],T=st.t&&els[st.t[0]][st.t[1]],crit=/critical/.test(st.text);
     const au=st.a&&list(st.a[0])[st.a[1]],tu=st.t&&list(st.t[0])[st.t[1]];
     if(st.ign&&T)setTimeout(()=>{if(!over)ignite(T,true)},d*.55);   // a torch mob's hit sets the zombie on fire
-    if(st.fizz&&T)setTimeout(()=>{if(over)return;const r=at(T);burst(r[0],r[1]-r[2]*.2,{n:7,colors:['#e8eef4','#b9c6d2','#ffffff'],spread:20,size:7,dur:700,grav:-50,up:24,cls:'soft'});pop(T,'Fizz!','txt')},d*.55);   // too soggy to burn: just steam
+    if(st.fizz&&T)setTimeout(()=>{if(over)return;const r=at(T);burst(r[0],r[1]-r[2]*.2,{n:7,colors:['#e8eef4','#b9c6d2','#ffffff'],spread:20,size:7,dur:F(700),grav:-50,up:24,cls:'soft'});pop(T,'Fizz!','txt')},d*.55);   // too soggy to burn: just steam
     if(st.kind==='burn'&&A){   // a burning zombie takes its fire damage at the start of its turn
-      if(anim){const r=at(A);burst(r[0],r[1]-r[2]*.1,{n:8,colors:['#ffc23a','#f0602a','#fff4c2'],spread:26,size:6,dur:620,grav:-60,up:30,cls:'soft'})}
+      fightSfx.burn();
+      if(anim){const r=at(A);burst(r[0],r[1]-r[2]*.1,{n:8,colors:['#ffc23a','#f0602a','#fff4c2'],spread:26,size:6,dur:F(620),grav:-60,up:30,cls:'soft'})}
       A_(body(A),[{transform:'none'},{transform:'translateX(-2px)'},{transform:'translateX(2px)'},{transform:'none'}],{duration:d*.5,easing:'ease-in-out'});
       timer=setTimeout(()=>{if(over)return;apply(st.hp,false);if(!st.left)ignite(A,false);timer=setTimeout(step,d*.45)},d*.35);
     }else if(st.kind==='douse'&&A&&T){   // a Bogsoak sloshes swamp water over a burning squadmate
       A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,18px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:d*.6,easing:'ease-out'});
       shot(A,T,'water',d*.45);
-      timer=setTimeout(()=>{if(over)return;const r=at(T);burst(r[0],r[1],{n:10,colors:['#8fd0ff','#d8f2ff','#4f8ab0'],spread:30,size:6,dur:560,grav:34,up:6});
-        ignite(T,false);pop(T,'Doused!','txt');apply(st.hp,false);timer=setTimeout(step,d*.5)},d*.45);
+      timer=setTimeout(()=>{if(over)return;const r=at(T);burst(r[0],r[1],{n:10,colors:['#8fd0ff','#d8f2ff','#4f8ab0'],spread:30,size:6,dur:F(560),grav:34,up:6});
+        ignite(T,false);pop(T,'Doused!','txt');fightSfx.douse();apply(st.hp,false);timer=setTimeout(step,d*.5)},d*.45);
     }else if(st.kind==='hit'&&A&&T){
       const dur=d*1.05,down=st.hp[st.t[0]==='m'?0:1][st.t[1]]<=0;
       attack(A,T,au,dur);
       timer=setTimeout(()=>{if(over)return;
-        struck(A,T,au,tu,crit,down);apply(st.hp,crit);sfx.hit();
+        struck(A,T,au,tu,crit,down);fightSfx.impact(au,tu,crit);apply(st.hp,crit);
         if(/wraps them up/.test(st.text))wrap(T);
-        if(/drains/.test(st.text))setTimeout(()=>{if(!over)stream(T,A,['#ff4d6d','#c2185b','#ff8fa3'],9,420)},120);
+        if(/drains/.test(st.text))setTimeout(()=>{if(!over)stream(T,A,['#ff4d6d','#c2185b','#ff8fa3'],9,420)},F(120));
         timer=setTimeout(step,d*.62)},dur*hitAt);
     }else if(st.kind==='wall'&&A){   // a Lugnut charges the wall: it cracks, chips fly, he hurts himself
       const dur=d*1.05,ar=A.getBoundingClientRect(),wr=wl.getBoundingClientRect(),sr=stage.getBoundingClientRect();
@@ -1196,27 +1277,27 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
       A_(A,[{transform:'translate(0,0)'},{transform:'translate(0,6px)',offset:.15},{transform:'translate(0,'+dy*.82+'px)',offset:.45},{transform:'translate(0,'+dy*.7+'px)',offset:.6},{transform:'translate(0,0)'}],{duration:dur,easing:'ease-in-out'});
       timer=setTimeout(()=>{if(over)return;
         wallTo(st.w);shake(false);sfx.hit();
-        if(anim){burst(x,y,{n:10,colors:['#9a96a8','#6f6c88','#d8d4e8'],spread:44,size:8,dur:620,grav:34,up:12,cls:'soft'});
-          const n=part(x,y-14,'wallnum','-'+st.wd);gone(n.animate([{transform:'translate(-50%,-50%)',opacity:1},{transform:'translate(-50%,-150%)',opacity:1,offset:.6},{transform:'translate(-50%,-200%)',opacity:0}],{duration:800,easing:'ease-out'}),n)}
+        if(anim){burst(x,y,{n:10,colors:['#9a96a8','#6f6c88','#d8d4e8'],spread:44,size:8,dur:F(620),grav:34,up:12,cls:'soft'});
+          const n=part(x,y-14,'wallnum','-'+st.wd);gone(n.animate([{transform:'translate(-50%,-50%)',opacity:1},{transform:'translate(-50%,-150%)',opacity:1,offset:.6},{transform:'translate(-50%,-200%)',opacity:0}],{duration:F(800),easing:'ease-out'}),n)}
         apply(st.hp,false);timer=setTimeout(step,d*.62)},dur*.45);
     }else if(st.kind==='wallfall'){   // two or more Lugnuts in one round: the wall breaks open where they hit
       wallTo(st.w);const before=holeAt.length;openHoles(st);shake(true);say('WALL BREACHED!','crit');
-      if(anim){const wr=wl.getBoundingClientRect(),sr=stage.getBoundingClientRect();holeAt.slice(before).forEach(k=>burst(wr.left-sr.left+k*SEG+SEG/2,wr.top-sr.top+wr.height*.4,{n:12,colors:['#9a96a8','#6f6c88','#b9a98c'],spread:44,size:9,dur:800,grav:50,up:20,cls:'soft'}))}
+      if(anim){const wr=wl.getBoundingClientRect(),sr=stage.getBoundingClientRect();holeAt.slice(before).forEach(k=>burst(wr.left-sr.left+k*SEG+SEG/2,wr.top-sr.top+wr.height*.4,{n:12,colors:['#9a96a8','#6f6c88','#b9a98c'],spread:44,size:9,dur:F(800),grav:50,up:20,cls:'soft'}))}
       timer=setTimeout(step,d*1.2);
     }else if(st.kind==='cross'&&A){   // one zombie through a hole
       const dur=d*1.15;goThru(A,st.hole,dur);A_(body(A),[{transform:'none'},{transform:'translateY(-4px)',offset:.2},{transform:'none',offset:.4},{transform:'translateY(-4px)',offset:.6},{transform:'none',offset:.8},{transform:'translateY(-3px)'}],{duration:dur,easing:'ease-in-out'});
       timer=setTimeout(()=>{if(over)return;pop(A,'Through!','txt');apply(st.hp,false);timer=setTimeout(step,d*.3)},dur);
     }else if(st.kind==='patch'){   // the townsfolk patch the wall between rounds
       wallTo(st.w);
-      if(anim){const wr=wl.getBoundingClientRect(),sr=stage.getBoundingClientRect(),n=part(wr.left-sr.left+wr.width*.5,wr.top-sr.top,'wallnum','Patched!');gone(n.animate([{opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.7},{opacity:0}],{duration:900}),n)}
+      if(anim){const wr=wl.getBoundingClientRect(),sr=stage.getBoundingClientRect(),n=part(wr.left-sr.left+wr.width*.5,wr.top-sr.top,'wallnum','Patched!');gone(n.animate([{opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.7},{opacity:0}],{duration:F(900)}),n)}
       timer=setTimeout(step,d*.6);
     }else if(st.kind==='block'&&A&&T){
       const dur=d*1.05;attack(A,T,au,dur);
       timer=setTimeout(()=>{if(over)return;bale(T);pop(T,'Blocked!','txt');sfx.hit();
-        A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,18px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:300});apply(st.hp,false);timer=setTimeout(step,d*.62)},dur*hitAt);
+        A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,18px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:F(300)});apply(st.hp,false);timer=setTimeout(step,d*.62)},dur*hitAt);
     }else if(st.kind==='splash'&&A&&T){   // a cloud of spores drifts over from the last hit
       stream(A,T,['#f3d38a','#d8a46a','#fff3b8'],10,d*.45);
-      timer=setTimeout(()=>{if(over)return;struck(A,T,{k:'spore'},list(st.t[0])[st.t[1]],false,st.hp[st.t[0]==='m'?0:1][st.t[1]]<=0);apply(st.hp,false);timer=setTimeout(step,d*.5)},d*.45);
+      timer=setTimeout(()=>{if(over)return;struck(A,T,{k:'spore'},list(st.t[0])[st.t[1]],false,st.hp[st.t[0]==='m'?0:1][st.t[1]]<=0);if(SFX_ON())puff(AC.currentTime+.01,.04);apply(st.hp,false);timer=setTimeout(step,d*.5)},d*.45);
     }else if(st.kind==='heal'&&A&&T){
       A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,22px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:d*.7});
       A_(body(A),[{transform:'none'},{transform:'translateY(-6px)',offset:.35},{transform:'none'}],{duration:d*.7,easing:'ease-in-out'});
@@ -1224,9 +1305,9 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
       timer=setTimeout(()=>{if(over)return;apply(st.hp,false);timer=setTimeout(step,d*.55)},d*.5);
     }else{
       if(A&&st.kind==='stun'){pop(A,'Wrapped!','txt');A_(body(A),[{transform:'none'},{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'translateX(-2px)'},{transform:'none'}],{duration:d*.8,easing:'ease-in-out'});wrap(A)}
-      else if(A&&/rallying cry/.test(st.text)){els[st.a[0]].forEach(el=>{if(el&&!el.classList.contains('dead')){A_(el,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,20px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:420});pop(el,'+1','txt');if(anim){const [x,y]=at(el);burst(x,y,{n:5,colors:['#ffcf4a'],spread:20,size:5,dur:500,up:10})}}})}
-      else if(A&&/steps in front/.test(st.text)){A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,24px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:340});pop(A,'Bodyguard!','txt')}
-      else if(A)A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,22px)'},{transform:'translate3d(0,0,0)'}],{duration:300,easing:'ease-out'});
+      else if(A&&/rallying cry/.test(st.text)){els[st.a[0]].forEach(el=>{if(el&&!el.classList.contains('dead')){A_(el,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,20px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:F(420)});pop(el,'+1','txt');if(anim){const [x,y]=at(el);burst(x,y,{n:5,colors:['#ffcf4a'],spread:20,size:5,dur:F(500),up:10})}}})}
+      else if(A&&/steps in front/.test(st.text)){A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,24px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:F(340)});pop(A,'Bodyguard!','txt')}
+      else if(A)A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,22px)'},{transform:'translate3d(0,0,0)'}],{duration:F(300),easing:'ease-out'});
       apply(st.hp,false);timer=setTimeout(step,d*.8);
     }
   }

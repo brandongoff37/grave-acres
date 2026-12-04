@@ -734,6 +734,13 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 .skyline span:nth-child(1),.skyline span:nth-child(5){bottom:16px}
 .skyline span:nth-child(3){bottom:10px}
 .skyline span:nth-child(2),.skyline span:nth-child(4){bottom:2px}
+/* v42: no building floats. The horizon (where the dark hills meet the grass) is 80px down the sky; every building's base
+   now stands below it on the grass, back ones highest, and on its own grassy bank with a stone footing (exactly 1×). */
+.skyline span:nth-child(1),.skyline span:nth-child(5){bottom:5px}
+.skyline span:nth-child(3){bottom:3px}
+.skyline span:nth-child(2),.skyline span:nth-child(4){bottom:0}
+.skyline span::after{content:'';position:absolute;left:50%;bottom:-3px;width:56px;height:8px;margin-left:-28px;background:var(--footing) 0 0/56px 8px no-repeat;image-rendering:pixelated;z-index:-1}
+.skyline span svg{position:relative}
 .twall{top:auto;bottom:0;height:24px;background:none;z-index:auto}
 .twall .seg{position:absolute;top:0;width:40px;height:24px;background:var(--wall) 0 0/64px 24px repeat-x}
 .twall.cracked .seg{background-image:var(--wallCrack)}
@@ -836,7 +843,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=41"></script>
-<script src="game.js?v=41"></script>
+<script src="art.js?v=42"></script>
+<script src="game.js?v=42"></script>
 </body>
 </html>
