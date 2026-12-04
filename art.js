@@ -1,464 +1,479 @@
-// Grave Acres — original hand-drawn SVG art (v2: outlined, shaded, detailed).
-// Every piece is drawn on a 64x64 grid. Shared gradients live in one hidden <defs> block.
+// Grave Acres — original hi-bit pixel art, top-down 3/4 view (v27).
+// Every picture is drawn by code on a grid of square pixels. Shapes are lit like real objects: a round
+// shape is shaded like a ball, a stalk or limb like a cylinder, a flat face by which way it points.
+// The light comes from the top left. Each color becomes a 5-tone ramp (shadows lean purple, highlights
+// lean warm), the tones are dithered where they meet, a cool moonlight rim catches the right edges,
+// parts that overlap get a soft contact shadow, and the outline takes a dark shade of the color it
+// wraps instead of plain black. Characters have 4 idle frames, an attack pose and a back view.
+// art(key) returns an <svg> showing the sprite as crisp images, so the game uses pictures as before.
 (function(){
-const INK = '#1b1626';
-const O = 'stroke="'+INK+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"';
-const O2 = 'stroke="'+INK+'" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"';
+const INK='#120c1e';
+// ---------- colors ----------
+const hex=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];
+const toHex=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{const x=hex(a),y=hex(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))};
+const RAMPS={};
+// 5 tones from a base color: deep shadow, shadow, base, light, highlight
+const ramp=c=>RAMPS[c]||(RAMPS[c]=[mix(c,'#170c2c',.6),mix(c,'#2a1c58',.33),c,mix(c,'#fff0c2',.27),mix(c,'#fffbea',.55)]);
+const lt=(c,t=.3)=>mix(c,'#fff8e8',t), dk=(c,t=.3)=>mix(c,'#140e22',t);
+const L3=(()=>{const v=[-.5,-.64,.58],n=Math.hypot(...v);return v.map(x=>x/n)})();   // the light, from the top left and in front
+const AMB=.16;
+const BAYER=[[.2,.7],[.95,.45]];
 
-// ---------- shared gradients ----------
-const rad = (id,a,b,cx=.38,cy=.32) => `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
-const lin = (id,a,b,vert=true) => `<linearGradient id="${id}" x1="0" y1="0" x2="${vert?0:1}" y2="${vert?1:0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
-const DEFS = `<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>
-${rad('ga-zg','#b8e68f','#5a9142')}${rad('ga-zt','#a9e6c6','#4a9473')}${rad('ga-zb','#bcd0e0','#5d778e')}
-${rad('ga-mu','#fbf3dc','#bfae86')}${rad('ga-vp','#f3eefc','#a597c9')}${rad('ga-sk','#ffe2c2','#d49b6a')}
-${rad('ga-or','#ffb56a','#c2521a')}${rad('ga-or2','#e98a3e','#9c3f14')}${rad('ga-pu','#a06ac8','#371a52')}
-${rad('ga-cn','#a87af0','#43248a')}${rad('ga-gh','#ffffff','#bcb1d8')}${rad('ga-mr','#e0679e','#651c42')}
-${lin('ga-st','#fff8e8','#d5c39c',false)}${lin('ga-lf','#9be886','#3f8a3a')}${lin('ga-lf2','#7fcf6c','#2f6e2c')}
-${lin('ga-dt','#82593a','#3b2716')}${rad('ga-ts','#cdc8e0','#6b6590')}${rad('ga-gd','#fff0a6','#d08a12')}
-${lin('ga-mt','#f4f6fb','#878da3',false)}${lin('ga-mtv','#f4f6fb','#878da3')}${lin('ga-wd','#c08a52','#6b4426',false)}
-${lin('ga-bl','#6a8fd6','#28407a')}${lin('ga-rd','#ee6a5c','#922620')}${lin('ga-gr','#62b072','#285533')}
-${lin('ga-br','#a8774a','#55361c')}${lin('ga-cp','#3e305c','#120d1b')}${lin('ga-or3','#ffa055','#c4561a')}
-${lin('ga-wa','#b3e3ff','#2a84d4')}${lin('ga-cr','#fff6df','#cdbb94')}${lin('ga-gl','#e7f0ff','#9fb2d4')}
-${lin('ga-straw','#ffe58a','#c99a2e')}${lin('ga-ow','#a8865f','#5b4331',false)}${lin('ga-ir','#5b5680','#2c2840')}${lin('ga-pk','#ff7aa8','#b8325e')}${lin('ga-gy','#8d8aa3','#4b4862')}
-<radialGradient id="ga-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e9e2ff" stop-opacity=".55"/><stop offset="1" stop-color="#e9e2ff" stop-opacity="0"/></radialGradient>
-<radialGradient id="ga-eyeY" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff9c4"/><stop offset=".6" stop-color="#ffd84a"/><stop offset="1" stop-color="#e09a1a"/></radialGradient>
-<radialGradient id="ga-eyeG" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#eaffd9"/><stop offset=".55" stop-color="#8cff5a"/><stop offset="1" stop-color="#8cff5a" stop-opacity="0"/></radialGradient>
-<radialGradient id="ga-fire" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#fff6b0"/><stop offset=".6" stop-color="#ffc23a"/><stop offset="1" stop-color="#f07a1a"/></radialGradient>
-<radialGradient id="ga-orb" cx=".4" cy=".35" r=".6"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#8fe3ff"/><stop offset="1" stop-color="#3a8ad6"/></radialGradient>
-</defs></svg>`;
+// ---------- the pixel grid ----------
+function Grid(w,h){this.w=w;this.h=h;const n=w*h;this.c=new Array(n).fill(null);this.L=new Float32Array(n);this.part=new Int32Array(n).fill(-1);this.fx=new Uint8Array(n);this.out=null;this.cur=0}
+const G=Grid.prototype;
+// fx flags: 1 = fixed color (no lighting), 2 = no outline around it, 16 = dither this surface (big, smooth surfaces only)
+G.put=function(x,y,c,L,fx=0,part=this.cur){x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>=this.w||y>=this.h)return;const i=y*this.w+x;this.c[i]=c;this.L[i]=L;this.fx[i]=fx;this.part[i]=part};
+G.next=function(){return ++this.cur};
+const opt=o=>typeof o==='number'?{L:o}:(o||{});
+const lit=(nx,ny,nz)=>AMB+(1-AMB)*Math.max(0,nx*L3[0]+ny*L3[1]+nz*L3[2]);
+// a ball (or egg) shape
+G.ball=function(cx,cy,rx,ry,c,o){o=opt(o);const p=o.part??this.next(),bias=o.bias||0;
+  for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++)for(let x=Math.floor(cx-rx);x<=Math.ceil(cx+rx);x++){const a=(x+.5-cx)/rx,b=(y+.5-cy)/ry,d=a*a+b*b;if(d>1)continue;
+    this.put(x,y,c,Math.min(1,lit(a,b,Math.sqrt(1-d))+bias),o.fx||0,p)}return this};
+// a standing cylinder (stalks, legs, bodies) and a lying one (arms, logs)
+G.cyl=function(x,y,w,h,c,o){o=opt(o);const p=o.part??this.next(),bias=o.bias||0;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=w>1?((i+.5)/w)*2-1:0;this.put(x+i,y+j,c,Math.min(1,lit(a*.95,-.15,Math.sqrt(Math.max(0,1-a*a*.9)))+bias),o.fx||0,p)}return this};
+G.cylH=function(x,y,w,h,c,o){o=opt(o);const p=o.part??this.next(),bias=o.bias||0;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const b=h>1?((j+.5)/h)*2-1:0;this.put(x+i,y+j,c,Math.min(1,lit(-.1,b*.95,Math.sqrt(Math.max(0,1-b*b*.9)))+bias),o.fx||0,p)}return this};
+// flat shapes: L is how brightly the face is lit (top faces in 3/4 view are bright, fronts medium, sides dark)
+G.rect=function(x,y,w,h,c,o){o=opt(o);const p=o.part??this.next(),L=o.L??.62;for(let j=0;j<h;j++)for(let i=0;i<w;i++)this.put(x+i,y+j,c,L,o.fx||0,p);return this};
+G.poly=function(pts,c,o){o=opt(o);const p=o.part??this.next(),L=o.L??.62,round=o.round;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pts.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2||1,ry=(y1-y0)/2||1;
+  for(let y=Math.floor(y0);y<=Math.ceil(y1);y++){const yc=y+.5,xs=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];if((a[1]<=yc)!==(b[1]<=yc))xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1]))}
+    xs.sort((a,b)=>a-b);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.ceil(xs[k]-.5);x<=Math.floor(xs[k+1]-.5);x++){
+      let LL=L;if(round){const a=Math.max(-1,Math.min(1,(x+.5-cx)/rx)),b=Math.max(-1,Math.min(1,(y+.5-cy)/ry)),d=Math.min(.98,a*a+b*b);LL=Math.min(1,lit(a,b,Math.sqrt(1-d))+(o.bias||0))}
+      this.put(x,y,c,LL,o.fx||0,p)}}return this};
+G.line=function(x0,y0,x1,y1,c,o){o=opt(o);const p=o.part??this.next(),L=o.L??.6,wd=o.w||1;const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))||1;
+  for(let i=0;i<=n;i++)for(let k=0;k<wd;k++){const t=i/n,x=Math.round(x0+(x1-x0)*t),y=Math.round(y0+(y1-y0)*t);this.put(x+(Math.abs(y1-y0)>Math.abs(x1-x0)?k:0),y+(Math.abs(y1-y0)>Math.abs(x1-x0)?0:k),c,wd>1?(k===0?Math.min(1,L+.2):k===wd-1?L-.22:L):L,o.fx||0,p)}return this};
+// exact pixels in an exact color (faces, sparkles, fine details)
+G.px=function(list,c,fx=1){const p=this.next();list.forEach(([x,y])=>this.put(x,y,c,.6,fx|1,p));return this};
+G.eye=function(x,y,o={}){const p=this.next(),col=o.c||INK;
+  if(o.size===1){this.put(x,y,col,0,1,p);return this}
+  if(o.closed){this.put(x,y+1,col,0,1,p);this.put(x+1,y+1,col,0,1,p);return this}
+  this.put(x,y,col,0,1,p);this.put(x+1,y,col,0,1,p);this.put(x,y+1,col,0,1,p);this.put(x+1,y+1,col,0,1,p);if(o.tall){this.put(x,y+2,col,0,1,p);this.put(x+1,y+2,col,0,1,p)}
+  this.put(x,y,'#ffffff',0,1,p);return this};
+// a soft shadow on the ground under a sprite (drawn first, see-through, never outlined)
+G.shadow=function(cx,cy,rx,ry,a=.42){const col='#0a0614'+Math.round(a*255).toString(16).padStart(2,'0');
+  for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++)for(let x=Math.floor(cx-rx);x<=Math.ceil(cx+rx);x++){const q=(x+.5-cx)/rx,r=(y+.5-cy)/ry;if(q*q+r*r<=1)this.put(x,y,col,0,1|2|8,-2)}return this};   // 8 = shadow
+// ---------- finishing: light → colors, contact shadows, moonlight rim, outline ----------
+G.finish=function(o={}){const w=this.w,h=this.h,n=w*h,out=new Array(n).fill(null);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,c=this.c[i];if(c===null)continue;
+    if(this.fx[i]&1){out[i]=c;continue}
+    let v=this.L[i]*4;if(this.fx[i]&16)v+=(BAYER[y&1][x&1]-.5)*.4;
+    let band=Math.max(0,Math.min(4,Math.round(v-.25)));
+    // contact shadow: the pixel just under a different part (an arm over a body, a leaf over soil) is one step darker
+    const up=y>0?y*w-w+x:-1;if(up>=0&&this.c[up]!==null&&this.part[up]!==this.part[i]&&this.part[up]>=0&&!(this.fx[up]&8))band=Math.max(0,band-1);
+    let col=ramp(c)[band];
+    // moonlight rim: the right edge of each shape catches a cool glow
+    if(o.rim!==false&&band<=2&&(x===w-1||this.c[i+1]===null||this.fx[i+1]&8))col=mix(col,'#8fb6ff',.2);
+    out[i]=col}
+  // outline: a dark shade of the color it wraps; on the lower and right sides (away from the light) nearly black
+  const fin=out.slice();
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(this.c[i]!==null&&!(this.fx[i]&8))continue;
+    let best=null,side=0;
+    for(const [dx,dy,s] of [[1,0,0],[-1,0,1],[0,1,0],[0,-1,1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(this.c[j]===null||(this.fx[j]&2)||(this.fx[j]&8))continue;best=j;side=Math.max(side,s)}
+    if(best===null)continue;
+    const base=this.fx[best]&1?this.c[best]:this.c[best];fin[i]=side?mix(ramp(base)[0],INK,.72):mix(ramp(base)[0],INK,.35)}
+  this.out=fin;return this};
+G.toSVG=function(){const w=this.w,o=this.out||this.c;let s='';
+  for(let y=0;y<this.h;y++){let x=0;while(x<w){const c=o[y*w+x];if(c===null){x++;continue}let n=1;while(x+n<w&&o[y*w+x+n]===c)n++;s+=`<rect x="${x}" y="${y}" width="${n}" height="1" fill="${c}"/>`;x+=n}}
+  return s};
 
-// ---------- little helpers ----------
-const shadow = (cx=32,cy=60,rx=19,ry=3.2) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#000" opacity=".25"/>`;
-const shine = (cx,cy,rx,ry,op=.45,rot=-25) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="#fff" opacity="${op}" transform="rotate(${rot} ${cx} ${cy})"/>`;
-const eye = (cx,cy,r,dx=0,dy=0,pupil=INK) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" ${O2}/><circle cx="${cx+dx}" cy="${cy+dy}" r="${r*.5}" fill="${pupil}"/><circle cx="${cx+dx-r*.18}" cy="${cy+dy-r*.22}" r="${r*.17}" fill="#fff"/>`;
-const dot = (cx,cy,r=1.9) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${INK}"/><circle cx="${cx-.6}" cy="${cy-.7}" r="${r*.32}" fill="#fff"/>`;
-const blush = (cx,cy,c='#ff8a8a') => `<ellipse cx="${cx}" cy="${cy}" rx="3" ry="1.8" fill="${c}" opacity=".45"/>`;
-const bust = (fill,w=22,top=46,cx=32) => `<path d="M${cx-w} 64 Q${cx-w+1} ${top} ${cx} ${top} Q${cx+w-1} ${top} ${cx+w} 64Z" fill="${fill}" ${O}/>`;
-const neck = (fill,cx=32,w=10,y=38,h=10) => `<rect x="${cx-w/2}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${O2}/>`;
+// ---------- the sprite list ----------
+// SP[key] = {w, h, d: draw(g, frame), f: number of frames}. Frame numbers: 0..3 idle loop; 'atk' the attack pose.
+const SP={};
+const def=(key,w,d,frames=1,h=w,extra)=>{SP[key]=Object.assign({n:w,h,d,f:frames},extra||{})};
 
-// feathery carrot-top frond: stem along a curve with alternating leaflets
-const frond = (x0,y0,cx,cy,x1,y1,n,len,col,dark) => {
-  const pt=t=>[(1-t)*(1-t)*x0+2*(1-t)*t*cx+t*t*x1,(1-t)*(1-t)*y0+2*(1-t)*t*cy+t*t*y1];
-  const tan=t=>[2*(1-t)*(cx-x0)+2*t*(x1-cx),2*(1-t)*(cy-y0)+2*t*(y1-cy)];
-  let leaves='';
-  for(let i=1;i<=n;i++){const t=.25+.75*i/n;const [x,y]=pt(t);const [dx,dy]=tan(t);const ang=Math.atan2(dy,dx)*180/Math.PI;const l=len*(1.15-.5*t);
-    for(const side of [1,-1]){leaves+=`<ellipse cx="${(x).toFixed(1)}" cy="${(y).toFixed(1)}" rx="${(l/2).toFixed(1)}" ry="${(l/5).toFixed(1)}" fill="${col}" stroke="${dark}" stroke-width=".6" transform="rotate(${(ang+side*55).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)}) translate(${(l/2).toFixed(1)} 0)"/>`;}}
-  const [ex,ey]=pt(1);
-  return `<path d="M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}" stroke="${INK}" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}" stroke="${dark}" stroke-width="1.3" fill="none" stroke-linecap="round"/>${leaves}<ellipse cx="${ex}" cy="${ey}" rx="${(len/2.4).toFixed(1)}" ry="${(len/5).toFixed(1)}" fill="${col}" stroke="${dark}" stroke-width=".6" transform="rotate(${(Math.atan2(tan(1)[1],tan(1)[0])*180/Math.PI).toFixed(0)} ${ex} ${ey})"/>`;
-};
+// ================= Icons (16×16) =================
+def('coin',16,g=>{g.ball(8,8,6.5,6.5,'#ffcf4a',{bias:.05});g.rect(7,4,2,8,'#c98a12',{fx:1});g.px([[5,5]],'#fff6c9');g.finish({rim:false})});
+def('bone',16,g=>{g.cylH(4,7,8,2,'#f3ecd8');for(const [x,y] of [[3,6],[3,10],[13,6],[13,10]])g.ball(x,y,2,2,'#f3ecd8',{part:g.cur});g.finish({rim:false})});
+def('star',16,g=>{g.poly([[8,1],[10,6],[15,6],[11,9],[12.5,15],[8,11.5],[3.5,15],[5,9],[1,6],[6,6]],'#7bd36b',{round:true});g.px([[7,5]],'#e6ffd6');g.finish({rim:false})});
+def('drop',16,g=>{g.poly([[8,1],[13,9],[12,13],[8,15],[4,13],[3,9]],'#4aa8f0',{round:true});g.px([[6,9],[6,10],[7,8]],'#d6f0ff');g.finish({rim:false})});
+def('lock',16,g=>{g.rect(5,2,6,2,'#b9bdd0',{L:.8});g.cyl(4,3,2,5,'#b9bdd0');g.cyl(10,3,2,5,'#b9bdd0');g.rect(3,7,10,8,'#ffcf4a',{L:.62});g.rect(3,7,10,1,'#ffcf4a',{L:.95});g.rect(7,9,2,3,INK,{fx:1});g.finish({rim:false})});
+def('gear',16,g=>{const M='#b9bdd0';[[7,0],[7,14],[0,7],[14,7],[2,2],[12,2],[2,12],[12,12]].forEach(([x,y])=>g.rect(x,y,2,2,M,{L:.6}));g.ball(8,8,5.5,5.5,M);g.ball(8,8,2,2,'#3a3550',{fx:1});g.finish({rim:false})});
+def('sparkle',16,g=>{g.poly([[8,0],[9.5,6.5],[16,8],[9.5,9.5],[8,16],[6.5,9.5],[0,8],[6.5,6.5]],'#fff3a8',{round:true});g.rect(7,7,2,2,'#ffffff',{fx:1});g.finish({rim:false})});
+def('trophy',16,g=>{g.ball(8,5,4,4,'#ffcf4a');g.rect(4,1,8,3,'#ffcf4a',{L:.7});g.cyl(7,9,2,3,'#ffcf4a');g.rect(5,12,6,2,'#c98a12',{L:.5});g.cylH(1,3,3,3,'#ffcf4a');g.cylH(12,3,3,3,'#ffcf4a');g.px([[5,3]],'#fff6c9');g.finish({rim:false})});
+def('gift',16,g=>{g.rect(2,6,12,9,'#e0679e',{L:.55});g.rect(1,4,14,3,'#f07aa8',{L:.85});g.rect(7,4,2,11,'#ffcf4a',{fx:1});g.px([[5,1],[6,2],[7,3],[10,1],[9,2],[8,3]],'#ffcf4a');g.finish({rim:false})});
+def('flask',16,g=>{g.cyl(6,1,4,4,'#cfe3f0');g.poly([[6,5],[10,5],[14,13],[13,15],[3,15],[2,13]],'#cfe3f0',{round:true});g.poly([[4.5,10],[11.5,10],[13.5,13],[12.5,14.5],[3.5,14.5],[2.5,13]],'#8cff5a',{round:true});g.px([[7,12],[9,11]],'#e6ffd6');g.rect(5,0,6,1,'#8a5a2b',{fx:1});g.finish({rim:false})});
+def('swords',16,g=>{g.line(2,2,11,11,'#d6dbe8',{w:2});g.line(14,2,5,11,'#d6dbe8',{w:2});g.rect(9,11,4,2,'#8a5a2b',{L:.55});g.rect(3,11,4,2,'#8a5a2b',{L:.55});g.rect(11,13,3,2,'#ffcf4a',{L:.7});g.rect(2,13,3,2,'#ffcf4a',{L:.7});g.finish({rim:false})});
+const glass=(g,plus)=>{g.ball(6.5,6.5,5,5,'#d8ecff');g.ball(6.5,6.5,3.6,3.6,'#7bb8e8',{bias:.1});g.line(10,10,14,14,'#8a5a2b',{w:2});g.rect(4,6,5,1,'#ffffff',{fx:1});if(plus)g.rect(6,4,1,5,'#ffffff',{fx:1});g.finish({rim:false})};
+def('zoomIn',16,g=>glass(g,true));def('zoomOut',16,g=>glass(g,false));
+def('stall',16,g=>{g.rect(2,8,12,7,'#a8774a',{L:.55});g.rect(3,10,10,3,'#5a3a20',{fx:1});for(let i=0;i<7;i++)g.rect(1+i*2,3,2,4,i%2?'#f3ecd8':'#d24a3a',{L:.75});g.rect(1,2,14,1,'#d24a3a',{L:.95});g.px([[4,11],[6,11],[9,11],[11,11]],'#ffcf4a');g.finish({rim:false})});
+// soil feeds: a little sack with a mark on it
+const sack=(g,col,mark)=>{g.poly([[4,4],[12,4],[14,14],[2,14]],col,{round:true});g.cyl(5,2,6,2,col);g.rect(4,4,8,1,'#8a5a2b',{fx:1});mark(g);g.finish({rim:false})};
+def('worm',16,g=>sack(g,'#b08a5a',g=>{g.px([[5,9],[6,8],[7,9],[8,10],[9,9],[10,8],[11,9]],'#ff9ab8');g.px([[11,8]],INK)}));
+def('blood',16,g=>sack(g,'#e8e0d0',g=>{g.poly([[8,6],[10.5,10],[9.5,12],[6.5,12],[5.5,10]],'#d0302a',{fx:1})}));
+def('bonemeal',16,g=>sack(g,'#c9b98f',g=>{g.rect(6,9,4,1,'#ffffff',{fx:1});g.px([[5,8],[5,10],[10,8],[10,10]],'#ffffff')}));
+def('guano',16,g=>sack(g,'#8a7aa0',g=>{g.px([[4,8],[5,8],[5,9],[6,9],[7,9],[8,9],[9,9],[10,9],[10,8],[11,8],[6,10],[7,10],[8,10],[9,10],[7,11],[8,11],[7,8],[8,8],[6,7],[9,7]],'#1d1a2b');g.px([[7,9],[8,9]],'#ffcf4a')}));
+def('mulch',16,g=>sack(g,'#4a6a8a',g=>{g.ball(8,9.5,2.5,2.5,'#fff3c4',{fx:1});g.ball(9,9,1.6,1.8,'#4a6a8a',{fx:1})}));
+def('sprout2',16,g=>{g.cyl(7,6,2,9,LEAF2);g.poly([[8,9],[2,5],[5,11]],LEAF,{round:true});g.poly([[9,7],[15,3],[12,9]],LEAF,{round:true});g.finish({rim:false})});
 
-// A burlap feed sack tied at the neck, with a cream label; `mark` is drawn on the label (centered near 32,44)
-const sack = mark => `${shadow(32,60,17,2.6)}<path d="M23 21 Q12 33 14 49 Q15 60 26 60 H38 Q49 60 50 49 Q52 33 41 21 Z" fill="url(#ga-br)" ${O}/>
-  <path d="M24 21 L21 10 Q27 14 32 11 Q37 14 43 10 L40 21 Z" fill="url(#ga-br)" ${O}/><path d="M22.5 21.5 Q32 26 41.5 21.5" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/><path d="M22.5 21.5 Q32 26 41.5 21.5" stroke="#e8c46a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-  <path d="M18 30 Q20 44 19 54" stroke="#3b2414" stroke-width="1.2" opacity=".45" fill="none"/>${shine(20,32,2.4,6,.35,8)}
-  <rect x="21" y="34" width="22" height="19" rx="4" fill="url(#ga-cr)" ${O2}/>${mark}`;
-const ART = {
-  // Soil feeds (the Tend sheet): worm castings, blood meal, bone meal, bat guano
-  worm: sack(`<path d="M25 46 q3 -6 6 0 t6 0 t5 -1" stroke="${INK}" stroke-width="5.2" fill="none" stroke-linecap="round"/><path d="M25 46 q3 -6 6 0 t6 0 t5 -1" stroke="#ff9ab8" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="41.2" cy="44.6" r=".9" fill="${INK}"/>`),
-  blood: sack(`<path d="M32 36.5 C29.5 41 27 43.5 27 46.5 a5 5 0 0 0 10 0 C37 43.5 34.5 41 32 36.5Z" fill="url(#ga-rd)" ${O2}/><ellipse cx="30.2" cy="46" rx="1.1" ry="1.8" fill="#fff" opacity=".6"/>`),
-  bonemeal: sack(`<g transform="rotate(-30 32 44)"><path d="M26 42.5 H38 a2.6 2.6 0 1 1 1.4 2.5 a2.6 2.6 0 1 1 -1.4 2.5 H26 a2.6 2.6 0 1 1 -1.4 -2.5 a2.6 2.6 0 1 1 1.4 -2.5Z" fill="url(#ga-cr)" ${O2}/></g>`),
-  guano: sack(`<path d="M32 41.5 Q29 38.5 23 39.5 Q25.5 41.5 24.5 45 Q27.5 43.5 29.5 45.5 Q30.5 47.5 32 48.5 Q33.5 47.5 34.5 45.5 Q36.5 43.5 39.5 45 Q38.5 41.5 41 39.5 Q35 38.5 32 41.5Z" fill="url(#ga-cp)" ${O2}/><circle cx="30.8" cy="42.6" r=".8" fill="#ffcf4a"/><circle cx="33.2" cy="42.6" r=".8" fill="#ffcf4a"/>`),
-  // ================= UI =================
-  // Moonlit Mulch: a feed sack with a crescent moon and two stars on the label
-  mulch: sack(`<path d="M35.5 37 a7.5 7.5 0 1 0 2.8 12 a6 6 0 1 1 -2.8 -12Z" fill="url(#ga-gd)" ${O2}/><path d="M26 39 l.8 1.6 1.7 .3 -1.3 1.1 .4 1.7 -1.6 -.9 -1.6 .9 .4 -1.7 -1.3 -1.1 1.7 -.3Z" fill="#fff3b8"/><circle cx="25.5" cy="49" r="1" fill="#fff3b8"/>`),
-  // The full moon (sky over the graveyard, and the full-moon chip)
-  moon: `<circle cx="32" cy="32" r="27" fill="#fff6c9" opacity=".25"/><circle cx="32" cy="32" r="22" fill="url(#ga-cr)" ${O}/>
-    <circle cx="24" cy="26" r="5" fill="#d9c79a" opacity=".7"/><circle cx="39" cy="37" r="7" fill="#d9c79a" opacity=".6"/><circle cx="36" cy="22" r="2.6" fill="#d9c79a" opacity=".7"/><circle cx="24" cy="41" r="2.2" fill="#d9c79a" opacity=".6"/>${shine(22,20,5,3,.6,-35)}`,
-  // A wooden loot chest with gold bands, a lock plate, and a glow of treasure under the lid
-  chest: `${shadow(32,60,24,3)}<path d="M9 30 Q9 14 32 14 Q55 14 55 30 Z" fill="url(#ga-wd)" ${O}/><path d="M18 15.5 V30 M46 15.5 V30" stroke="url(#ga-gd)" stroke-width="5"/><path d="M18 15.5 V30 M46 15.5 V30" stroke="${INK}" stroke-width="1.2" opacity=".5"/>
-    <rect x="9" y="30" width="46" height="27" rx="3" fill="url(#ga-wd)" ${O}/><path d="M9 30 H55" stroke="#ffe58a" stroke-width="2.4" opacity=".9"/>
-    <path d="M18 30 V57 M46 30 V57" stroke="url(#ga-gd)" stroke-width="5"/><rect x="26.5" y="28" width="11" height="13" rx="2" fill="url(#ga-gd)" ${O2}/><circle cx="32" cy="33.5" r="1.8" fill="${INK}"/><path d="M32 34 v3.5" stroke="${INK}" stroke-width="1.6"/>
-    <path d="M13 44 h1 M50 44 h1 M13 50 h1 M50 50 h1" stroke="#3b2414" stroke-width="2" stroke-linecap="round" opacity=".5"/>${shine(15,21,4,2.6,.4,-25)}`,
-  // The Market: a wooden stall with a striped awning and sacks on the counter
-  stall: `${shadow(32,60,26,3)}<path d="M12 30 V56 M52 30 V56" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M12 30 V56 M52 30 V56" stroke="url(#ga-wd)" stroke-width="3.4" stroke-linecap="round"/>
-    <rect x="9" y="42" width="46" height="12" rx="2" fill="url(#ga-wd)" ${O}/><path d="M9 47 H55" stroke="#6b4426" stroke-width="1.4"/>
-    <path d="M17 42 q-1 -8 5 -9 q6 1 5 9Z" fill="url(#ga-br)" ${O2}/><path d="M31 42 q-1 -7 4 -8 q5 1 4 8Z" fill="url(#ga-gd)" ${O2}/><circle cx="46" cy="38" r="4.2" fill="url(#ga-or)" ${O2}/>
-    <path d="M6 22 L10 10 H54 L58 22 Z" fill="#f2ecd9" ${O}/><path d="M17 10 L15 22 M30 10 V22 M43 10 L45 22" stroke="none"/>
-    <path d="M10 10 H17 L15 22 H6Z M30 10 H40 L42 22 H30Z M54 10 L58 22 H50 L47 10Z" fill="url(#ga-rd)"/><path d="M6 22 L10 10 H54 L58 22 Z" fill="none" ${O}/>
-    <path d="M6 22 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 8 0 q4 6 4 0" fill="#f2ecd9" ${O2}/>${shine(14,14,3,1.8,.5,-20)}`,
-  // Moonflower: a pale trumpet bloom that opens at night, on a twining vine with heart-shaped leaves
-  moonfl: `<ellipse cx="32" cy="32" rx="27" ry="27" fill="url(#ga-glow)"/>${shadow(32,61,13,2.2)}
-    <path d="M32 62 Q27 52 33 44 Q38 37 31 30" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M32 62 Q27 52 33 44 Q38 37 31 30" stroke="#4f9a44" stroke-width="2.8" fill="none" stroke-linecap="round"/>
-    <path d="M30 52 Q18 46 14 53 Q20 60 30 52Z" fill="url(#ga-lf)" ${O2}/><path d="M34 45 Q47 38 51 45 Q45 53 34 45Z" fill="url(#ga-lf2)" ${O2}/><path d="M29.5 52 Q22 52 17 53 M34.5 45 Q42 45 48 45" stroke="#2f6e2c" stroke-width=".9" fill="none"/>
-    <path d="M27 31 L22 16 Q32 9 42 16 L37 31Z" fill="#eef2ff" ${O}/>
-    <path d="M8 17 Q12 3 32 3 Q52 3 56 17 Q49 25 41 21 Q37 27 32 22 Q27 27 23 21 Q15 25 8 17Z" fill="url(#ga-gh)" ${O}/>
-    <path d="M32 6 V20 M17 9 L25 19 M47 9 L39 19" stroke="#c9d2f0" stroke-width="1.4" fill="none"/><circle cx="32" cy="15" r="4.2" fill="#fff6c9" ${O2}/>
-    <path d="M27 15.5 q2 1.6 4 0 M33 15.5 q2 1.6 4 0" stroke="${INK}" stroke-width="1.2" fill="none" stroke-linecap="round"/>${shine(18,9,4,1.8,.6,-15)}
-    <circle cx="51" cy="29" r="1.3" fill="#fff6c9"/><circle cx="12" cy="31" r="1" fill="#fff6c9"/>`,
-  // Ghost Pepper: a wrinkled, fiery pod with a green cap, steaming hot
-  pepper: `<ellipse cx="32" cy="34" rx="26" ry="27" fill="url(#ga-glow)"/>${shadow(32,61,12,2.2)}
-    <path d="M30 17 Q31 9 36 6" stroke="${INK}" stroke-width="4.6" fill="none" stroke-linecap="round"/><path d="M30 17 Q31 9 36 6" stroke="#4f9a44" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <path d="M18 22 Q24 14 31 17 Q38 13 46 21 Q43 26 37 24 Q32 28 27 24 Q22 27 18 22Z" fill="url(#ga-lf)" ${O}/>
-    <path d="M19 24 Q13 40 22 52 Q28 60 33 59 Q30 52 34 47 Q44 39 45 24 Q32 30 19 24Z" fill="url(#ga-rd)" ${O}/>
-    <path d="M24 30 Q22 40 26 48 M33 30 Q36 37 33 44" stroke="#7a1a16" stroke-width="1.2" fill="none" opacity=".7"/>${shine(24,33,2.4,7,.45,8)}
-    <path d="M25 34.5 l5 2 M39 33.5 l-5 2.4" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>${dot(28.5,38.5,1.7)}${dot(36,38,1.7)}
-    <path d="M28 44 Q32 41.5 36 44" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-    <path d="M49 30 q3 -4 0 -8 q-3 -4 0 -8 M54 36 q3 -3 0 -6" stroke="#ffb56a" stroke-width="2" fill="none" stroke-linecap="round" opacity=".85"/>`,
-  // Venus Snaptrap: a hungry two-lobed trap with bristly teeth on a short stalk
-  trap: `<ellipse cx="32" cy="32" rx="27" ry="27" fill="url(#ga-glow)"/>${shadow(32,61,16,2.4)}
-    <path d="M14 60 Q12 50 22 50 Q28 54 30 60Z M50 60 Q52 50 42 50 Q36 54 34 60Z" fill="url(#ga-lf2)" ${O2}/>
-    <path d="M32 61 V40" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M32 61 V40" stroke="#4f9a44" stroke-width="3.6" stroke-linecap="round"/>
-    <path d="M10 30 Q10 47 32 46 Q54 47 54 30 Q32 39 10 30Z" fill="url(#ga-lf)" ${O}/>
-    <path d="M10 26 Q10 8 32 8 Q54 8 54 26 Q32 33 10 26Z" fill="url(#ga-lf)" ${O}/>
-    <path d="M14 27 Q32 33 50 27 Q50 35 32 37 Q14 35 14 27Z" fill="url(#ga-pk)" ${O2}/>
-    <path d="M12 27 l-2 5 M17 29.5 l-1 5 M23 31 l0 5 M29 32 v5 M35 32 v5 M41 31 l0 5 M47 29.5 l1 5 M52 27 l2 5" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M12 27 l-2 5 M17 29.5 l-1 5 M23 31 l0 5 M29 32 v5 M35 32 v5 M41 31 l0 5 M47 29.5 l1 5 M52 27 l2 5" stroke="#e9f7c9" stroke-width="1.3" stroke-linecap="round"/>
-    <path d="M12 25 l-2 -4 M17 27.5 l-1 -4 M47 27.5 l1 -4 M52 25 l2 -4" stroke="#e9f7c9" stroke-width="1.3" stroke-linecap="round"/>
-    ${eye(25,17,4.6,.8,.6)}${eye(39,17,4.6,-.8,.6)}<path d="M20 11 l7 3 M44 11 l-7 3" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>${shine(18,13,2,4,.45,40)}`,
-  // Corpse Lily: a huge ruffled maroon bloom with a tall pale spike in the middle; famous for its smell
-  lily: `<ellipse cx="32" cy="33" rx="28" ry="28" fill="url(#ga-glow)"/>${shadow(32,61,18,2.6)}
-    <path d="M13 60 Q18 52 32 52 Q46 52 51 60Z" fill="url(#ga-lf2)" ${O}/>
-    <path d="M6 30 Q4 50 20 56 Q32 59 44 56 Q60 50 58 30 Q52 40 46 34 Q42 44 36 36 Q32 46 28 36 Q22 44 18 34 Q12 40 6 30Z" fill="url(#ga-mr)" ${O}/>
-    <path d="M12 40 Q20 50 32 50 Q44 50 52 40" stroke="#4a1030" stroke-width="1.4" fill="none"/><path d="M18 46 l2 -6 M27 49 l1 -7 M37 49 l-1 -7 M46 46 l-2 -6" stroke="#ff9ab8" stroke-width="1" opacity=".5"/>
-    <path d="M25 48 Q22 22 32 5 Q42 22 39 48Z" fill="url(#ga-straw)" ${O}/><path d="M29 44 Q28 25 32 12" stroke="#fff3b8" stroke-width="1.6" fill="none" opacity=".8"/>
-    ${dot(29,30,1.8)}${dot(35.5,30,1.8)}<path d="M29.5 36 Q32.5 38.5 35.5 36" stroke="${INK}" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-    <path d="M47 14 q3 2 1 5 M51 22 q3 1 2 4 M14 16 q-3 2 -1 5" stroke="#9bd17e" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".7"/>
-    <circle cx="50" cy="12" r="1.2" fill="${INK}"/><circle cx="12" cy="22" r="1" fill="${INK}"/>`,
-  // Mossback: a big, slow zombie with moss growing over its shoulders and head
-  moss: `${bust('url(#ga-ow)',24,44)}<path d="M8 64 Q9 50 20 48 Q16 56 18 64Z M56 64 Q55 50 44 48 Q48 56 46 64Z" fill="url(#ga-gr)" ${O2}/>
-    <path d="M11 52 q3 -3 5 0 q3 -3 5 1 M43 51 q3 -3 5 0 q3 -3 5 1" stroke="#9be886" stroke-width="2" fill="none" stroke-linecap="round"/>
-    ${neck('#8fa58a',32,11,37,10)}
-    <rect x="13" y="11" width="38" height="33" rx="13" fill="url(#ga-zt)" ${O}/>
-    <path d="M13 24 Q12 6 32 6 Q52 6 51 24 Q46 15 40 18 Q34 11 28 17 Q20 13 13 24Z" fill="url(#ga-gr)" ${O}/>
-    <circle cx="20" cy="12" r="2.4" fill="#9be886" ${O2}/><circle cx="43" cy="9.5" r="2" fill="#9be886" ${O2}/><path d="M32 7 q-1 -5 3 -6 M32 7 q4 -3 6 0" stroke="#4f9a44" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-    <path d="M19 32 Q21 29 25 31" stroke="${INK}" stroke-width="1.6" fill="none"/>${eye(24.5,30.5,3.6,.4,.6)}${eye(40,29.5,4.4,-.4,.8)}
-    <path d="M23 39 Q32 36.5 41 39.5" stroke="${INK}" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M27 37.8 v2.6 M35 37.6 v2.8" stroke="#fff" stroke-width="1.6"/>
-    <ellipse cx="44" cy="35" rx="4" ry="2.4" fill="#6fae58" opacity=".55"/>`,
-  // Sporeling: a fungus-ridden zombie with mushroom caps sprouting from its head and spores drifting off
-  spore: `${bust('url(#ga-pu)',22,46)}<path d="M24 46 L32 54 L40 46" fill="#4a2a6a" ${O2}/><path d="M17 64 l2 -6 l3 4 l2 -5 l3 7" fill="#1d1a2b" opacity=".35"/>
-    ${neck('#c9b39a',32,9,38,10)}
-    <rect x="15" y="14" width="34" height="31" rx="13" fill="#bdbb8e" ${O}/>
-    <path d="M17 22 Q15 12 22 9 Q30 7 32 13 Q36 8 44 10 Q50 13 47 22Z" fill="#6a4a3a" ${O2}/>
-    <path d="M8 15 Q9 4 19 6 Q22 13 8 15Z" fill="url(#ga-or)" ${O}/><path d="M13 11 L14 18" stroke="#f3e2c2" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M28 4 Q31 -3 38 2 Q37 8 28 4Z" fill="url(#ga-or2)" ${O}/><path d="M33 4 L33 11" stroke="#f3e2c2" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M44 13 Q50 4 58 9 Q55 16 44 13Z" fill="url(#ga-or)" ${O}/><path d="M50 11 L48 17" stroke="#f3e2c2" stroke-width="2.4" stroke-linecap="round"/>
-    <circle cx="11" cy="10" r=".9" fill="#fff3b8"/><circle cx="52" cy="8.5" r=".9" fill="#fff3b8"/>${eye(25,30,4.6,.6,.4)}${eye(39.5,30,4.6,-.6,.4)}
-    <circle cx="22" cy="38" r="1.6" fill="#d8a46a" opacity=".7"/><circle cx="43" cy="37" r="2.2" fill="#d8a46a" opacity=".7"/>
-    <path d="M26 40 Q32 37 38 40.5" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>
-    <circle cx="6" cy="26" r="1.4" fill="#f3d38a" opacity=".8"/><circle cx="58" cy="24" r="1.7" fill="#f3d38a" opacity=".8"/><circle cx="55" cy="33" r="1.1" fill="#f3d38a" opacity=".8"/><circle cx="9" cy="35" r="1" fill="#f3d38a" opacity=".8"/>`,
-  coin: `${shadow(32,59,17,2.6)}<circle cx="32" cy="31" r="26" fill="url(#ga-gd)" ${O}/><circle cx="32" cy="31" r="20.5" fill="none" stroke="#c07f10" stroke-width="2"/>
-    <path d="M24 45 V29 a8 8 0 0 1 16 0 V45 Z" fill="#e4a522" stroke="#a96c0c" stroke-width="1.6"/>
-    <path d="M32 29 v10 M28 33 h8" stroke="#fff3b8" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M14 22 a20 20 0 0 1 12 -10" stroke="#fff" stroke-width="3" fill="none" opacity=".6" stroke-linecap="round"/>`,
-  bone: `<g transform="rotate(-35 32 32)"><path d="M17 27.5 H47 a6.5 6.5 0 1 1 3 6 a6.5 6.5 0 1 1 -3 6 H17 a6.5 6.5 0 1 1 -3 -6 a6.5 6.5 0 1 1 3 -6Z" fill="url(#ga-cr)" ${O}/>
-    <path d="M19 30 H45" stroke="#fff" stroke-width="2" opacity=".7" stroke-linecap="round"/><path d="M20 37 H44" stroke="#b9a678" stroke-width="1.6" stroke-linecap="round"/></g>`,
-  star: `<path d="M32 5 L39.6 23.4 L59 24.6 L43.8 37 L49 56 L32 45.2 L15 56 L20.2 37 L5 24.6 L24.4 23.4 Z" fill="url(#ga-lf)" ${O}/>
-    <path d="M32 11 L37 23.5" stroke="#d6ffc9" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>${dot(27,32,2.3)}${dot(37,32,2.3)}<path d="M28.5 38 q3.5 2.6 7 0" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
-  drop: `<path d="M32 6 C24 20 14 29 14 41 a18 18 0 0 0 36 0 C50 29 40 20 32 6 Z" fill="url(#ga-wa)" ${O}/>${shine(24,40,3.2,7,.75,10)}<circle cx="27" cy="51" r="1.8" fill="#fff" opacity=".7"/>`,
-  lock: `<path d="M21 29 V21 a11 11 0 0 1 22 0 V29" fill="none" stroke="${INK}" stroke-width="8.5"/><path d="M21 29 V21 a11 11 0 0 1 22 0 V29" fill="none" stroke="#b9bdd0" stroke-width="5"/>
-    <rect x="13" y="27" width="38" height="29" rx="6" fill="url(#ga-gd)" ${O}/><path d="M17 33 h30" stroke="#fff3b8" stroke-width="2" opacity=".8" stroke-linecap="round"/>
-    <circle cx="32" cy="40" r="4.2" fill="${INK}"/><path d="M30.4 41 h3.2 l1 8 h-5.2Z" fill="${INK}"/>`,
-  house: `${shadow(32,59,24,2.6)}<rect x="44" y="12" width="6" height="12" fill="url(#ga-br)" ${O2}/>
-    <rect x="14" y="29" width="36" height="28" fill="url(#ga-cr)" ${O}/><path d="M14 36 H50 M14 43 H50 M14 50 H50" stroke="#d6c39a" stroke-width="1.2"/>
-    <path d="M8 31 L32 10 L56 31 Z" fill="url(#ga-rd)" ${O}/><path d="M16 26 L48 26 M22 20 L42 20" stroke="#7a1f1a" stroke-width="1.3" opacity=".6"/>
-    <rect x="27.5" y="40" width="9" height="17" rx="1.5" fill="url(#ga-br)" ${O2}/><circle cx="34" cy="49" r="1" fill="#ffcf4a"/>
-    <rect x="17.5" y="34" width="7" height="7" fill="#ffe9a0" ${O2}/><rect x="39.5" y="34" width="7" height="7" fill="#ffe9a0" ${O2}/><path d="M21 34 v7 M17.5 37.5 h7 M43 34 v7 M39.5 37.5 h7" stroke="${INK}" stroke-width="1"/>`,
-  ruin: `${shadow(32,59,24,2.6)}<rect x="14" y="29" width="36" height="28" fill="#9a8f7a" ${O}/><path d="M14 36 H50 M14 43 H50 M14 50 H50" stroke="#80766a" stroke-width="1.2"/>
-    <path d="M8 31 L27 14 L30 22 L35 15 L56 31 Z" fill="url(#ga-gy)" ${O}/>
-    <rect x="27.5" y="40" width="9" height="17" fill="#2a1f18" ${O2}/><path d="M28 44 l8 5" stroke="#8a5a2b" stroke-width="2.4"/>
-    <rect x="17.5" y="34" width="7" height="7" fill="#1d1a2b" ${O2}/><rect x="39.5" y="34" width="7" height="7" fill="#1d1a2b" ${O2}/>
-    <path d="M16 36 l10 4 M38 40 l10 -4" stroke="#a87a48" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M45 45 l-3 4 l2 3 l-2 3" stroke="#5a5040" stroke-width="1.4" fill="none"/>
-    <path d="M40 10 q3 -4 0 -7 M45 12 q4 -4 1 -8" stroke="#a69fc0" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round"/>`,
-  flask: `${shadow(32,60,16,2.4)}<rect x="25" y="4" width="14" height="7" rx="2" fill="url(#ga-wd)" ${O2}/>
-    <path d="M27 11 H37 V25 L50.5 48.5 a6.5 6.5 0 0 1 -5.6 9.5 H19.1 a6.5 6.5 0 0 1 -5.6 -9.5 L27 25 Z" fill="#dfe8f8" fill-opacity=".28" ${O}/>
-    <path d="M18.6 39 H45.4 L50.5 48.5 a6.5 6.5 0 0 1 -5.6 9.5 H19.1 a6.5 6.5 0 0 1 -5.6 -9.5 Z" fill="url(#ga-lf)"/>
-    <path d="M18.6 39 H45.4" stroke="#d6ffc9" stroke-width="1.6"/><circle cx="26" cy="48" r="2.6" fill="#e3ffd9" opacity=".85"/><circle cx="36" cy="52" r="1.8" fill="#e3ffd9" opacity=".85"/><circle cx="33" cy="33" r="1.8" fill="#9be886"/><circle cx="30" cy="27" r="1.2" fill="#9be886"/>
-    <path d="M29.5 14 V26 L19 46" stroke="#fff" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round"/>
-    <path d="M27 11 H37 V25 L50.5 48.5 a6.5 6.5 0 0 1 -5.6 9.5 H19.1 a6.5 6.5 0 0 1 -5.6 -9.5 L27 25 Z" fill="none" ${O}/>`,
-  swords: `<g ${O}><path d="M45 9 L52 6 L49 13 L22 40 L18 36 Z" fill="url(#ga-mt)"/><path d="M19 9 L12 6 L15 13 L42 40 L46 36 Z" fill="url(#ga-mt)"/>
-    <rect x="13" y="35" width="15" height="5" rx="2" fill="url(#ga-gd)" transform="rotate(45 20.5 37.5)"/><rect x="36" y="35" width="15" height="5" rx="2" fill="url(#ga-gd)" transform="rotate(-45 43.5 37.5)"/>
-    <rect x="11" y="42" width="5" height="12" rx="2" fill="url(#ga-wd)" transform="rotate(45 13.5 48)"/><rect x="48" y="42" width="5" height="12" rx="2" fill="url(#ga-wd)" transform="rotate(-45 50.5 48)"/>
-    <circle cx="8.5" cy="55.5" r="3" fill="url(#ga-gd)"/><circle cx="55.5" cy="55.5" r="3" fill="url(#ga-gd)"/></g>`,
-  zoomIn: `<path d="M38.5 38.5 L54 54" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M38.5 38.5 L54 54" stroke="#8a5a2b" stroke-width="6.5" stroke-linecap="round"/>
-    <circle cx="27" cy="27" r="18" fill="url(#ga-gl)" ${O}/><circle cx="27" cy="27" r="13.5" fill="none" stroke="#fff" stroke-width="1.4" opacity=".5"/>${shine(20,19,4.5,2.6,.8,-35)}
-    <path d="M19 27 H35 M27 19 V35" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`,
-  zoomOut: `<path d="M38.5 38.5 L54 54" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M38.5 38.5 L54 54" stroke="#8a5a2b" stroke-width="6.5" stroke-linecap="round"/>
-    <circle cx="27" cy="27" r="18" fill="url(#ga-gl)" ${O}/><circle cx="27" cy="27" r="13.5" fill="none" stroke="#fff" stroke-width="1.4" opacity=".5"/>${shine(20,19,4.5,2.6,.8,-35)}
-    <path d="M19 27 H35" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`,
-  gear: `<g fill="url(#ga-mtv)" ${O}><path d="${(()=>{let d='';for(let i=0;i<8;i++){const a=i*Math.PI/4,b=a+.26,c=a-.26;const p=(r,t)=>(32+r*Math.cos(t)).toFixed(1)+' '+(32+r*Math.sin(t)).toFixed(1);d+=(i?'L':'M')+p(19,c-.13)+' L'+p(26,c)+' L'+p(26,b)+' L'+p(19,b+.13)+' ';}return d+'Z'})()}"/></g>
-    <circle cx="32" cy="32" r="8" fill="#2a2540" ${O}/><path d="M20 22 a15 15 0 0 1 8 -5" stroke="#fff" stroke-width="2.4" fill="none" opacity=".7" stroke-linecap="round"/>`,
-  sparkle: `<path d="M30 3 L35 25 L57 30 L35 35 L30 57 L25 35 L3 30 L25 25 Z" fill="url(#ga-gd)" ${O}/><path d="M52 6 L54 12 L60 14 L54 16 L52 22 L50 16 L44 14 L50 12Z" fill="#fff6c4" ${O2}/>`,
-  trophy: `${shadow(32,60,16,2.4)}<path d="M18 13 H9 a9 10 0 0 0 11 14 M46 13 H55 a9 10 0 0 1 -11 14" fill="none" stroke="${INK}" stroke-width="6"/><path d="M18 13 H9 a9 10 0 0 0 11 14 M46 13 H55 a9 10 0 0 1 -11 14" fill="none" stroke="#f0b52e" stroke-width="3"/>
-    <path d="M17 8 H47 V24 a15 15 0 0 1 -30 0 Z" fill="url(#ga-gd)" ${O}/><rect x="28.5" y="38" width="7" height="10" fill="#d08a12" ${O2}/><rect x="19" y="48" width="26" height="9" rx="2" fill="url(#ga-wd)" ${O}/>
-    <rect x="25" y="51" width="14" height="3" rx="1" fill="#ffcf4a"/><path d="M22 12 V24" stroke="#fff" stroke-width="2.6" opacity=".7" stroke-linecap="round"/>`,
-  gift: `${shadow(32,59,22,2.6)}<rect x="11" y="27" width="42" height="30" rx="3" fill="url(#ga-pu)" ${O}/><rect x="8" y="19" width="48" height="11" rx="3" fill="#a07ad0" ${O}/>
-    <rect x="28.5" y="19" width="7" height="38" fill="url(#ga-lf)" ${O2}/><path d="M32 19 C24 6 12 12 21 19 Z M32 19 C40 6 52 12 43 19 Z" fill="url(#ga-lf)" ${O}/>
-    <path d="M13 23 h12" stroke="#fff" stroke-width="2" opacity=".5" stroke-linecap="round"/>`,
+// ================= Graveyard pieces (3/4 view: you see each thing's top as well as its front) =================
+const STONE='#a9a6c2',WOOD='#9a6a3e',MOSS='#5fa84a';
+const base3=(g,x,w,y=31,c=STONE)=>{g.rect(x,y+2,w,4,c,{L:.38});g.rect(x,y,w,2,c,{L:.92})};   // a slab: top face, then front face
+const moss=(g,pts)=>{g.px(pts,MOSS);g.px(pts.slice(0,2).map(([x,y])=>[x,y-1]),'#8fdc6a')};
+// rounded headstone
+def('stone0',32,g=>{g.shadow(17,37,12,2.6,.35);base3(g,4,24);
+  g.poly([[7,32],[7,12],[9,7],[13,4],[19,4],[23,7],[25,12],[25,32]],STONE,{L:.58});g.poly([[9,7],[13,4],[19,4],[23,7],[22,5],[19,2],[13,2],[10,5]],STONE,{L:.95});
+  for(const [y,w] of [[13,10],[16,10],[19,8]])g.rect(16-w/2,y,w,1,dk(STONE,.35),{fx:1});g.px([[21,9],[20,10],[21,11],[20,12],[21,13]],dk(STONE,.45));
+  moss(g,[[8,30],[24,30],[9,29],[23,29],[10,31],[22,31]]);g.finish()},1,40);
+// stone cross
+def('stone2',32,g=>{g.shadow(17,37,11,2.6,.35);base3(g,7,18);
+  g.rect(13,6,6,26,STONE,{L:.58});g.rect(13,4,6,2,STONE,{L:.95});g.rect(6,12,20,6,STONE,{L:.58});g.rect(6,10,7,2,STONE,{L:.95});g.rect(19,10,7,2,STONE,{L:.95});
+  g.px([[15,14],[16,13],[16,15],[17,14]],dk(STONE,.35));g.px([[14,22],[15,23],[14,24]],dk(STONE,.4));moss(g,[[8,30],[23,30],[9,31]]);g.finish()},1,40);
+// wooden cross, a little crooked
+def('wood0',32,g=>{g.shadow(17,37,10,2.4,.35);g.ball(16,34,7,2.4,'#6b4a2e',{bias:-.1});
+  g.poly([[14,8],[18,8],[18,34],[14,34]],WOOD,{L:.55});g.poly([[14,8],[18,8],[18,6],[14,6]],WOOD,{L:.9});
+  g.poly([[6,15],[26,13],[26,18],[6,20]],WOOD,{L:.55});g.poly([[6,15],[26,13],[26,11],[6,13]],WOOD,{L:.9});
+  g.px([[15,11],[16,24],[15,29],[10,17],[22,15]],dk(WOOD,.35));g.px([[16,16],[16,17]],'#3a3550');g.finish()},1,40);
+// a notched wooden board
+def('wood2',32,g=>{g.shadow(17,37,10,2.4,.35);g.ball(16,34,8,2.4,'#6b4a2e',{bias:-.1});
+  g.poly([[9,35],[9,10],[12,7],[16,9],[20,6],[23,9],[23,35]],WOOD,{L:.55});g.poly([[9,10],[12,7],[16,9],[20,6],[23,9],[23,7],[20,4],[16,7],[12,5],[9,8]],WOOD,{L:.9});
+  for(const y of [15,21,27])g.rect(10,y,12,1,dk(WOOD,.3),{fx:1});g.px([[13,18],[14,18],[17,24],[18,24],[19,24]],'#3a2a20');moss(g,[[10,34],[22,34]]);g.finish()},1,40);
+// gargoyle on a plinth (its eyes flare in frame 1)
+def('garg0',32,(g,f)=>{const G2='#8d8aa3';g.shadow(16,37,12,2.6,.35);g.rect(8,26,16,9,STONE,{L:.5});g.rect(7,24,18,2,STONE,{L:.95});
+  g.poly([[2,10],[10,14],[10,21],[5,18]],G2,{round:true});g.poly([[30,10],[22,14],[22,21],[27,18]],G2,{round:true});
+  g.ball(16,18,6.5,6,G2);g.ball(16,11,5.5,5,G2);g.px([[12,6],[12,5],[20,6],[20,5]],G2);
+  g.rect(13,10,2,2,f?'#d8ff9a':'#8cff5a',{fx:1});g.rect(18,10,2,2,f?'#d8ff9a':'#8cff5a',{fx:1});g.px([[14,14],[15,14],[16,14],[17,14],[18,14]],INK);g.px([[15,15],[17,15]],'#ffffff');
+  g.rect(10,29,12,1,dk(STONE,.35),{fx:1});g.finish()},2,40);
+// stone urn with a mossy plant
+def('garg1',32,g=>{g.shadow(16,37,11,2.6,.35);g.rect(9,26,14,9,STONE,{L:.5});g.rect(8,24,16,2,STONE,{L:.95});
+  g.poly([[11,23],[21,23],[23,16],[20,11],[12,11],[9,16]],'#8d8aa3',{round:true});g.ball(16,10,6,2,'#8d8aa3',{bias:.15});
+  g.ball(16,7,5,3.4,'#5fa84a');g.px([[13,4],[16,3],[19,4]],'#8fdc6a');g.rect(12,18,8,1,dk(STONE,.4),{fx:1});g.finish()},1,40);
+// grave bed (tilled soil seen from above) and an open grave (an empty one waiting for a seed)
+def('bed',48,g=>{const S=SOIL;g.rect(2,3,44,21,S,{L:.62,fx:16});g.rect(2,24,44,4,S,{L:.28});
+  for(const y of [7,12,17,21]){g.rect(4,y,40,1,dk(S,.25),{fx:1});g.rect(4,y-1,40,1,lt(S,.12),{fx:1})}
+  g.px([[8,9],[17,5],[31,10],[40,14],[12,19],[26,19],[36,22],[6,14]],'#9a7048');g.px([[14,4],[34,17],[22,13]],'#5a3d25');
+  g.px([[2,4],[3,3],[45,4],[44,3],[2,23],[45,22],[2,11],[45,16]],'#4f8a48');g.finish({rim:false})},1,30);
+def('bedOpen',48,g=>{const S=SOIL;g.rect(2,3,44,21,S,{L:.62,fx:16});g.rect(2,24,44,4,S,{L:.28});
+  g.ball(24,14,13,6,'#1c120a',{fx:1});g.ball(24,12,12,4,'#2b1c10',{fx:1});g.rect(12,13,24,2,'#3b2716',{fx:1});
+  g.px([[7,7],[40,8],[8,21],[39,20]],'#9a7048');g.px([[2,4],[3,3],[45,4],[44,3],[2,23],[45,22]],'#4f8a48');g.finish({rim:false})},1,30);
+// weeds and grass on a plot you haven't bought yet
+def('weeds',40,g=>{const W='#4a7a3a';for(const [x0,x1,y1] of [[8,6,16],[9,12,12],[10,15,18],[21,19,17],[22,25,10],[23,28,16],[16,15,19],[30,33,18]])g.line(x0,30,x1,y1,W,{w:2});
+  g.px([[6,15],[12,11],[25,9],[28,15],[33,17]],'#7aaa5a');g.finish()},1,32);
+// iron fence, a tile that repeats along the back: posts with spear tips, two rails
+def('fence',16,g=>{const I='#5b5680';g.rect(0,9,16,2,I,{L:.75});g.rect(0,17,16,2,I,{L:.55});
+  for(const x of [3,11]){g.cyl(x,5,2,17,'#4b4862');g.poly([[x-.5,5],[x+1,1],[x+2.5,5]],'#6f6c88')}g.rect(0,22,16,2,'#3a3550',{L:.4});g.finish({rim:false})},1,24);
+// the dead oak, seen from slightly above (a crow blinks in the branches)
+def('tree',64,(g,f)=>{const T='#5a4a6a';g.shadow(32,60,18,4,.4);
+  g.poly([[26,61],[38,61],[36,44],[37,30],[27,30],[28,44]],T,{round:true});g.ball(32,60,8,2.4,T,{bias:-.1});
+  const br=(x0,y0,x1,y1,w)=>g.line(x0,y0,x1,y1,T,{w,L:.55});
+  br(31,32,17,18,4);br(17,18,8,14,3);br(17,18,14,6,3);br(34,33,48,19,4);br(48,19,58,14,3);br(48,19,52,7,3);
+  br(32,31,32,9,4);br(32,15,25,4,3);br(33,15,41,3,3);br(17,18,6,22,2);br(48,20,56,27,2);
+  g.px([[30,47],[31,48],[32,53],[33,40]],'#3a2e48');g.rect(43,8,5,3,'#1d1a2b',{fx:1});g.px([[44,7],[43,7]],'#1d1a2b');g.px([[f?47:46,9]],'#ffcf4a');g.finish()},2);
+// mausoleum: a stone tomb with a peaked roof, columns and a dark doorway (a faint glow inside)
+def('mausoleum',64,(g,f)=>{const S='#9a97b0';g.shadow(32,60,26,4,.4);
+  g.rect(6,54,52,6,S,{L:.38});g.rect(6,51,52,3,S,{L:.92});                          // steps
+  g.rect(10,24,44,27,S,{L:.55});                                                     // front wall
+  g.poly([[6,24],[32,8],[58,24]],S,{L:.6});g.poly([[6,24],[32,8],[58,24],[58,21],[32,5],[6,21]],lt(S,.1),{L:.95});   // roof: front gable and the sloped top
+  for(const x of [12,46])g.cyl(x,25,6,26,'#bdbad0');
+  g.poly([[25,51],[25,35],[32,30],[39,35],[39,51]],'#141020',{fx:1});g.rect(31,40,2,2,f?'#b6ff7a':'#8cff5a',{fx:1});
+  g.rect(22,15,20,3,dk(S,.25),{fx:1});g.px([[29,16],[31,16],[33,16],[35,16]],'#d6d3e6');
+  g.px([[9,53],[10,52],[54,53],[53,52],[19,50],[44,50]],MOSS);g.px([[20,28],[21,29],[43,33],[44,34]],dk(S,.4));g.finish()},2);
+// a burning torch (4 flame frames)
+def('torch',32,(g,f)=>{g.shadow(16,31,5,1.6,.3);g.cyl(14,16,5,15,'#8a5a2b');g.rect(12,13,9,4,'#5b5680',{L:.6});
+  const k=f%4,fl=[[[16,1],[22,8],[21,13],[11,13],[10,8]],[[15,2],[21,7],[22,13],[10,13],[11,9]],[[17,1],[23,9],[21,13],[11,13],[10,9]],[[16,2],[21,8],[22,13],[10,13],[11,8]]][k];
+  g.poly(fl,'#f07a1a',{fx:1});g.poly([[16,5],[19,10],[19,13],[13,13],[13,10]],'#ffc23a',{fx:1});g.rect(15,9,2,4,'#fff6b0',{fx:1});g.finish()},4);
+// a town cottage in 3/4 view, and the same cottage after an overrun
+def('house',48,g=>{g.shadow(24,45,20,3,.35);g.rect(7,22,34,22,'#c9a77a',{L:.55});g.poly([[3,23],[24,6],[45,23]],'#9a3a3a',{L:.75});g.poly([[3,23],[24,6],[24,3],[3,20]],lt('#9a3a3a',.1),{L:.95});
+  g.cyl(33,6,5,10,'#7a6a5a');g.rect(20,31,8,13,'#5a3a20',{L:.4});g.rect(10,27,7,6,'#ffe07a',{fx:1});g.rect(31,27,7,6,'#ffe07a',{fx:1});g.px([[13,27],[13,28],[13,29],[13,30],[13,31],[13,32],[10,30],[11,30],[12,30],[14,30],[15,30],[16,30]],'#5a3a20');g.finish()});
+def('ruin',48,g=>{g.shadow(24,45,20,3,.35);g.poly([[7,44],[7,24],[12,20],[16,26],[22,17],[28,27],[34,20],[41,28],[41,44]],'#8a7a6a',{L:.55});g.rect(20,32,8,12,'#1d1a2b',{fx:1});
+  g.px([[11,31],[13,36],[33,31],[35,38],[16,41]],'#5a4a3a');g.px([[18,14],[19,11],[30,13],[31,9],[32,6]],'#6a6a7a');g.finish()});
+// the loot chest (frame 1: the lock glints)
+def('chest',32,(g,f)=>{g.shadow(16,29,13,2.4,.35);g.rect(4,14,24,13,'#a8774a',{L:.5});g.poly([[4,14],[6,7],[26,7],[28,14]],'#c08a52',{L:.85});
+  g.rect(4,13,24,2,'#ffcf4a',{L:.7});g.rect(8,7,2,20,'#c98a12',{L:.6});g.rect(22,7,2,20,'#c98a12',{L:.6});g.rect(14,12,4,5,'#ffcf4a',{L:.8});g.rect(15,14,2,2,INK,{fx:1});
+  if(f)g.px([[13,11],[19,11],[16,9]],'#ffffff');g.finish()},2);
+// the full moon
+def('moon',32,g=>{g.ball(16,16,13,13,'#fff6c9',{bias:.15});g.ball(11,12,3,3,'#e8dca4',{fx:1});g.ball(19,20,4,3,'#e8dca4',{fx:1});g.ball(21,10,2,2,'#e8dca4',{fx:1});g.finish({rim:false})});
+// the dirt road across the battlefield (repeats sideways): packed dirt with wheel ruts and pebbles, grass at its edges
+def('tilePath',32,g=>{g.rect(0,6,32,20,SOIL,{L:.6,fx:16});g.rect(0,11,32,1,dk(SOIL,.2),{fx:1});g.rect(0,20,32,1,dk(SOIL,.2),{fx:1});
+  g.px([[4,8],[13,15],[22,9],[28,23],[9,24],[19,18]],'#9a7048');g.px([[7,14],[25,16]],'#5a3d25');
+  for(const x of [1,6,12,18,23,29]){g.px([[x,6],[x+1,5]],'#46634d');g.px([[x+2,26],[x+3,27]],'#46634d')}g.finish({rim:false})});
+// ground texture for the graveyard (repeats): dark grass with tufts and a few pebbles
+def('tileGrass',32,g=>{g.rect(0,0,32,32,'#34463c',{fx:1});
+  for(const [x,y] of [[3,5],[17,3],[27,9],[9,18],[22,21],[5,27],[29,28],[14,12]]){g.px([[x,y],[x+1,y-1],[x+2,y]],'#46634d');g.px([[x+1,y]],'#56785a')}
+  g.px([[11,7],[25,15],[7,23],[19,29]],'#2b3a33');g.px([[20,10],[4,14]],'#5a5772');g.finish({rim:false})});
 
-  // ================= growth stages =================
-  sprout: `<ellipse cx="32" cy="54" rx="21" ry="7" fill="url(#ga-dt)" ${O}/><circle cx="20" cy="53" r="1.4" fill="#2a1a0e"/><circle cx="44" cy="55" r="1.2" fill="#2a1a0e"/>
-    <path d="M32 54 C32 45 30 39 34 30" stroke="${INK}" stroke-width="5.5" fill="none" stroke-linecap="round"/><path d="M32 54 C32 45 30 39 34 30" stroke="#6fbf5a" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <path d="M33.5 34 C40 25 51 27 52 27 C48 37 39 39 33.5 34Z" fill="url(#ga-lf)" ${O}/><path d="M35 33.5 C40 31 45 30 49 29" stroke="#2f6e2c" stroke-width="1" fill="none"/>
-    <path d="M31.5 41 C24 34 14 38 13 38 C18 46 27 46 31.5 41Z" fill="url(#ga-lf2)" ${O}/><path d="M30 40.5 C25 39 20 39 16 39" stroke="#1f4f1e" stroke-width="1" fill="none"/>`,
-  sprout2: `<ellipse cx="32" cy="56" rx="23" ry="6.5" fill="url(#ga-dt)" ${O}/>
-    <path d="M32 56 C29 45 36 36 32 25" stroke="${INK}" stroke-width="5.5" fill="none" stroke-linecap="round"/><path d="M32 56 C29 45 36 36 32 25" stroke="#6fbf5a" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <path d="M31 48 C21 44 19 34 25 31 C30 31 28 37 24 37" stroke="${INK}" stroke-width="4.2" fill="none" stroke-linecap="round"/><path d="M31 48 C21 44 19 34 25 31 C30 31 28 37 24 37" stroke="#5ea04a" stroke-width="2" fill="none" stroke-linecap="round"/>
-    <path d="M34 41 C42 32 53 35 53 35 C49 44 39 45 34 41Z" fill="url(#ga-lf)" ${O}/>
-    <path d="M24 16 L28 21 M40 16 L36 21 M32 11 V17" stroke="#6b3fa0" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="32" cy="21" r="9.5" fill="url(#ga-pu)" ${O}/>${shine(28.5,17.5,2.6,1.6,.5)}
-    <ellipse cx="28.8" cy="22" rx="2" ry="2.4" fill="url(#ga-eyeY)"/><ellipse cx="35.2" cy="22" rx="2" ry="2.4" fill="url(#ga-eyeY)"/><circle cx="29" cy="22.4" r=".9" fill="${INK}"/><circle cx="35.4" cy="22.4" r=".9" fill="${INK}"/>`,
-  mound: `<path d="M22 49 V27 a10 10 0 0 1 20 0 V49 Z" fill="url(#ga-ts)" ${O}/><path d="M32 23 v12 M27.5 28 h9" stroke="#55507a" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M38 30 l-3 4 l2 3" stroke="#55507a" stroke-width="1.2" fill="none"/><path d="M24 47 q3 -5 6 -1 q2 -3 4 0" fill="#5ea04a" ${O2}/>${shine(26,25,2,4,.45,20)}
-    <path d="M5 60 Q32 35 59 60Z" fill="url(#ga-dt)" ${O}/><path d="M14 56 q4 -3 8 -1 M41 54 q5 -2 9 1" stroke="#2a1a0e" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="31" cy="54" r="1.6" fill="#2a1a0e"/>`,
-  hand: `<path d="M22 48 L20.6 37 Q20 30 21.4 27 L21.4 17.5 a2.1 2.1 0 0 1 4.2 0 V26 L26.1 12.5 a2.1 2.1 0 0 1 4.2 0 V25 L30.8 10 a2.1 2.1 0 0 1 4.2 0 V25.5 L35.5 13.5 a2.1 2.1 0 0 1 4.2 0 V30 L42.6 24 a2.3 2.3 0 0 1 4.3 1.6 L42 39 Q41 44 40 48 Z" fill="url(#ga-zg)" ${O}/>
-    <path d="M22.3 18.5 h2.6 M27 13.5 h2.6 M31.7 11 h2.6 M36.4 14.5 h2.6" stroke="#e8f7d6" stroke-width="1.4" stroke-linecap="round"/><path d="M26 37 q5 2.2 11 0" stroke="#3f6e2e" stroke-width="1.3" fill="none"/>
-    <path d="M19.5 49 L22 43 L26 46 L30 42 L34 46 L38 42 L42 47 L42.5 52 H20Z" fill="url(#ga-bl)" ${O}/>
-    <path d="M4 61 Q32 41 60 61Z" fill="url(#ga-dt)" ${O}/><circle cx="17" cy="56" r="2" fill="#2a1a0e"/><circle cx="47" cy="56" r="2.4" fill="#2a1a0e"/><path d="M27 55 q4 -2 8 0" stroke="#2a1a0e" stroke-width="1.4" fill="none"/>`,
+// ================= Crops (40×40, seen from slightly above). Ripe crops sway between two frames. =================
+const SOIL='#7a5434',LEAF='#5fbf4a',LEAF2='#3f9a3a',PINK='#ff9ab8';
+const mound=(g,cx=20,cy=33,rx=12,ry=3.6)=>{g.shadow(cx,cy+1.5,rx+2,ry);g.ball(cx,cy,rx,ry,SOIL,{bias:-.12});g.px([[cx-rx+3,cy],[cx+rx-4,cy-1],[cx+2,cy+1]],'#9a7048')};
+const smile=(g,x,y,c=INK)=>g.px([[x,y],[x+1,y+1],[x+2,y+1],[x+3,y]],c);
+const leafAt=(g,x0,y0,x1,y1,c=LEAF,w=3)=>{const dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy)||1,nx=-dy/l*w/2,ny=dx/l*w/2;g.poly([[x0,y0],[(x0+x1)/2+nx,(y0+y1)/2+ny],[x1,y1],[(x0+x1)/2-nx,(y0+y1)/2-ny]],c,{round:true})};
+const heartLeaf=(g,x,y,c=LEAF,s=1)=>{g.ball(x-1.6*s,y,2.2*s,2*s,c,{part:g.next()});g.ball(x+1.6*s,y,2.2*s,2*s,c,{part:g.cur});g.poly([[x-3.6*s,y+.6*s],[x+3.6*s,y+.6*s],[x,y+4*s]],c,{round:true,part:g.cur})};
 
-  wilt: `<ellipse cx="32" cy="55" rx="21" ry="6.5" fill="url(#ga-dt)" ${O}/><path d="M44 56 q4 -3 8 -1 q-3 3 -8 1Z" fill="#8a6a3a" ${O2}/>
-    <path d="M30 55 C30 44 27 36 33 29 C38 24 45 27 44 35" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M30 55 C30 44 27 36 33 29 C38 24 45 27 44 35" stroke="#9a8048" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <path d="M29.5 44 C23 42 18 46 17 51 C22 51 27 49 29.5 44Z" fill="#8a6a3a" ${O}/><path d="M31 37 C36 37 39 41 39 46 C34 45 31 42 31 37Z" fill="#a08050" ${O}/>
-    <circle cx="44" cy="39" r="6" fill="#6e5a7a" ${O}/><path d="M41 38.5 l2 1.2 M45 39.7 l2 -1.2" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/><path d="M42 42.5 q2 -1.4 4 0" stroke="${INK}" stroke-width="1.2" fill="none" stroke-linecap="round"/>
-    <path d="M20 22 q2 -3 4 0 M47 16 q2 -3 4 0" stroke="#a69fc0" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/>`,
-  // ---- graveyard pieces (v13): headstones in stone and weathered wood, gargoyles, stirring dirt, fence, gate, dead tree, lantern, brambles ----
-  // stone0/stone2 are carved stone; wood0/wood2 are the same shapes in old planks; garg0/garg1 are gargoyles on plinths.
-  stone0: `<path d="M14 62 V27 a18 18 0 0 1 36 0 V62 Z" fill="url(#ga-ts)" ${O}/><path d="M23 30 h18 M25 37 h14 M27 44 h10" stroke="#55507a" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M44 20 l-4 5 l3 4 l-2 4" stroke="#55507a" stroke-width="1.3" fill="none" stroke-linecap="round"/>${shine(22,21,2.6,6,.45,24)}
-    <path d="M12 62 q2 -9 5 -2 q2 -8 5 0 q2 -5 4 2Z M42 62 q3 -8 5 -1 q3 -6 5 1Z" fill="#5ea04a" ${O2}/>`,
-  stone2: `<path d="M11 62 V27 q0 -6 6 -6 h5 q2 -11 10 -11 q8 0 10 11 h5 q6 0 6 6 V62 Z" fill="url(#ga-ts)" ${O}/>
-    <circle cx="32" cy="24" r="5" fill="none" stroke="#55507a" stroke-width="2"/><path d="M21 36 h22 M23 43 h18 M25 50 h14" stroke="#55507a" stroke-width="2.2" stroke-linecap="round"/>
-    ${shine(18,28,2,5,.4,10)}<path d="M9 62 q3 -8 5 -1 q3 -7 5 1Z M45 62 q2 -9 5 -2 q2 -5 4 2Z" fill="#5ea04a" ${O2}/>`,
-  wood0: `<g transform="rotate(4 32 62)"><path d="M14 62 V27 a18 18 0 0 1 36 0 V62 Z" fill="url(#ga-ow)" ${O}/>
-    <path d="M23 12 V62 M32 9 V62 M41 12 V62" stroke="#3f2d20" stroke-width="1.3"/>
-    <path d="M17 33 q3 -1 4 2 M27 20 q2 2 1 5 M36 46 q3 -1 3 3 M45 30 q-2 3 0 6" stroke="#7a5b40" stroke-width="1" fill="none" stroke-linecap="round"/>
-    <path d="M24 33 h16 M26 40 h12" stroke="#2e2118" stroke-width="2.2" stroke-linecap="round"/>
-    <circle cx="18.5" cy="25" r="1.1" fill="#2e2118"/><circle cx="45.5" cy="25" r="1.1" fill="#2e2118"/><circle cx="18.5" cy="52" r="1.1" fill="#2e2118"/><circle cx="45.5" cy="52" r="1.1" fill="#2e2118"/>
-    <path d="M46 17 l-3 4" stroke="#2e2118" stroke-width="1.2" stroke-linecap="round"/></g>
-    <path d="M12 62 q2 -8 5 -2 q2 -7 5 0 q2 -5 4 2Z M42 62 q3 -8 5 -1 q3 -6 5 1Z" fill="#5ea04a" ${O2}/>`,
-  wood2: `<g transform="rotate(-5 32 62)"><path d="M11 62 V27 q0 -6 6 -6 h5 q2 -11 10 -11 q8 0 10 11 h5 q6 0 6 6 V62 Z" fill="url(#ga-ow)" ${O}/>
-    <path d="M22 21 V62 M32 10 V62 M42 21 V62" stroke="#3f2d20" stroke-width="1.3"/><path d="M12 31 H52" stroke="#3f2d20" stroke-width="1.1"/>
-    <circle cx="32" cy="24" r="4.5" fill="none" stroke="#2e2118" stroke-width="2"/><path d="M23 39 h18 M25 46 h14" stroke="#2e2118" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M15 44 q2 2 1 5 M48 36 q-2 2 -1 5 M37 53 q2 -1 3 2" stroke="#7a5b40" stroke-width="1" fill="none" stroke-linecap="round"/>
-    <circle cx="16" cy="27" r="1.1" fill="#2e2118"/><circle cx="48" cy="27" r="1.1" fill="#2e2118"/><path d="M15 21 l3 3" stroke="#2e2118" stroke-width="1.2" stroke-linecap="round"/></g>
-    <path d="M9 62 q3 -8 5 -1 q3 -7 5 1Z M45 62 q2 -9 5 -2 q2 -5 4 2Z" fill="#5ea04a" ${O2}/>`,
-  garg0: `<rect x="15" y="44" width="34" height="18" rx="1.5" fill="url(#ga-ts)" ${O}/><rect x="12" y="40" width="40" height="6" rx="2" fill="url(#ga-ts)" ${O}/>
-    <path d="M20 52 h24" stroke="#55507a" stroke-width="2" stroke-linecap="round"/>
-    <path d="M21 36 C10 31 7 19 9 9 C13 15 16 15 18 13 C19 19 22 21 25 22Z M43 36 C54 31 57 19 55 9 C51 15 48 15 46 13 C45 19 42 21 39 22Z" fill="url(#ga-gy)" ${O}/>
-    <path d="M12 16 C15 22 18 25 22 27 M52 16 C49 22 46 25 42 27" stroke="#3c3856" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-    <path d="M22 41 C19 33 21 25 32 24 C43 25 45 33 42 41Z" fill="url(#ga-ts)" ${O}/>
-    <path d="M24 26 L21 14 L28 22Z M40 26 L43 14 L36 22Z" fill="url(#ga-gy)" ${O2}/>
-    <path d="M23 29 C23 20 41 20 41 29 C41 35 37 37 32 37 C27 37 23 35 23 29Z" fill="url(#ga-ts)" ${O}/>
-    <path d="M25.5 27.5 l4 1.5 M38.5 27.5 l-4 1.5" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/><circle cx="28" cy="30.2" r="1.6" fill="url(#ga-eyeG)"/><circle cx="36" cy="30.2" r="1.6" fill="url(#ga-eyeG)"/>
-    <path d="M28 34 q4 2 8 0" stroke="${INK}" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M29.5 34.4 l.8 1.8 M34.5 34.4 l-.8 1.8" stroke="#f4f6fb" stroke-width="1.1" stroke-linecap="round"/>
-    <path d="M23 41 q0 -4 4 -4 q2 2 1 4 M41 41 q0 -4 -4 -4 q-2 2 -1 4" fill="url(#ga-ts)" ${O2}/>${shine(27,24,1.6,3,.4,30)}
-    <path d="M11 62 q2 -7 4 -1 q2 -6 4 1Z M46 62 q2 -8 4 -1 q2 -5 3 1Z" fill="#5ea04a" ${O2}/>`,
-  garg1: `<path d="M17 62 V36 a15 15 0 0 1 30 0 V62 Z" fill="url(#ga-ts)" ${O}/><path d="M24 45 h16 M26 52 h12" stroke="#55507a" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M27 24 C17 23 10 15 8 5 C14 9 17 8 19 6 C20 11 23 14 27 15Z M37 24 C47 23 54 15 56 5 C50 9 47 8 45 6 C44 11 41 14 37 15Z" fill="url(#ga-gy)" ${O}/>
-    <path d="M11 9 C15 15 19 18 25 19 M53 9 C49 15 45 18 39 19" stroke="#3c3856" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-    <path d="M24 27 C22 21 25 17 32 16 C39 17 42 21 40 27Z" fill="url(#ga-ts)" ${O}/>
-    <path d="M26 17 C24 11 26 8 29 6 C28 10 29 12 30 14Z M38 17 C40 11 38 8 35 6 C36 10 35 12 34 14Z" fill="url(#ga-gy)" ${O2}/>
-    <path d="M25 19 C25 12 39 12 39 19 C39 24 36 26 32 26 C28 26 25 24 25 19Z" fill="url(#ga-ts)" ${O}/>
-    <circle cx="28.8" cy="19.4" r="1.4" fill="url(#ga-eyeY)"/><circle cx="35.2" cy="19.4" r="1.4" fill="url(#ga-eyeY)"/><path d="M27 17.5 l3 1 M37 17.5 l-3 1" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
-    <path d="M29.5 22.8 h5" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/><path d="M30.5 22.8 v1.4 M33.5 22.8 v1.4" stroke="#f4f6fb" stroke-width="1" stroke-linecap="round"/>
-    <path d="M26 27 q-1 3 2 3 h3 M38 27 q1 3 -2 3 h-3" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>${shine(22,40,1.8,4,.4,15)}
-    <path d="M15 62 q2 -8 5 -1 q2 -6 4 1Z M41 62 q3 -7 5 -1 q2 -5 4 1Z" fill="#5ea04a" ${O2}/>`,
-  dirt: `<path d="M4 60 Q32 28 60 60Z" fill="url(#ga-dt)" ${O}/><path d="M12 56 q4 -3 8 -1 M43 55 q5 -2 9 1" stroke="#2a1a0e" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-    <path d="M19 51 Q32 38 45 51 Q32 57 19 51Z" fill="${INK}"/><circle cx="27" cy="49.5" r="4" fill="url(#ga-eyeG)"/><circle cx="37" cy="49.5" r="4" fill="url(#ga-eyeG)"/><circle cx="27" cy="49.5" r="1.2" fill="${INK}"/><circle cx="37" cy="49.5" r="1.2" fill="${INK}"/>
-    <path d="M30 40 l-3 -6 M34 40 l2 -7 M38 42 l5 -4" stroke="#2a1a0e" stroke-width="1.4" stroke-linecap="round"/><circle cx="14" cy="38" r="2" fill="#6b4a2e" ${O2}/><circle cx="50" cy="35" r="1.6" fill="#6b4a2e" ${O2}/><circle cx="24" cy="30" r="1.3" fill="#6b4a2e" ${O2}/>`,
-  // fence: a repeating 64x64 tile (flat colors only, rails run edge to edge). Slim wrought-iron pickets
-  // with spear tips, a stone footing, and a heavier post at the tile's left edge.
-  fence: `<rect x="-2" y="56" width="68" height="8" fill="#5f5a80" stroke="${INK}" stroke-width="1.2"/><path d="M0 58.2 H64" stroke="#8a84b4" stroke-width="1"/>
-    <g fill="#3a3556" stroke="${INK}" stroke-width="1" stroke-linejoin="round">${[13,23,33,43,53].map(x=>`<path d="M${x-1.3} 57 V18 L${x-3.4} 18 L${x} 9 L${x+3.4} 18 L${x+1.3} 18 V57Z"/>`).join('')}
-    <rect x="-2" y="24" width="68" height="3.6"/><rect x="-2" y="46" width="68" height="3.6"/>
-    <path d="M0.5 57 V10 H-2 V4 H4 V10 H5.5 V57Z"/></g>
-    <g stroke="#7a74a6" stroke-width=".9" stroke-linecap="round" opacity=".9"><path d="M0 25 H64 M0 47 H64"/>${[13,23,33,43,53].map(x=>`<path d="M${x-.5} 30 V44 M${x-1.6} 16.5 L${x} 12"/>`).join('')}</g>
-    <g fill="none" stroke="#3a3556" stroke-width="1.6" stroke-linecap="round">${[18,28,38,48].map(x=>`<path d="M${x} 46 q-3 -4 0 -7 q3 3 0 7 M${x} 27.6 q-3 4 0 7 q3 -3 0 -7"/>`).join('')}</g>`,
-  // gate: two stone pillars with caps and finials, iron double doors, and an iron arch with a hanging lantern
-  gate: `<rect x="1" y="16" width="12" height="48" fill="url(#ga-ts)" ${O}/><rect x="51" y="16" width="12" height="48" fill="url(#ga-ts)" ${O}/>
-    <rect x="-1" y="12" width="16" height="5" rx="1.5" fill="url(#ga-ts)" ${O}/><rect x="49" y="12" width="16" height="5" rx="1.5" fill="url(#ga-ts)" ${O}/>
-    <circle cx="7" cy="8.5" r="4" fill="url(#ga-ts)" ${O}/><circle cx="57" cy="8.5" r="4" fill="url(#ga-ts)" ${O}/>
-    <path d="M3 26 h8 M4 36 h7 M3 46 h8 M4 56 h7 M53 26 h8 M53 36 h7 M53 46 h8 M53 56 h7" stroke="#55507a" stroke-width="1.2" stroke-linecap="round"/>${shine(5,22,1,3,.4,0)}${shine(55,22,1,3,.4,0)}
-    <path d="M13 22 Q32 2 51 22" fill="none" stroke="${INK}" stroke-width="4.6" stroke-linecap="round"/><path d="M13 22 Q32 2 51 22" fill="none" stroke="#5b5680" stroke-width="2" stroke-linecap="round"/>
-    <path d="M18 18 q2 -5 7 -6 M46 18 q-2 -5 -7 -6" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-    <g fill="#3a3556" stroke="${INK}" stroke-width="1" stroke-linejoin="round">${[16.5,21,25.5,38.5,43,47.5].map(x=>`<path d="M${x-1} 63 V27 L${x-2.6} 27 L${x} 21 L${x+2.6} 27 L${x+1} 27 V63Z"/>`).join('')}
-    <rect x="14" y="31" width="16.6" height="3"/><rect x="33.4" y="31" width="16.6" height="3"/><rect x="14" y="55" width="16.6" height="3"/><rect x="33.4" y="55" width="16.6" height="3"/>
-    <rect x="29.6" y="26" width="2.2" height="37"/><rect x="32.2" y="26" width="2.2" height="37"/></g>
-    <path d="M22 44 q-4 -4 0 -7 q4 3 0 7 M42 44 q-4 -4 0 -7 q4 3 0 7" stroke="#3a3556" stroke-width="1.6" fill="none"/>
-    <path d="M32 10 v6" stroke="${INK}" stroke-width="1.4"/><circle cx="32" cy="20" r="8" fill="url(#ga-glow)"/><path d="M28.6 16 h6.8 l-1 8 h-4.8Z" fill="url(#ga-fire)" ${O2}/><path d="M28 16 l4 -2.6 l4 2.6Z" fill="#3a3556" ${O2}/>`,
-  // tree: a gnarled dead oak with roots and a crow. Its trunk sits at the bottom middle of the canvas.
-  tree: `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M32 60 C31 48 34 41 31 32 M31 38 C24 33 17 33 10 24 M16 30 C11 30 7 32 3 29 M13 27 C12 22 13 17 10 12 M32 34 C37 27 45 26 51 16 M46 23 C51 23 56 21 61 22 M49 19 C49 13 52 10 53 4 M31 32 C30 24 26 20 28 9 M28.5 17 C25 14 22 11 21 5 M28 12 C31 9 33 8 35 4 M10 24 C8 21 6 20 3 20 M51 16 C55 14 57 12 59 12" stroke="${INK}" stroke-width="5.4"/>
-    <path d="M32 60 C31 48 34 41 31 32 M31 38 C24 33 17 33 10 24 M16 30 C11 30 7 32 3 29 M13 27 C12 22 13 17 10 12 M32 34 C37 27 45 26 51 16 M46 23 C51 23 56 21 61 22 M49 19 C49 13 52 10 53 4 M31 32 C30 24 26 20 28 9 M28.5 17 C25 14 22 11 21 5 M28 12 C31 9 33 8 35 4 M10 24 C8 21 6 20 3 20 M51 16 C55 14 57 12 59 12" stroke="#5b4d70" stroke-width="2.6"/></g>
-    <path d="M22 63 C25 61 27 58 28 52 Q31 46 34 52 C35 58 38 61 43 63Z" fill="#5b4d70" ${O}/><path d="M18 63 q4 -1 7 -3 M46 63 q-4 -1 -6 -3" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M30 50 q-1 5 1 10 M34 48 q1 4 0 8" stroke="#3a2f4c" stroke-width="1.2" fill="none" stroke-linecap="round"/><ellipse cx="31.5" cy="44" rx="1.6" ry="2.4" fill="#231c30"/>
-    <path d="M40 12.5 q4 -5 8.5 -1.4 l3.6 .6 l-3 1.8 q-1 3.6 -5.4 3.6 q-3.6 0 -3.7 -4.6Z" fill="${INK}"/><circle cx="47.2" cy="11.8" r="1" fill="#ffd84a"/>`,
-  // pillar: a squat stone gate pillar (matching the gate's stone) with a small iron lantern on its cap.
-  // The lantern's light is in the "lit" group so CSS can make it flicker without dimming the stone.
-  pillar: `<g class="lit"><ellipse cx="32" cy="14" rx="13" ry="12" fill="url(#ga-glow)"/></g>
-    <rect x="20" y="57" width="24" height="7" rx="1" fill="url(#ga-ts)" ${O}/><rect x="23" y="28" width="18" height="30" fill="url(#ga-ts)" ${O}/>
-    <path d="M24 38 h16 M24 48 h16 M32 29 v9 M28 38 v10 M36 48 v9 M27 29 v9" stroke="#55507a" stroke-width="1.2" stroke-linecap="round"/>${shine(26,34,1,3.4,.4,0)}
-    <rect x="20" y="24" width="24" height="5" rx="1.5" fill="url(#ga-ts)" ${O}/><path d="M22 60 h20" stroke="#55507a" stroke-width="1" stroke-linecap="round"/>
-    <rect x="27" y="21" width="10" height="3" rx="1" fill="url(#ga-ir)" ${O2}/><path d="M28 12 H36 L35.2 21 H28.8Z" fill="url(#ga-fire)" ${O2}/><path d="M32 12 V21 M28.4 16.5 H35.6" stroke="${INK}" stroke-width=".9"/>
-    <path d="M26.5 12.2 L32 6.6 L37.5 12.2Z" fill="url(#ga-ir)" ${O2}/><path d="M32 6.6 V4" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/><circle cx="32" cy="3.4" r="1" fill="${INK}"/>${shine(30,15,.7,2.2,.6,8)}`,
-  weeds: `<path d="M8 62 C10 48 18 46 16 34 M30 62 C28 50 38 44 34 30 M52 62 C54 50 46 46 50 36" fill="none" stroke="${INK}" stroke-width="4.6" stroke-linecap="round"/>
-    <path d="M8 62 C10 48 18 46 16 34 M30 62 C28 50 38 44 34 30 M52 62 C54 50 46 46 50 36" fill="none" stroke="#4d7a52" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M13 48 l-5 -3 M15 41 l5 -2 M31 50 l-6 -2 M35 41 l6 -1 M33 35 l-5 -3 M52 50 l5 -3 M49 43 l-5 -2" stroke="#4d7a52" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M2 63 q4 -12 7 -1 q3 -9 6 0 q4 -8 6 1Z M38 63 q3 -10 6 -1 q3 -7 5 0 q4 -9 7 1Z M20 63 q3 -7 5 0 q3 -6 6 0Z" fill="#3f6646" ${O2}/>`,
+// Ghost Carrot
+def('radish',40,(g,f)=>{const W='#f4ecdf',s=f===1?1:0;g.shadow(20,36,8,2.4);
+  g.poly([[11,14],[29,14],[26,24],[22,32],[20,37],[18,32],[14,24]],W,{round:true});g.ball(20,14,9,4,W,{bias:.12});
+  g.line(17,12,12+s,2,LEAF,{w:2});g.line(20,12,20,1,LEAF,{w:2});g.line(23,12,28+s,3,LEAF,{w:2});g.px([[11+s,3],[13,1],[19,0],[21,0],[29+s,2],[27,4]],'#8fe86a');
+  g.px([[14,27],[15,28],[24,26],[23,27]],dk(W,.22));g.eye(15,18);g.eye(23,18);smile(g,18,22);g.px([[13,21],[27,21]],PINK);g.finish()},2);
+def('radish_g',40,g=>{mound(g);g.ball(20,30,5,2.6,'#f4ecdf',{bias:.1});
+  for(const [x,y,c] of [[11,10,LEAF2],[15,6,LEAF],[20,4,LEAF],[25,6,LEAF],[29,11,LEAF2],[8,17,LEAF2],[32,18,LEAF2]])g.line(20,29,x,y,c,{w:2});
+  g.px([[18,29],[21,29]],INK);g.finish()});
+// Moon Corn: a purple cob between green husks
+def('corn',40,(g,f)=>{const P='#a87af0',s=f===1?1:0;g.shadow(20,37,9,2.4);
+  leafAt(g,16,36,6-s,10,LEAF2,6);leafAt(g,24,36,34+s,10,LEAF,6);
+  g.ball(20,20,7.5,14,P);
+  for(let y=8;y<32;y+=3)for(let x=15+((y/3)&1);x<26;x+=3)g.px([[x,y]],dk(P,.35));
+  g.px([[19,4],[20,3],[21,4],[18,5],[22,5],[20,2]],'#ffe07a');
+  g.eye(16,17);g.eye(22,17);smile(g,18,22);g.px([[14,20],[25,20]],PINK);g.finish()},2);
+def('corn_g',40,g=>{mound(g,20,34,10,3);g.cyl(18,6,5,29,LEAF);leafAt(g,19,24,6,15,LEAF2,5);leafAt(g,22,18,35,10,LEAF2,5);leafAt(g,19,31,9,29,LEAF,4);
+  g.ball(26,22,3,5,'#a8e08a');g.px([[26,17],[27,16],[25,16]],'#d6b4ff');g.px([[20,1],[19,2],[21,2],[18,3],[22,3],[20,3],[20,4],[17,4],[23,4]],'#e8d27a');g.finish()});
+// Moonflower: from above you look into the open white trumpet
+def('moonfl',40,(g,f)=>{const W='#eef1ff',o=f===1?1:0;g.shadow(20,35,13,3);
+  heartLeaf(g,9,28,LEAF,1.4);heartLeaf(g,31,27,LEAF2,1.4);heartLeaf(g,24,33,LEAF,1.1);
+  g.ball(20,18,13+o,11+o,W,{bias:.05});
+  for(const [x,y] of [[20,7],[9,14],[31,14],[12,26],[28,26]])g.line(20,18,x,y,dk(W,.12),{fx:1});
+  g.ball(20,18,5,4.5,'#fff3b0',{bias:.1});g.px([[18,17],[22,17]],INK);g.px([[19,20],[20,20],[21,20]],INK);
+  g.px(o?[[4,6],[35,9],[33,3]]:[[5,9],[34,5],[3,3]],'#fff6c9',3);g.finish()},2);
+def('moonfl_g',40,g=>{mound(g,20,34,9,3);g.line(21,4,21,33,'#8a6a4a',{w:2});
+  g.line(19,32,16,24,LEAF2,{w:2});g.line(16,24,23,17,LEAF2,{w:2});g.line(23,17,18,10,LEAF2,{w:2});
+  heartLeaf(g,12,25,LEAF,1.2);heartLeaf(g,27,18,LEAF,1.2);heartLeaf(g,13,12,LEAF2,1);
+  g.poly([[17,9],[19,1],[22,8]],'#eef1ff',{round:true});g.px([[19,4],[20,6],[21,3]],'#c9d2f0');g.finish()});
+// Grin Gourd
+def('pump',40,(g,f)=>{const O='#f08a2e',sw=f===1?1:0;g.shadow(20,35,14,3.2);
+  g.ball(12,24,8,9,O,{bias:-.05});g.ball(28,24,8,9,O,{bias:-.05});g.ball(20,23,10,10.5,O);
+  g.cyl(18,8,4,6,'#6a8a3a');g.poly([[22,10],[30+sw,7],[27,12]],LEAF,{round:true});
+  g.poly([[13,19],[17,19],[15,23]],'#3a1a0a',{fx:1});g.poly([[23,19],[27,19],[25,23]],'#3a1a0a',{fx:1});g.px([[14,20],[24,20]],'#ffd84a');
+  g.poly([[11,26],[29,26],[27,30],[13,30]],'#3a1a0a',{fx:1});g.px([[14,26],[18,26],[22,26],[26,26],[16,29],[20,29],[24,29]],'#ffd84a');g.finish()},2);
+def('pump_g',40,g=>{g.shadow(20,34,15,3);g.ball(20,31,16,4,SOIL,{bias:-.1});
+  g.line(4,30,36,28,LEAF2,{w:2});g.ball(10,22,6,5,LEAF);g.ball(30,20,6,5,LEAF);g.ball(20,16,5,4.5,LEAF2);g.cyl(19,18,2,10,LEAF2);
+  g.ball(22,28,5,4,'#9bd36b');g.px([[33,13],[34,12],[35,13],[34,14]],'#ffcf4a');g.finish()});
+// Ghost Pepper: a fiery wrinkled pod, steaming
+def('pepper',40,(g,f)=>{const R='#e0402e',s=f===1?1:0;g.shadow(20,37,8,2.4);
+  g.poly([[11,13],[29,13],[27,24],[23,31],[19,37],[16,33],[17,26],[12,20]],R,{round:true});
+  g.ball(20,12,8,3.4,'#5fbf4a');g.poly([[12,12],[16,9],[20,11],[24,9],[28,12],[20,15]],LEAF,{round:true});g.line(20,10,23,3,LEAF2,{w:2});
+  g.px([[15,18],[15,21],[25,17],[24,22]],dk(R,.4));
+  g.px([[15,17],[16,18],[24,18],[25,17]],INK);g.eye(16,19,{size:1});g.eye(23,19,{size:1});g.px([[18,24],[19,23],[20,23],[21,24]],INK);
+  g.px(s?[[31,10],[32,8],[31,6],[34,14],[35,12]]:[[32,11],[31,9],[32,7],[35,15],[34,13]],'#ffb56a',3);g.finish()},2);
+def('pepper_g',40,g=>{mound(g);g.cyl(19,14,2,18,LEAF2);
+  for(const [x,y,r] of [[13,20,6],[27,18,6],[20,11,5],[14,28,4.5],[27,27,4.5]])g.ball(x,y,r,r*.85,LEAF);
+  g.px([[11,16],[12,15],[13,16],[12,17],[29,13],[30,12],[31,13],[30,14]],'#ffffff');g.px([[12,16],[30,13]],'#ffe07a');
+  g.cyl(23,22,2,5,'#8fdc6a');g.cyl(16,24,2,4,'#8fdc6a');g.finish()});
+// Gloom Plum: a sleepy purple fruit under a leafy cap
+def('egg',40,(g,f)=>{const P='#7a3ac8',z=f===1;g.shadow(20,36,11,2.8);
+  g.ball(20,22,12,12,P);g.poly([[12,11],[16,8],[20,10],[24,8],[28,11],[20,14]],LEAF,{round:true});g.cyl(19,4,2,6,LEAF2);
+  g.ball(14,17,3,2,lt(P,.35),{fx:1});
+  g.eye(14,22,{closed:true});g.eye(23,22,{closed:true});g.px([[18,27],[19,28],[20,28],[21,27]],INK);g.px([[12,25],[28,25]],PINK);
+  g.px(z?[[30,6],[31,6],[32,6],[31,7],[30,8],[31,8],[32,8],[34,2],[35,2],[35,3],[34,4],[35,4]]:[[30,8],[31,8],[32,8],[31,9],[30,10],[31,10],[32,10]],'#c9d2f0',3);g.finish()},2);
+def('egg_g',40,g=>{mound(g);g.cyl(19,14,2,18,LEAF2);g.ball(12,19,7,5,LEAF);g.ball(28,17,7,5,LEAF);g.ball(20,11,6,4.5,LEAF2);
+  g.poly([[20,22],[23,25],[20,29],[17,25]],'#a87af0',{round:true});g.px([[19,25],[20,24],[21,25],[20,26]],'#ffe07a');g.finish()});
+// Venus Snaptrap: two hungry jaws, seen from above (frame 1: they gape wider)
+def('trap',40,(g,f)=>{const G1='#6fd357',w=f===1?1:0;g.shadow(20,36,13,3);
+  leafAt(g,20,36,6,30,LEAF2,5);leafAt(g,20,36,34,30,LEAF2,5);g.cyl(18,26,4,10,LEAF2);
+  g.ball(20,25+w,14,6,'#5fbf4a');g.ball(20,19,14,5+w,'#ff7aa8',{fx:0});g.ball(20,13-w,14,7,G1);
+  for(let x=7;x<34;x+=3){g.px([[x,19-w],[x+1,20-w]],'#f4ffe0');g.px([[x+1,21+w],[x+2,22+w]],'#f4ffe0')}
+  g.eye(14,10-w);g.eye(24,10-w);g.px([[12,8-w],[13,9-w],[27,8-w],[26,9-w]],INK);g.finish()},2);
+def('trap_g',40,g=>{mound(g,20,33,14,4);g.cyl(19,22,2,10,LEAF2);
+  const mini=(x,y)=>{g.ball(x,y+2,5,2.4,'#5fbf4a');g.ball(x,y,5,2.4,'#6fd357');g.px([[x-3,y+1],[x,y+1],[x+3,y+1]],'#ff7aa8');g.px([[x-4,y],[x-1,y],[x+2,y]],'#f4ffe0')};
+  mini(10,27);mini(30,26);mini(20,18);g.finish()});
+// Spook Cap: a droopy purple cap with glowing spots (frame 1: the spots pulse)
+def('mush',40,(g,f)=>{const P='#7a4ab0',gl=f===1?'#d8ff9a':'#b6ff7a';g.shadow(20,37,10,2.6);
+  g.cyl(15,22,10,14,'#e8dcc4');g.ball(20,16,17,11,P);g.poly([[3,18],[37,18],[33,22],[7,22]],dk(P,.1),{round:true});
+  for(const [x,y,r] of [[11,12,2],[21,9,2.6],[29,14,1.8],[16,17,1.6],[26,19,1.4]])g.ball(x,y,r,r*.8,gl,{fx:1});
+  g.px([[16,27],[17,28],[18,27]],INK);g.px([[22,27],[23,28],[24,27]],INK);g.px([[19,31],[20,31]],INK);g.finish()},2);
+def('mush_g',40,g=>{mound(g,20,34,14,3.4);g.px([[6,33],[8,32],[11,34],[29,33],[32,34],[34,32],[16,35],[24,35]],'#e8e2f4',3);
+  const pin=(x,y,h,r)=>{g.cyl(x-1,y,3,h,'#e8dcc4');g.ball(x,y,r,r*.7,'#9a6ad0')};pin(11,26,7,3.4);pin(20,20,13,4.4);pin(28,27,6,3);
+  g.px([[20,18],[11,25]],'#b6ff7a');g.finish()});
+// Corpse Lily: a huge maroon ruffled bloom around a tall pale spike, with a couple of flies
+def('lily',40,(g,f)=>{const M='#a0285e',s=f===1;g.shadow(20,35,16,3.4);
+  g.ball(20,27,17,8,M);for(const [x,y] of [[5,25],[11,20],[20,19],[29,20],[35,25]])g.ball(x,y+2,4,3,M,{part:g.cur});
+  g.ball(20,27,11,5,dk(M,.3),{bias:-.15});g.px([[9,29],[13,32],[27,32],[31,29]],'#6a1a3e');
+  g.poly([[16,29],[17,12],[20,2],[23,12],[24,29]],'#ffe07a',{round:true});
+  g.px([[18,17],[22,17]],INK);g.px([[19,20],[20,21],[21,20]],INK);
+  g.px(s?[[31,6],[7,9],[33,12]]:[[32,8],[6,7],[35,13]],INK);g.px(s?[[32,6],[8,9]]:[[33,8],[7,7]],'#c9d2f0');g.finish()},2);
+def('lily_g',40,g=>{mound(g);g.poly([[15,33],[16,17],[20,3],[24,17],[25,33]],'#6a8a4a',{round:true});
+  g.poly([[13,33],[15,22],[19,32]],'#8a3a5a',{round:true});g.poly([[27,33],[25,22],[21,32]],'#8a3a5a',{round:true});
+  g.px([[18,12],[21,16],[17,21],[22,24],[19,27],[21,9]],'#4a6a3a');g.finish()});
+// the generic first stages and other graves
+def('sprout',40,g=>{mound(g,20,33,8,3);g.cyl(19,22,2,10,LEAF2);leafAt(g,20,24,10,18,LEAF,4);leafAt(g,20,23,30,16,LEAF,4);g.finish()});
+def('dirt',40,g=>{g.shadow(20,34,14,3.6);g.ball(20,31,13,5,SOIL,{bias:-.08});g.ball(19,28,8,3,'#8a6040');
+  g.px([[14,27],[15,28],[16,27],[17,28],[18,27],[19,28],[20,27],[21,28],[22,27]],INK);g.px([[8,31],[30,31],[26,27],[11,33]],'#5a3d25');g.finish()});
+def('wilt',40,g=>{const D='#8a7a4a';mound(g,20,33,9,3);g.line(20,32,20,17,D,{w:2});g.line(20,18,12,23,D);g.line(20,21,29,27,D);g.line(20,17,24,10,D);
+  leafAt(g,12,23,8,30,'#9a8a5a',3);leafAt(g,29,27,32,33,'#9a8a5a',3);g.px([[24,10],[25,9]],'#7a5a3a');g.finish()});
+def('hand',40,(g,f)=>{const Z='#8fcf6f',u=f===1?1:0;mound(g,20,34,13,4);
+  g.cyl(15,18,10,15,Z);g.cyl(14,9+u,3,10,Z);g.cyl(18,5,3,13,Z);g.cyl(22,7+u,3,11,Z);g.cyl(26,12,3,7,Z);g.cylH(10,19,5,4,Z);
+  g.rect(15,28,10,3,'#4a5f8a',{L:.5});g.px([[15,9+u],[19,5],[23,7+u],[27,12]],'#e8f0c4');g.finish()},2);
 
-  torch: `<path d="M18 58 L36 30" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M18 58 L36 30" stroke="url(#ga-wd)" stroke-width="5" stroke-linecap="round"/>
-    <path d="M31.5 31 L39.5 36 L42 31.5 L34 26.5Z" fill="url(#ga-gy)" ${O}/>
-    <path d="M38 29 C30 24 31 14 37 6 C38 12 42 12 43 8 C48 14 50 24 42 30 Z" fill="url(#ga-fire)" ${O}/>
-    <path d="M39.5 26 C36 22 37 17 39.5 14 C40.5 18 43 18 43.5 16 C45 20 44 24 41.5 26Z" fill="#fff6c4"/>`,
-  // ================= crops (spooky, PG) =================
-  radish: `<ellipse cx="32" cy="36" rx="26" ry="27" fill="url(#ga-glow)"/>
-    ${frond(30,20,22,12,9,13,5,6,'#7fd36a','#2f6e2c')}${frond(31,19,30,9,24,3,5,6,'#6fc45c','#2f6e2c')}
-    ${frond(33,19,40,8,44,3,5,6,'#8fe07a','#2f6e2c')}${frond(34,20,46,12,55,15,5,6,'#7fd36a','#2f6e2c')}
-    ${frond(30,21,20,18,15,24,3,5.5,'#6fc45c','#2f6e2c')}${frond(34,21,44,18,50,24,3,5.5,'#8fe07a','#2f6e2c')}
-    <path d="M29 22 q3 -4 6 0" fill="#4a8a3a" ${O2}/>
-    <path d="M18 24 Q32 15 46 24 Q44 35 38 47 Q35 53 36 58 Q30 55 31 60 Q27 53 26 45 Q20 35 18 24Z" fill="url(#ga-gh)" ${O}/>
-    <path d="M21 32 h5 M39 37 h4 M24 44 h4 M35 49 h3" stroke="#b3a8d0" stroke-width="1.6" stroke-linecap="round"/>${shine(24,27,3,5,.8,-20)}
-    <ellipse cx="27.5" cy="31" rx="2.8" ry="3.9" fill="${INK}"/><ellipse cx="36.5" cy="31" rx="2.8" ry="3.9" fill="${INK}"/><circle cx="26.6" cy="29.6" r="1" fill="#fff"/><circle cx="35.6" cy="29.6" r="1" fill="#fff"/>
-    <ellipse cx="32" cy="39" rx="2.3" ry="3" fill="${INK}"/>${blush(23,36,'#c8a8ff')}${blush(41,36,'#c8a8ff')}`,
-  corn: `${shadow(32,61,13,2.2)}<path d="M29 63 V55 M35 63 V55" stroke="${INK}" stroke-width="5.4" stroke-linecap="round"/><path d="M29 63 V55 M35 63 V55" stroke="#4f8a3a" stroke-width="3" stroke-linecap="round"/>
-    <path d="M23 7 q3 -5 9 -3 q6 -2 9 3 M27 9 q2 -6 5 -6 M37 9 q-2 -6 -5 -6" stroke="#e8cf72" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-    <ellipse cx="32" cy="29" rx="12.5" ry="21" fill="url(#ga-cn)" ${O}/>
-    <ellipse cx="30.5" cy="10.8" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="29.9" cy="10.3" r=".5" fill="#fff" opacity=".85"/><ellipse cx="34.1" cy="10.8" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="33.6" cy="10.3" r=".5" fill="#fff" opacity=".85"/><ellipse cx="25.1" cy="14.1" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="24.6" cy="13.6" r=".5" fill="#fff" opacity=".85"/><ellipse cx="28.7" cy="14.1" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="28.1" cy="13.6" r=".5" fill="#fff" opacity=".85"/><ellipse cx="32.3" cy="14.1" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="31.7" cy="13.6" r=".5" fill="#fff" opacity=".85"/><ellipse cx="35.9" cy="14.1" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="35.4" cy="13.6" r=".5" fill="#fff" opacity=".85"/><ellipse cx="39.5" cy="14.1" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="39.0" cy="13.6" r=".5" fill="#fff" opacity=".85"/><ellipse cx="23.3" cy="17.4" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="22.8" cy="16.9" r=".5" fill="#fff" opacity=".85"/><ellipse cx="26.9" cy="17.4" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="26.3" cy="16.9" r=".5" fill="#fff" opacity=".85"/><ellipse cx="30.5" cy="17.4" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="29.9" cy="16.9" r=".5" fill="#fff" opacity=".85"/><ellipse cx="34.1" cy="17.4" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="33.6" cy="16.9" r=".5" fill="#fff" opacity=".85"/><ellipse cx="37.7" cy="17.4" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="37.2" cy="16.9" r=".5" fill="#fff" opacity=".85"/><ellipse cx="25.1" cy="20.7" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="24.6" cy="20.2" r=".5" fill="#fff" opacity=".85"/><ellipse cx="28.7" cy="20.7" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="28.1" cy="20.2" r=".5" fill="#fff" opacity=".85"/><ellipse cx="32.3" cy="20.7" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="31.7" cy="20.2" r=".5" fill="#fff" opacity=".85"/><ellipse cx="35.9" cy="20.7" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="35.4" cy="20.2" r=".5" fill="#fff" opacity=".85"/><ellipse cx="39.5" cy="20.7" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="39.0" cy="20.2" r=".5" fill="#fff" opacity=".85"/><ellipse cx="23.3" cy="24.0" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="22.8" cy="23.5" r=".5" fill="#fff" opacity=".85"/><ellipse cx="41.3" cy="24.0" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="40.8" cy="23.5" r=".5" fill="#fff" opacity=".85"/><ellipse cx="21.5" cy="27.3" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="20.9" cy="26.8" r=".5" fill="#fff" opacity=".85"/><ellipse cx="43.1" cy="27.3" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="42.6" cy="26.8" r=".5" fill="#fff" opacity=".85"/><ellipse cx="21.5" cy="33.9" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="20.9" cy="33.4" r=".5" fill="#fff" opacity=".85"/><ellipse cx="23.3" cy="37.2" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="22.8" cy="36.7" r=".5" fill="#fff" opacity=".85"/><ellipse cx="41.3" cy="37.2" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="40.8" cy="36.7" r=".5" fill="#fff" opacity=".85"/><ellipse cx="25.1" cy="40.5" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="24.6" cy="40.0" r=".5" fill="#fff" opacity=".85"/><ellipse cx="28.7" cy="40.5" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="28.1" cy="40.0" r=".5" fill="#fff" opacity=".85"/><ellipse cx="32.3" cy="40.5" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="31.7" cy="40.0" r=".5" fill="#fff" opacity=".85"/><ellipse cx="35.9" cy="40.5" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="35.4" cy="40.0" r=".5" fill="#fff" opacity=".85"/><ellipse cx="39.5" cy="40.5" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="39.0" cy="40.0" r=".5" fill="#fff" opacity=".85"/><ellipse cx="26.9" cy="43.8" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="26.3" cy="43.3" r=".5" fill="#fff" opacity=".85"/><ellipse cx="30.5" cy="43.8" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="29.9" cy="43.3" r=".5" fill="#fff" opacity=".85"/><ellipse cx="34.1" cy="43.8" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="33.6" cy="43.3" r=".5" fill="#fff" opacity=".85"/><ellipse cx="37.7" cy="43.8" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="37.2" cy="43.3" r=".5" fill="#fff" opacity=".85"/><ellipse cx="28.7" cy="47.1" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="28.1" cy="46.6" r=".5" fill="#fff" opacity=".85"/><ellipse cx="32.3" cy="47.1" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="31.7" cy="46.6" r=".5" fill="#fff" opacity=".85"/><ellipse cx="35.9" cy="47.1" rx="1.75" ry="1.5" fill="#b892f7" stroke="#3a1f78" stroke-width=".7"/><circle cx="35.4" cy="46.6" r=".5" fill="#fff" opacity=".85"/>
-    <ellipse cx="32" cy="31" rx="10.4" ry="8.4" fill="#6a3fc0" opacity=".55"/>
-    <ellipse cx="27" cy="29" rx="4.1" ry="4.7" fill="url(#ga-eyeY)" ${O2}/><ellipse cx="37" cy="29" rx="4.1" ry="4.7" fill="url(#ga-eyeY)" ${O2}/><circle cx="27.6" cy="30" r="1.9" fill="${INK}"/><circle cx="37.6" cy="30" r="1.9" fill="${INK}"/>
-    <path d="M25 36.5 l2.8 2.6 l4.2 -2.6 l4.2 2.6 l2.8 -2.6" stroke="${INK}" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="M32 58 Q11 52 13 21 Q18 33 24 41 Q28 50 32 58Z" fill="url(#ga-lf2)" ${O}/><path d="M31 56 Q22 49 19 36 Q22 44 27 49 Q29.5 53 31 56Z" fill="#d7efa2" opacity=".9"/>
-    <path d="M32 58 Q53 52 51 21 Q46 33 40 41 Q36 50 32 58Z" fill="url(#ga-lf)" ${O}/><path d="M33 56 Q42 49 45 36 Q42 44 37 49 Q34.5 53 33 56Z" fill="#e3f7b4" opacity=".9"/>
-    <path d="M16 30 Q17 42 26 52 M18 26 Q20 36 24 42 M48 30 Q47 42 38 52 M46 26 Q44 36 40 42" stroke="#1f4f1e" stroke-width=".9" fill="none"/>
-    <path d="M24 41 Q28 50 32 58 Q36 50 40 41" stroke="${INK}" stroke-width="1.8" fill="none"/>`,
-  pump: `${shadow(32,59,24,3)}<path d="M33 14 q2 -9 -2 -10 l-3 1 q3 3 1 9" fill="url(#ga-wd)" ${O}/><path d="M34 9 q10 -8 16 1 q-3 1 -5 -1" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M34 9 q10 -8 16 1 q-3 1 -5 -1" stroke="#5ea04a" stroke-width="2" fill="none" stroke-linecap="round"/>
-    <path d="M47 8 q7 -3 9 3 q-5 4 -9 -3Z" fill="url(#ga-lf)" ${O2}/>
-    <ellipse cx="19" cy="37" rx="13" ry="19" fill="url(#ga-or2)" ${O}/><ellipse cx="45" cy="37" rx="13" ry="19" fill="url(#ga-or2)" ${O}/><ellipse cx="32" cy="37" rx="14.5" ry="21" fill="url(#ga-or)" ${O}/>
-    <path d="M25 20 Q23 37 25 56 M39 20 Q41 37 39 56" stroke="#b3471a" stroke-width="1.3" fill="none" opacity=".7"/>${shine(26,24,3,6,.45,15)}
-    <path d="M18 31 L25.5 23 L28 33 Z M46 31 L38.5 23 L36 33 Z" fill="url(#ga-fire)" ${O2}/><path d="M30.5 36 l1.5 -3 l1.5 3 Z" fill="url(#ga-fire)" ${O2}/>
-    <path d="M15 40 Q32 56 49 40 L45.5 43.5 L42 39.5 L37.5 46 L32 41 L26.5 46 L22 39.5 L18.5 43.5 Z" fill="url(#ga-fire)" ${O2}/>`,
-  egg: `${shadow(35,61,17,2.6)}
-    <path d="M22 18 C13 22 12 33 16 42 C20 53 28 60 38.5 60 C50 60 55 50 52 39.5 C49 30 42 25 35 18.5 C31 14.5 26.5 15.5 22 18Z" fill="url(#ga-pu)" ${O}/>
-    <path d="M43 30 C49 35 52 43 49 51" stroke="#250d3c" stroke-width="2.4" fill="none" opacity=".45" stroke-linecap="round"/>
-    <path d="M19 27 C17 34 20 43 25 49" stroke="#d6b4f5" stroke-width="2.8" fill="none" opacity=".55" stroke-linecap="round"/>
-    ${shine(22.5,26,1.8,4.2,.7,25)}<ellipse cx="44" cy="54" rx="3" ry="1.4" fill="#fff" opacity=".18" transform="rotate(-30 44 54)"/>
-    ${[[29,52],[42,47],[24,40],[46,40],[36,56]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r=".7" fill="#2a1040" opacity=".55"/>`).join('')}
-    <path d="M17.5 20 L11.5 27.5 L19.5 25 L17.5 33 L24.5 26.5 L28.5 33.5 L30 25 L36.5 27.5 L33 20.5 L35 16.5 L27 17.5 L24 14 L20 17.5 Z" fill="url(#ga-lf2)" ${O}/>
-    <path d="M18 24.5 L21.5 21.5 M22 28.5 L24 22.5 M28 29.5 L27 22 M33 25 L29 21" stroke="#a8e08a" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
-    <path d="M23 18.5 q-1 -2 1 -3.5 q2 1 1.5 3.5Z" fill="#3f7a2e" ${O2}/>
-    <path d="M24.5 16 q-3.5 -8 2.5 -12.5" stroke="${INK}" stroke-width="4.6" fill="none" stroke-linecap="round"/><path d="M24.5 16 q-3.5 -8 2.5 -12.5" stroke="#6a9a3e" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <path d="M26.2 4.5 l2.4 -1.4" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
-    <path d="M23.5 36 l8.5 -3 M48.5 36 l-8.5 -3" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M23.8 41.5 Q29.2 37.4 34.6 41.5 Q29.2 46.6 23.8 41.5Z" fill="#f4ecff" ${O2}/><path d="M23.8 41.5 Q29.2 37.4 34.6 41.5" fill="#7d4aa3" stroke="${INK}" stroke-width="2.3" stroke-linecap="round"/>
-    <path d="M37.4 41.5 Q42.8 37.4 48.2 41.5 Q42.8 46.6 37.4 41.5Z" fill="#f4ecff" ${O2}/><path d="M37.4 41.5 Q42.8 37.4 48.2 41.5" fill="#7d4aa3" stroke="${INK}" stroke-width="2.3" stroke-linecap="round"/>
-    <circle cx="29.4" cy="43" r="2.2" fill="${INK}"/><circle cx="42.6" cy="43" r="2.2" fill="${INK}"/><circle cx="28.7" cy="42.3" r=".75" fill="#fff"/><circle cx="41.9" cy="42.3" r=".75" fill="#fff"/>
-    <path d="M23.9 42 l-2.2 1.6 M48.1 42 l2.2 1.6" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
-    ${blush(26,47.5,'#ff8fc8')}${blush(46,47.5,'#ff8fc8')}
-    <path d="M31.5 52 Q36 47.8 40.5 52 Q36 50.6 31.5 52Z" fill="#3a1030" ${O2}/>
-    <path d="M47.5 45 q-2.4 4.2 0 6.4 q2.4 -2.2 0 -6.4Z" fill="url(#ga-wa)" ${O2}/><circle cx="47" cy="49.3" r=".6" fill="#fff"/>`,
-  mush: `${shadow(32,60,18,2.6)}<path d="M18 58 q3 -6 5 0 M43 58 q3 -6 5 0 M38 59 q1.6 -4 3 0" stroke="#3f8a3a" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-    <path d="M23 35 Q21 50 24 57 H40 Q43 50 41 35Z" fill="url(#ga-st)" ${O}/><path d="M26 38 Q25 48 27 55" stroke="#c9b48a" stroke-width="1.2" fill="none"/>
-    <path d="M7 37 Q7 9 32 9 Q57 9 57 37 Q32 42 7 37Z" fill="url(#ga-mr)" ${O}/><path d="M12 36 Q32 40 52 36" stroke="#4a1030" stroke-width="1.2" fill="none"/>
-    <circle cx="19" cy="26" r="4.2" fill="#fbe3ef" ${O2}/><circle cx="33" cy="17" r="3.6" fill="#fbe3ef" ${O2}/><circle cx="45.5" cy="27" r="4.8" fill="#fbe3ef" ${O2}/><circle cx="29" cy="31" r="2.2" fill="#fbe3ef" ${O2}/>
-    ${shine(16,19,2.4,4.5,.5,35)}
-    <ellipse cx="28.5" cy="43" rx="2.3" ry="3.1" fill="${INK}"/><ellipse cx="35.5" cy="43" rx="2.3" ry="3.1" fill="${INK}"/><circle cx="27.7" cy="41.8" r=".8" fill="#fff"/><circle cx="34.7" cy="41.8" r=".8" fill="#fff"/>
-    <ellipse cx="32" cy="50.5" rx="2.6" ry="3.2" fill="${INK}"/>${blush(25.5,47.5)}${blush(38.5,47.5)}`,
+// ================= Characters (48×48, seen from slightly above) =================
+// Each character has a 4-frame idle loop (breathing and swaying), an attack pose ('atk'), and zombies
+// also have a back view (key + '_b'): in a fight they stand at the bottom, facing the town.
+const pose=f=>f==='atk'?{b:-1,s:0,atk:1}:{b:[0,1,1,0][f]||0,s:[0,1,0,-1][f]||0,atk:0};
+const feetShadow=g=>g.shadow(24,45,12,3);
+const legs=(g,pants,shoes,o={})=>{const L=o.L||[18,25],h=o.h||8;g.cyl(L[0],37+8-h-2,6,h,pants);g.cyl(L[1],37+8-h-2,6,h,pants);if(shoes){g.ball(L[0]+3,44,4.5,2,shoes);g.ball(L[1]+4,44,4.5,2,shoes)}};
+const torso=(g,b,col,o={})=>{const w=o.w||0;g.poly([[14-w,24+b],[34+w,24+b],[35+w,37],[13-w,37]],col,{round:true})};
+// arms hanging at the sides (sway with the idle loop); hand=false hides a hand that holds something
+const armsDown=(g,p,sleeve,skin,o={})=>{const y=25+p.b;g.cyl(9-(o.w||0),y+p.s,5,10,sleeve);if(o.L!==false)g.ball(11.5-(o.w||0),y+11+p.s,3,2.6,skin);g.cyl(34+(o.w||0),y-p.s,5,10,sleeve);if(o.R!==false)g.ball(36.5+(o.w||0),y+11-p.s,3,2.6,skin)};
+// zombie arms stretched forward (seen from the front they stick out to the sides); up high when striking
+const armsOut=(g,p,sleeve,skin)=>{const y=24+p.b+(p.atk?-7:p.s);g.cylH(4,y,11,5,sleeve);g.ball(5,y+2.5,3.2,3,skin);g.cylH(33,y+(p.atk?0:-2*p.s),11,5,sleeve);g.ball(43,y+2.5+(p.atk?0:-2*p.s),3.2,3,skin)};
+const head=(g,p,skin,o={})=>{g.ball(24,(o.y||15)+p.b,o.r||10.5,o.ry||(o.r?o.r-.8:9.8),skin)};
+const backHead=(g,p,col,o={})=>{g.ball(24,(o.y||14)+p.b,o.r||9,(o.r||9)*.8,col,{bias:-.1})};
+const mouthOpen=(g,x,y,w=8)=>{g.rect(x,y,w,3,'#3a1424',{fx:1});g.px([[x+1,y],[x+w-2,y]],'#ffffff')};
 
-  // ================= zombies =================
-  shamb: `${bust('url(#ga-bl)')}<path d="M24 46 L32 53 L40 46" fill="#3a5ea8" ${O2}/><path d="M16 64 l3 -6 l3 4 l3 -5 l2 7" fill="#1d1a2b" opacity=".35"/>
-    <rect x="42" y="53" width="7" height="6" fill="#c9a54a" ${O2} transform="rotate(8 45 56)"/><path d="M43 55 h5 M43 57.5 h5" stroke="#8a6a20" stroke-width=".8" transform="rotate(8 45 56)"/>
-    ${neck('#7fb35d')}<ellipse cx="14.5" cy="29" rx="3" ry="4.5" fill="#86bd63" ${O2}/><ellipse cx="49.5" cy="29" rx="3" ry="4.5" fill="#86bd63" ${O2}/>
-    <rect x="15" y="10" width="34" height="35" rx="13" fill="url(#ga-zg)" ${O}/>
-    <path d="M15 22 Q16 7 32 7 Q48 7 49 22 L45.5 15.5 L42 21 L38 13 L33.5 19.5 L29 12 L25 19.5 L21 14 L18 21Z" fill="#3b3a2a" ${O2}/>
-    <ellipse cx="25" cy="32" rx="6" ry="3" fill="#5a8a42" opacity=".5"/>${eye(25,28,5.6,.6,.6)}${eye(39.5,28.5,3.8,-.4,.6)}
-    <path d="M22.5 38.5 Q32 34 41.5 39" stroke="${INK}" stroke-width="2.4" fill="none"/><path d="M28.5 36.6 l3.2 -.6 l.2 3.4 l-3 .2Z" fill="#fff" ${O2}/>
-    <path d="M41.5 13.5 v8.5 M38.5 15.5 h6 M38.5 19 h6" stroke="${INK}" stroke-width="1.3"/>${blush(19.5,35,'#4f7e3a')}`,
-  sprint: `<g stroke="#a69fc0" stroke-width="2.6" stroke-linecap="round" opacity=".8"><line x1="1" y1="22" x2="9" y2="22"/><line x1="3" y1="31" x2="11" y2="31"/><line x1="1" y1="40" x2="8" y2="40"/></g>
-    ${bust('url(#ga-or3)',22,46,35)}<path d="M15 53 Q22 48 26 47 M55 53 Q48 48 44 47" stroke="#fff" stroke-width="2.4" fill="none"/><path d="M35 47 V64" stroke="${INK}" stroke-width="1.4"/><path d="M33 47 h4" stroke="#d6d9e6" stroke-width="3"/>
-    ${neck('#62a886',35)}<ellipse cx="35" cy="27" rx="15.5" ry="17" fill="url(#ga-zt)" ${O}/>
-    <path d="M19.5 22 Q20 7 35 7.5 Q50 8 50.5 22 L46 14 L42 19 L38 11.5 L34 18 L30 11.5 L26 18 L22.5 13Z" fill="#6a3f26" ${O2}/>
-    <rect x="19" y="17" width="32.5" height="6.5" rx="2.5" fill="url(#ga-rd)" ${O2}/><path d="M20 19.5 l-10 -5 l2.2 7Z M20 21.5 l-11 3 l4.5 3.4Z" fill="url(#ga-rd)" ${O2}/>
-    <path d="M25 26.5 l8 -1.5 M38 25 l8 1.5" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>${eye(29.5,29.5,3.4,1,.4)}${eye(41,29.5,3.4,1,.4)}
-    <path d="M27.5 35.5 Q35 43 43 35.5Z" fill="#4a1a1a" ${O2}/><path d="M29.5 35.8 h12" stroke="#fff" stroke-width="2"/>
-    <path d="M50.5 26 q2 3 0 5 q-2 -2 0 -5Z" fill="#8fd3ff" ${O2}/>`,
-  brute: `<path d="M1 64 Q2 40 32 40 Q62 40 63 64Z" fill="url(#ga-br)" ${O}/><path d="M23 41 L32 61 L41 41Z" fill="url(#ga-cr)" ${O2}/><circle cx="32" cy="50" r="1.2" fill="${INK}"/><circle cx="32" cy="56" r="1.2" fill="${INK}"/>
-    <path d="M8 52 q5 -2 8 2 M48 54 q4 -4 8 -2" stroke="#3b2414" stroke-width="1.4" fill="none"/>
-    <ellipse cx="12.5" cy="30" rx="3.2" ry="5" fill="#8aa3b8" ${O2}/><ellipse cx="51.5" cy="30" rx="3.2" ry="5" fill="#8aa3b8" ${O2}/>
-    <path d="M32 8.5 C48.5 8.5 53.5 20 52.5 32 C51.5 42.5 44 47.5 32 47.5 C20 47.5 12.5 42.5 11.5 32 C10.5 20 15.5 8.5 32 8.5Z" fill="url(#ga-zb)" ${O}/>
-    <path d="M18 15 Q22 4 29 9.5 Q33 2.5 38.5 8.5 Q45 5 46.5 15 Q41 11 37 13 Q32 9 27 13 Q22 11 18 15Z" fill="#4a3a2a" ${O2}/>
-    <path d="M21.5 23.5 l6 1.5 M42.5 23.5 l-6 1.5" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>${eye(25.5,28,3,.3,.4)}${eye(38.5,28,3,-.3,.4)}
-    <path d="M20 36.5 Q32 44.5 44 36.5" stroke="${INK}" stroke-width="2.6" fill="none"/><path d="M25.5 38.6 l2.4 -5 l2.2 5.6Z M33.9 39.2 l2.2 -5.6 l2.4 5Z" fill="#fff" ${O2}/>
-    <rect x="40" y="30.5" width="10" height="6.5" rx="2" fill="url(#ga-cr)" ${O2} transform="rotate(-15 45 34)"/><path d="M43 32 l3.5 3.5 M46.5 32 l-3.5 3.5" stroke="#b9a678" stroke-width="1" transform="rotate(-15 45 34)"/>
-    <path d="M18 31 l3 2 M18 34 l3 1" stroke="#51687c" stroke-width="1.3" stroke-linecap="round"/>`,
-  mummy: `${bust('url(#ga-mu)')}<g stroke="#a8976e" stroke-width="2" fill="none"><path d="M13 55 L51 50"/><path d="M11 61 L53 58"/><path d="M20 49 L44 53"/></g>
-    <path d="M48.5 24 q11 4 8 16 q-2 4 -5 3" stroke="${INK}" stroke-width="6.2" fill="none" stroke-linecap="round"/><path d="M48.5 24 q11 4 8 16 q-2 4 -5 3" stroke="#efe4c6" stroke-width="3.6" fill="none" stroke-linecap="round"/>
-    <rect x="15" y="9" width="34" height="38" rx="14.5" fill="url(#ga-mu)" ${O}/>
-    <g stroke="#a8976e" stroke-width="2.2" fill="none" stroke-linecap="round"><path d="M16 16 L48 20.5"/><path d="M15.5 39 L48.5 34.5"/><path d="M18 44.5 L46 42.5"/><path d="M22 11.5 L44 14"/></g>
-    <path d="M15.2 24 L48.8 22.6 L48.8 32.4 L15.2 33.4 Z" fill="#241d33" ${O2}/>
-    <circle cx="25" cy="28.3" r="5.5" fill="url(#ga-eyeG)"/><circle cx="39.5" cy="27.6" r="4" fill="url(#ga-eyeG)"/><circle cx="25" cy="28.3" r="1.6" fill="#f0ffe6"/><circle cx="39.5" cy="27.6" r="1.1" fill="#f0ffe6"/>
-    ${shine(21,14,4,2,.6,5)}`,
-  vamp: `<path d="M2 64 L8 31 L22 46 H42 L56 31 L62 64Z" fill="url(#ga-cp)" ${O}/><path d="M13.5 39.5 L22 48 H42 L50.5 39.5 L48 64 H16Z" fill="url(#ga-rd)" ${O2}/>
-    <path d="M25 47 L32 62 L39 47Z" fill="#f6f3ff" ${O2}/><path d="M28.5 48.5 L32 52 L35.5 48.5" fill="#9b2335" ${O2}/><circle cx="32" cy="55" r="2" fill="url(#ga-rd)" ${O2}/>
-    ${neck('#c9bfe0',32,8,38,10)}<path d="M18.5 27 L13 20 L19 25Z M45.5 27 L51 20 L45 25Z" fill="url(#ga-vp)" ${O2}/>
-    <ellipse cx="32" cy="27" rx="14.2" ry="17" fill="url(#ga-vp)" ${O}/>
-    <path d="M17.3 26 Q15 8.5 32 8.5 Q49 8.5 46.7 26 Q44 15 32 22.5 Q20 15 17.3 26Z" fill="#1a1426" ${O2}/><path d="M24 12.5 q5 -2.5 10 -1" stroke="#5a4a80" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-    <path d="M21.5 25.5 l7 2.2 M42.5 25.5 l-7 2.2" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
-    <ellipse cx="26" cy="30.5" rx="3.2" ry="2.4" fill="#ff5a5a" ${O2}/><ellipse cx="38" cy="30.5" rx="3.2" ry="2.4" fill="#ff5a5a" ${O2}/><circle cx="26" cy="30.5" r="1" fill="${INK}"/><circle cx="38" cy="30.5" r="1" fill="${INK}"/>
-    <path d="M26.5 37 Q32 40.5 38 36.5" stroke="${INK}" stroke-width="1.8" fill="none"/><path d="M28.4 38.1 l1.3 3.6 l1.3 -2.8Z M33.4 38.6 l1.3 2.9 l1.3 -3.6Z" fill="#fff" ${O2}/>`,
+// ---------- Zombies ----------
+function shambler(g,f,back){const p=pose(f),SK='#8fcf6f',SH='#7a5a3a',b=p.b;feetShadow(g);legs(g,'#4a5f8a','#3a2a20');torso(g,b,SH);
+  g.px(back?[[20,28],[21,29],[22,30],[27,32],[28,33]]:[[17,31],[18,32],[29,30],[30,31],[16,36],[31,36]],dk(SH,.45));
+  armsOut(g,p,SH,SK);head(g,p,SK);
+  if(back){backHead(g,p,dk(SK,.18));g.px([[20,9+b],[21,8+b],[28,11+b],[29,12+b],[24,20+b]],dk(SK,.5))}
+  else{g.px([[19,7+b],[20,6+b],[29,8+b]],'#5a9142');g.eye(17,15+b,{tall:true});g.eye(27,16+b);
+    if(p.atk)mouthOpen(g,19,20+b,10);else{g.px([[19,21+b],[20,21+b],[21,22+b],[22,21+b],[23,21+b],[24,22+b],[25,21+b],[26,21+b]],INK);g.px([[22,21+b]],'#ffffff')}}
+  g.finish()}
+function dasher(g,f,back){const p=pose(f),SK='#9ee0c0',R='#e0402e',b=p.b,run=f==='atk'?2:(f%2);feetShadow(g);
+  // running in place: the legs swap every frame; striking, it lunges forward
+  const fw=run===1?[26,33]:run===2?[27,32]:[18,33],bk=run===1?[18,35]:run===2?[16,36]:[26,35];
+  g.cyl(fw[0],fw[1]-6,6,7,'#c0302a');g.ball(fw[0]+3,fw[1]+2,4.5,2,'#ffffff');g.cyl(bk[0],bk[1]-6,6,6,'#c0302a');g.ball(bk[0]+3,bk[1]+1,4.5,2,'#ffffff');
+  torso(g,b,R,{w:-1});if(!back)g.rect(23,24+b,2,13,'#ffffff',{L:.8});else g.rect(17,28+b,14,2,'#ffffff',{L:.8});
+  const pump=p.atk?-6:(run?-2:2);g.cyl(9,25+b+pump,5,9,R);g.ball(11.5,35+b+pump,3,2.6,SK);g.cyl(34,25+b-pump,5,9,R);g.ball(36.5,35+b-pump,3,2.6,SK);
+  head(g,p,SK,{r:9.5});g.rect(15,9+b,18,3,'#ffcf4a',{L:.7});
+  if(back){backHead(g,p,dk(SK,.15),{r:8});g.px([[31,10+b],[32,11+b],[33,9+b],[34,10+b]],'#ffcf4a')}
+  else{g.eye(18,15+b,{tall:true});g.eye(27,15+b,{tall:true});if(p.atk)mouthOpen(g,20,21+b,8);else smile(g,22,21+b);g.px([[31,9+b],[33,8+b],[35,9+b]],'#ffcf4a')}
+  g.finish()}
+function lugnut(g,f,back){const p=pose(f),SK='#8aa0b8',C='#5a7a4a',b=p.b;g.shadow(24,45,15,3.4);legs(g,'#4a3a2a','#2a2030',{L:[16,27]});torso(g,b,C,{w:4});
+  if(!back){g.rect(18,28+b,12,9,dk(C,.2),{L:.5});g.px([[19,29+b],[28,29+b],[19,35],[28,35]],'#ffcf4a')}else g.px([[16,30+b],[17,31+b],[31,29+b],[30,30+b]],dk(C,.4));
+  // huge fists: hanging low, or both raised to smash
+  const fy=p.atk?-14:0;g.cyl(4,24+b+fy,7,11,C);g.ball(7.5,36+b+fy+p.s,5,4.4,SK);g.cyl(37,24+b+fy,7,11,C);g.ball(40.5,36+b+fy-p.s,5,4.4,SK);
+  head(g,p,SK,{r:11.5,ry:10,y:14});g.rect(16,18+b,16,4,SK,{L:.45});
+  if(back){backHead(g,p,dk(SK,.15),{r:10,y:13});g.rect(21,6+b,6,2,'#f3ecd8',{L:.8})}
+  else{g.px([[16,11+b],[17,10+b],[18,10+b],[29,10+b],[30,10+b],[31,11+b]],dk(SK,.4));g.eye(18,13+b,{size:1});g.eye(29,13+b,{size:1});g.px([[19,13+b],[30,13+b]],INK);
+    if(p.atk)mouthOpen(g,18,18+b,12);else{g.rect(18,19+b,12,2,'#2a1424',{fx:1});g.px([[19,18+b],[28,18+b]],'#ffffff')}
+    g.rect(26,4+b,6,3,'#f3ecd8',{L:.85});g.px([[28,5+b]],'#d24a3a')}
+  g.finish()}
+function mossback(g,f,back){const p=pose(f),SK='#9ab08a',CO='#7a5a3a',M='#4f9a44',b=p.b;feetShadow(g);legs(g,'#4a4030','#2a2030');torso(g,b,CO,{w:2});
+  armsOut(g,{b:p.b+3,s:p.s,atk:p.atk},CO,SK);head(g,p,SK,{y:17,r:9.5});
+  // moss mantle over the shoulders and head (with a flower that bobs)
+  g.ball(24,26+b,14,3.4,M);g.ball(24,9+b,8.5,3.6,M,{bias:.05});
+  g.px([[13,25+b],[18,24+b],[28,24+b],[34,26+b],[20,7+b],[27,7+b]],'#9be886');g.px([[30,5+b+(p.s>0?1:0)],[31,4+b],[32,5+b]],'#ffcf4a');
+  if(!back){g.eye(18,15+b,{closed:true});g.eye(28,15+b,{closed:true});if(p.atk)mouthOpen(g,20,20+b,8);else g.rect(20,21+b,8,1,INK,{fx:1})}
+  else g.ball(24,16+b,8,4,M,{part:g.cur});
+  g.finish()}
+function wrapster(g,f,back){const p=pose(f),W='#efe6cf',b=p.b;feetShadow(g);legs(g,W,null);torso(g,b,W);armsOut(g,p,W,W);
+  g.poly(back?[[16,26],[10,33],[8,40],[12,38],[17,30]]:[[30,30],[38,34],[40,40],[36,38],[30,33]],'#d8ccb0',{round:true});
+  head(g,p,W,{r:9.5});
+  for(const y of [8,12,16,20])g.line(15,y+b,33,y+b+1,dk(W,.22),{fx:1});for(const y of [27,31,35])g.line(14,y,34,y+1,dk(W,.22),{fx:1});for(const y of [39,42])g.line(18,y,30,y,dk(W,.2),{fx:1});
+  if(!back){g.rect(17,13+b,14,4,'#1d1424',{fx:1});g.rect(19,14+b,3,2,f==='atk'||f===2?'#d8ff9a':'#8cff5a',{fx:1});g.px([[27,15+b]],'#3a3550')}
+  g.finish()}
+function nightCount(g,f,back){const p=pose(f),SK='#e6def6',b=p.b;feetShadow(g);
+  // the cape: behind the body from the front; from behind it covers the whole back. Striking, it spreads wide.
+  const wing=p.atk?6:0;g.poly([[12-wing,22+b],[36+wing,22+b],[40+wing,44],[8-wing,44]],'#1d1530',{round:true});
+  if(!back){g.poly([[15,24+b],[33,24+b],[35,43],[13,43]],'#a01a2a',{round:true});legs(g,'#2a2240','#141020');torso(g,b,'#2a2240',{w:-2});g.poly([[21,24+b],[27,24+b],[24,31+b]],'#ffffff');g.px([[24,27+b]],'#d24a3a')}
+  head(g,p,SK,{r:9.5});g.poly([[13,14+b],[16,6+b],[24,10+b],[32,6+b],[35,14+b],[24,4+b]],'#1d1530',{round:true});
+  g.poly([[9-wing,22+b],[16,16+b],[18,24+b]],'#1d1530').poly([[39+wing,22+b],[32,16+b],[30,24+b]],'#1d1530');
+  if(back)g.ball(24,13+b,9.5,7,'#1d1530',{part:g.cur});
+  else{g.rect(18,15+b,3,2,'#e0202a',{fx:1});g.rect(27,15+b,3,2,'#e0202a',{fx:1});g.px([[17,14+b],[18,13+b],[30,13+b],[31,14+b]],'#1d1530');
+    g.rect(21,20+b,6,1,INK,{fx:1});g.px([[21,21+b],[26,21+b]],'#ffffff');if(p.atk)g.px([[21,22+b],[26,22+b]],'#ffffff')}
+  g.finish()}
+function sporeling(g,f,back){const p=pose(f),SK='#bdbb8e',b=p.b;feetShadow(g);legs(g,'#3a2a50','#2a2030');torso(g,b,'#6a3a8a');armsOut(g,p,'#6a3a8a',SK);head(g,p,SK,{y:17,r:9.5});
+  const cap=(x,y,r)=>{g.cyl(x-1,y+1,3,4,'#e8dcc4');g.ball(x,y,r,r*.6,'#e8803a')};cap(15,8+b,4);cap(25,4+b,5);cap(33,9+b,3.4);
+  if(!back){g.eye(18,17+b);g.eye(27,17+b);if(p.atk){g.ball(24,23+b,3,2,'#3a1424',{fx:1})}else smile(g,22,22+b);g.px([[16,21+b],[32,20+b]],'#d8a46a')}
+  else g.px([[19,15+b],[28,18+b],[22,20+b]],'#d8a46a');
+  const puff=f==='atk'?[[6,8],[10,4],[40,6],[44,12],[36,2],[4,16]]:[[[5,10],[42,8],[38,2]],[[6,7],[43,11],[40,4]],[[4,12],[41,6],[37,3]],[[6,9],[44,9],[39,1]]][f]||[];
+  g.px(puff,'#f3d38a',3);g.finish()}
+const zombies={shamb:shambler,sprint:dasher,brute:lugnut,moss:mossback,mummy:wrapster,vamp:nightCount,spore:sporeling};
+for(const [k,fn] of Object.entries(zombies)){def(k,48,(g,f)=>fn(g,f,false),4,48,{atk:true});def(k+'_b',48,(g,f)=>fn(g,f,true),4,48,{atk:true})}
 
-  // ================= townsfolk =================
-  farmer: `<path d="M55 64 V16" stroke="${INK}" stroke-width="5"/><path d="M55 64 V16" stroke="#a8774a" stroke-width="2.6"/>
-    <path d="M48.5 19.5 V8 M55 19.5 V5.5 M61.5 19.5 V8 M48.5 19.5 H61.5" stroke="${INK}" stroke-width="4.4" fill="none" stroke-linecap="round"/><path d="M48.5 19.5 V8 M55 19.5 V5.5 M61.5 19.5 V8 M48.5 19.5 H61.5" stroke="#d6d9e6" stroke-width="2" fill="none" stroke-linecap="round"/>
-    ${bust('url(#ga-rd)',21,46,30)}<path d="M12 54 H48 M12 59 H48 M20 47 V64 M40 47 V64" stroke="#7a1f1a" stroke-width="1" opacity=".55"/>
-    <path d="M19.5 50 H40.5 V64 H19.5Z" fill="url(#ga-bl)" ${O}/><path d="M20.5 50 L17 45.5 M39.5 50 L43 45.5" stroke="${INK}" stroke-width="4.2"/><path d="M20.5 50 L17 45.5 M39.5 50 L43 45.5" stroke="#4a6ab0" stroke-width="2.4"/><circle cx="22.5" cy="53" r="1.4" fill="#ffcf4a"/><circle cx="37.5" cy="53" r="1.4" fill="#ffcf4a"/>
-    <circle cx="30" cy="31.5" r="13.2" fill="url(#ga-sk)" ${O}/><path d="M24 26.5 q2 -1.4 4 0 M32 26.5 q2 -1.4 4 0" stroke="${INK}" stroke-width="1.4" fill="none" stroke-linecap="round"/>
-    ${dot(26,30.5)}${dot(34,30.5)}<ellipse cx="30" cy="38.5" rx="2.2" ry="2.8" fill="#6a2a1e" ${O2}/>${blush(22,35)}${blush(38,35)}<path d="M41.5 30 q2 3 0 4.6 q-2 -1.6 0 -4.6Z" fill="#8fd3ff" ${O2}/>
-    <ellipse cx="30" cy="20.5" rx="21" ry="4.8" fill="url(#ga-straw)" ${O}/><path d="M19.5 20.5 Q19.5 7.5 30 7.5 Q40.5 7.5 40.5 20.5Z" fill="url(#ga-straw)" ${O}/>
-    <rect x="19.6" y="15.6" width="20.8" height="3.4" fill="url(#ga-rd)" ${O2}/><path d="M23 11 l3 4 M29 9 l2 5 M35 10 l1 5 M14 21 l3 1.5 M44 22 l3 -1" stroke="#a87a1e" stroke-width="1" stroke-linecap="round"/>`,
-  farmhand: `${bust('url(#ga-gr)')}<path d="M16 52 H48 M14 58 H50 M24 47 V64 M40 47 V64" stroke="#1d3f25" stroke-width="1.2" opacity=".7"/><path d="M26 46 L32 52 L38 46" fill="#f2ecd9" ${O2}/>
-    <path d="M18 40 Q11 47 18 50" stroke="${INK}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M18 40 Q11 47 18 50" stroke="#8a5a2b" stroke-width="3.4" fill="none" stroke-linecap="round"/>
-    <circle cx="32" cy="31.5" r="13.2" fill="url(#ga-sk)" ${O}/>${dot(27,31)}${dot(37,31)}<circle cx="25" cy="35.5" r=".7" fill="#b06a3a"/><circle cx="27" cy="36.5" r=".7" fill="#b06a3a"/><circle cx="37" cy="36.5" r=".7" fill="#b06a3a"/><circle cx="39" cy="35.5" r=".7" fill="#b06a3a"/>
-    <path d="M28 38.5 q4 -3 8 0" stroke="${INK}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-    <path d="M17.5 27.5 Q17.5 13.5 32 13.5 Q46.5 13.5 46.5 27.5 Z" fill="url(#ga-pk)" ${O}/><circle cx="24" cy="21" r="1.6" fill="#fff"/><circle cx="34" cy="17.5" r="1.6" fill="#fff"/><circle cx="40" cy="23" r="1.6" fill="#fff"/><circle cx="29" cy="24" r="1.3" fill="#fff"/>
-    <path d="M45.5 25 l8 -4 l-2.4 8Z" fill="url(#ga-pk)" ${O2}/><path d="M45.5 25 l7 4.5 l-6.4 1.6Z" fill="url(#ga-pk)" ${O2}/>`,
-  dog: `${shadow(32,61,18,2.4)}<path d="M17 24 Q5 32 11 50 Q19 44 21 30Z" fill="#6e4423" ${O}/><path d="M47 24 Q59 32 53 50 Q45 44 43 30Z" fill="#6e4423" ${O}/>
-    <ellipse cx="32" cy="35" rx="16.5" ry="16.5" fill="url(#ga-br)" ${O}/><path d="M25 21 q7 -4 14 0 q-7 5 -14 0Z" fill="#f2e2c4" opacity=".6"/>
-    <ellipse cx="32" cy="43.5" rx="9.5" ry="7.5" fill="#f0dcb6" ${O2}/><ellipse cx="32" cy="39.3" rx="3.8" ry="2.8" fill="${INK}"/><circle cx="31" cy="38.5" r=".9" fill="#fff"/>
-    ${eye(24.5,31,3,.4,.3)}${eye(39.5,31,3,-.4,.3)}<ellipse cx="24.5" cy="26.3" rx="2" ry="1" fill="#f0dcb6"/><ellipse cx="39.5" cy="26.3" rx="2" ry="1" fill="#f0dcb6"/>
-    <path d="M32 42 v3 M27.5 45 q4.5 3.4 9 0" stroke="${INK}" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M31.5 47 q0 5 3 5 q3 0 2.5 -5Z" fill="#f06a7a" ${O2}/>
-    <path d="M17.5 53.5 Q32 60 46.5 53.5 L46.5 58.5 Q32 65 17.5 58.5Z" fill="url(#ga-rd)" ${O2}/><circle cx="32" cy="61" r="2.8" fill="url(#ga-gd)" ${O2}/>`,
-  constable: `${bust('url(#ga-bl)')}<path d="M26.5 46 L32 54 L37.5 46" fill="#dfe6f5" ${O2}/><path d="M30.5 47 L32 55 L33.5 47" fill="#1d2f5c"/>
-    <circle cx="24" cy="54.5" r="1.8" fill="url(#ga-gd)" ${O2}/><circle cx="40" cy="54.5" r="1.8" fill="url(#ga-gd)" ${O2}/><path d="M40 50 l2.5 1.8 l2.5 -1.8 v3.4 l-2.5 1.8 l-2.5 -1.8Z" fill="url(#ga-gd)" ${O2}/>
-    <circle cx="32" cy="32" r="13.2" fill="url(#ga-sk)" ${O}/>${dot(27,31.5)}${dot(37,31.5)}<path d="M25.5 27.5 l3.5 .8 M38.5 27.5 l-3.5 .8" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
-    <path d="M26 37 q6 -3 12 0 q-6 2 -12 0Z" fill="#6a3a22" ${O2}/>
-    <path d="M17.5 24.5 Q16 12.5 32 12.5 Q48 12.5 46.5 24.5 Z" fill="url(#ga-bl)" ${O}/><path d="M15.5 25 H48.5 a2 2 0 0 1 0 4.2 H15.5 a2 2 0 0 1 0 -4.2Z" fill="#1d2f5c" ${O2}/>
-    <path d="M32 14.5 l2.6 2.4 v3.4 l-2.6 2 l-2.6 -2 v-3.4Z" fill="url(#ga-gd)" ${O2}/>`,
-  sheriff: `${bust('#efe6d0')}<path d="M10 64 Q11 47 25 46 L28 64Z M54 64 Q53 47 39 46 L36 64Z" fill="url(#ga-br)" ${O}/><path d="M30 46 L32 49 L34 46" fill="#9b2335"/>
-    <path d="M45.5 51 l1.8 3.5 l3.8 .5 l-2.8 2.6 l.7 3.8 l-3.5 -1.8 l-3.5 1.8 l.7 -3.8 l-2.8 -2.6 l3.8 -.5Z" fill="url(#ga-gd)" ${O2}/>
-    <circle cx="32" cy="32" r="13.2" fill="url(#ga-sk)" ${O}/>${dot(27,30.5)}${dot(37,30.5)}<path d="M24.5 26.5 l4 .5 M39.5 26.5 l-4 .5" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M23.5 37.5 q4.2 -4 8.5 -1.5 q4.3 -2.5 8.5 1.5 q-4.3 1 -8.5 -.4 q-4.2 1.4 -8.5 .4Z" fill="#5a3a2a" ${O2}/>
-    <path d="M7 22 Q32 31 57 22 Q53 28.5 32 28.5 Q11 28.5 7 22Z" fill="url(#ga-br)" ${O}/><path d="M19.5 23.5 Q18.5 8.5 25.5 9 Q32 13 38.5 9 Q45.5 8.5 44.5 23.5Z" fill="url(#ga-br)" ${O}/><rect x="19.5" y="19" width="25" height="3.2" fill="#2a1a0e"/>`,
-  guard: `<path d="M56 64 V14" stroke="${INK}" stroke-width="5"/><path d="M56 64 V14" stroke="#a8774a" stroke-width="2.6"/><path d="M56 2.5 L61 16 H51Z" fill="url(#ga-mt)" ${O}/>
-    ${bust('url(#ga-rd)')}<path d="M20 49 H44 V64 H20Z" fill="url(#ga-mtv)" ${O}/><path d="M32 49 V64 M20 55 H44" stroke="#6f7690" stroke-width="1.4"/><circle cx="32" cy="58" r="2.4" fill="url(#ga-gd)" ${O2}/>
-    <circle cx="32" cy="32.5" r="13" fill="url(#ga-sk)" ${O}/>${dot(27,33)}${dot(37,33)}<path d="M28 39.5 h8" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M16.5 29.5 Q16.5 13.5 32 13.5 Q47.5 13.5 47.5 29.5 Z" fill="url(#ga-mtv)" ${O}/><path d="M15 29.5 H49" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/><path d="M15 29.5 H49" stroke="#b9bdd0" stroke-width="1.8" stroke-linecap="round"/>
-    <rect x="30" y="28" width="4" height="9" rx="1" fill="url(#ga-mtv)" ${O2}/><path d="M32 13.5 Q37 2 47 6 Q40 8 35 14.5Z" fill="url(#ga-rd)" ${O}/>${shine(23,20,2,4,.6,30)}`,
-  knight: `${bust('url(#ga-mtv)',24)}<path d="M14 54 Q32 50 50 54" stroke="#6f7690" stroke-width="1.4" fill="none"/>
-    <path d="M32 11 Q36 2 44 4 Q38 6 35 12Z" fill="url(#ga-bl)" ${O2}/>
-    <rect x="16.5" y="11.5" width="31" height="35" rx="11.5" fill="url(#ga-mtv)" ${O}/><path d="M32 11.5 V46.5" stroke="#878da3" stroke-width="1.6"/>
-    <rect x="19.5" y="24.5" width="25" height="4.6" rx="2.2" fill="#14101e" ${O2}/><circle cx="26" cy="26.8" r="1" fill="#8fd3ff"/><circle cx="38" cy="26.8" r="1" fill="#8fd3ff"/>
-    ${[[25,36],[28.5,39.5],[35.5,39.5],[39,36],[32,42.5]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.2" fill="${INK}"/>`).join('')}${shine(22,17,2.2,4,.7,25)}
-    <path d="M3 37 H25 V51 Q25 61.5 14 64 Q3 61.5 3 51 Z" fill="url(#ga-bl)" ${O}/><path d="M7 42.5 L14 50 L21 42.5" stroke="${INK}" stroke-width="4.6" fill="none" stroke-linejoin="round"/><path d="M7 42.5 L14 50 L21 42.5" stroke="#ffcf4a" stroke-width="2.6" fill="none" stroke-linejoin="round"/>`,
-  wizard: `<path d="M56 64 V20" stroke="${INK}" stroke-width="5"/><path d="M56 64 V20" stroke="#8a5a2b" stroke-width="2.8"/><circle cx="56" cy="15" r="6.5" fill="url(#ga-glow)"/><circle cx="56" cy="15" r="5" fill="url(#ga-orb)" ${O}/>
-    ${bust('url(#ga-bl)')}<path d="M19 50 l2 3 l-2 3 M45 50 l-2 3 l2 3" stroke="#ffcf4a" stroke-width="1.4" fill="none"/>
-    <circle cx="32" cy="32.5" r="12.3" fill="url(#ga-sk)" ${O}/>${dot(27.5,30.5)}${dot(36.5,30.5)}<path d="M24.5 27 q3 -2 5 0 M34.5 27 q2 -2 5 0" stroke="#e8e8f4" stroke-width="2" fill="none" stroke-linecap="round"/>
-    <path d="M19.5 34.5 Q21 40 25 38 Q28 41 32 39.5 Q36 41 39 38 Q43 40 44.5 34.5 Q46 50 39 58 Q35 61 32 63.5 Q29 61 25 58 Q18 50 19.5 34.5Z" fill="#f4f2fb" ${O}/>
-    <path d="M27 39.5 q5 -3 10 0" stroke="#c9c6dc" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M26 47 q3 5 6 2 q3 3 6 -2" stroke="#d6d3e6" stroke-width="1.2" fill="none"/>
-    <path d="M13 25 L34 0.5 L49 25 Z" fill="url(#ga-bl)" ${O}/><path d="M34 .5 Q38 4 42 4" stroke="${INK}" stroke-width="1" fill="none"/><ellipse cx="31" cy="25" rx="20" ry="4.2" fill="#28407a" ${O}/>
-    <path d="M30 11.5 l1.2 2.6 l2.8 .3 l-2.1 1.8 l.7 2.7 l-2.6 -1.5 l-2.6 1.5 l.7 -2.7 l-2.1 -1.8 l2.8 -.3Z" fill="url(#ga-gd)"/><circle cx="38" cy="17" r="1.4" fill="#ffcf4a"/><circle cx="24" cy="21" r="1" fill="#ffcf4a"/>`,
-  robot: `<path d="M32 3.5 V12" stroke="${INK}" stroke-width="4.6"/><path d="M32 3.5 V12" stroke="#b9bdd0" stroke-width="2.4"/><circle cx="32" cy="4.5" r="4" fill="url(#ga-rd)" ${O}/>
-    <rect x="5" y="46" width="54" height="18" rx="5" fill="url(#ga-mtv)" ${O}/><rect x="23" y="50" width="18" height="9" rx="2" fill="#3a4058" ${O2}/><circle cx="28" cy="54.5" r="1.8" fill="#7bd36b"/><circle cx="32" cy="54.5" r="1.8" fill="#ffcf4a"/><circle cx="36" cy="54.5" r="1.8" fill="#ff6b6b"/>
-    <circle cx="10" cy="51" r="1.2" fill="#6f7690"/><circle cx="54" cy="51" r="1.2" fill="#6f7690"/>
-    <rect x="9.5" y="22" width="5" height="12" rx="2" fill="#878da3" ${O2}/><rect x="49.5" y="22" width="5" height="12" rx="2" fill="#878da3" ${O2}/>
-    <rect x="13.5" y="11.5" width="37" height="33" rx="7" fill="url(#ga-mtv)" ${O}/><rect x="17.5" y="19.5" width="29" height="10" rx="5" fill="#141020" ${O2}/>
-    <rect x="21" y="22.2" width="8" height="4.6" rx="2.3" fill="#5ef0ff"/><rect x="35" y="22.2" width="8" height="4.6" rx="2.3" fill="#5ef0ff"/><rect x="21" y="22.2" width="8" height="1.6" rx=".8" fill="#e6fdff"/><rect x="35" y="22.2" width="8" height="1.6" rx=".8" fill="#e6fdff"/>
-    <rect x="21" y="33.5" width="22" height="7" rx="2" fill="#3a4058" ${O2}/><path d="M26 33.5 V40.5 M30.5 33.5 V40.5 M35 33.5 V40.5 M39.5 33.5 V40.5" stroke="#878da3" stroke-width="1.4"/>
-    ${[[17,15],[47,15],[17,41],[47,41]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.1" fill="#6f7690"/>`).join('')}${shine(20,15,3,1.5,.7,0)}`,
-};
+// ---------- Townsfolk (they face you; in a fight they stand at the top) ----------
+const SKIN='#f2c79a';
+function farmerFn(g,f){const p=pose(f),b=p.b,DEN='#4a6fb0';feetShadow(g);legs(g,DEN,'#5a3a20');torso(g,b,'#d24a3a');g.poly([[17,28+b],[31,28+b],[31,37],[17,37]],DEN,{round:true});g.px([[19,29+b],[29,29+b]],'#ffcf4a');
+  const fy=p.atk?-5:0;g.line(40,4+fy,40,40+fy,'#8a5a2b',{w:2});g.px([[37,4+fy],[38,4+fy],[39,4+fy],[40,4+fy],[41,4+fy],[42,4+fy],[43,4+fy],[37,3+fy],[37,2+fy],[37,1+fy],[40,3+fy],[40,2+fy],[40,1+fy],[43,3+fy],[43,2+fy],[43,1+fy]],'#c9cede');
+  g.cylH(33,26+b,6,5,'#d24a3a');g.ball(39,28+b,3,3,SKIN);g.cyl(10,25+b+p.s,5,10,'#d24a3a');g.ball(12.5,36+b+p.s,3,2.6,SKIN);
+  head(g,p,SKIN,{y:16,r:9.5});g.ball(24,10+b,15,5,'#e8c15a');g.ball(24,7+b,8,5,'#e8c15a',{bias:.05});g.rect(16,9+b,16,2,'#b53a2a',{L:.55});
+  g.eye(18,16+b,{tall:true});g.eye(28,16+b,{tall:true});g.px([[21,21+b],[22,21+b],[23,21+b],[24,21+b],[25,21+b],[26,21+b]],'#8a3a2a');g.px([[17,20+b],[31,20+b]],'#e89a7a');g.finish()}
+def('farmer',48,farmerFn,4,48,{atk:true});
+def('farmhand',48,(g,f)=>{const p=pose(f),b=p.b,SH='#4a9a5a';feetShadow(g);legs(g,'#6a5a4a','#3a2a20');torso(g,b,SH);
+  for(const x of [17,22,27,32])g.line(x,25+b,x,36,dk(SH,.3),{fx:1});armsDown(g,p,SH,'#e8b48a',{L:false,R:false});
+  // a hay bale held up in front, for blocking (pushed forward when striking)
+  const hy=p.atk?-5:-3;g.rect(9,26+b+hy,30,10,'#e8c15a',{L:.6});g.rect(9,23+b+hy,30,3,'#e8c15a',{L:.9});
+  g.px([[11,29+b+hy],[16,28+b+hy],[22,31+b+hy],[29,28+b+hy],[35,30+b+hy],[13,33+b+hy],[27,33+b+hy]],'#b8902a');g.rect(9,30+b+hy,30,1,'#a8782a',{fx:1});
+  head(g,p,'#e8b48a',{y:15,r:9.5});g.ball(24,8+b,10,5,'#e05a8a');g.poly([[32,8+b],[38,11+b],[34,12+b]],'#e05a8a',{round:true});g.px([[19,7+b],[24,6+b],[28,8+b]],'#ffffff');
+  g.eye(19,15+b,{tall:true});g.eye(27,15+b,{tall:true});smile(g,22,20+b);g.finish()},4,48,{atk:true});
+def('dog',48,(g,f)=>{const p=pose(f),C='#b07a4a',b=p.b,wag=f==='atk'?0:[0,2,0,-2][f];g.shadow(24,44,13,3);
+  g.poly(f==='atk'?[[34,38],[42,34],[43,36],[36,40]]:[[34,38],[41+wag,34],[42+wag,36],[35,40]],C,{round:true});   // wagging tail
+  g.ball(24,35,11,8,C);g.ball(18,42,4,2.6,C);g.ball(30,42,4,2.6,C);g.ball(24,20+b+(p.atk?3:0),10,9,C);
+  g.poly([[13,13+b],[17,12+b],[17,26+b],[12,24+b]],'#7a4a2a',{round:true});g.poly([[35,13+b],[31,12+b],[31,26+b],[36,24+b]],'#7a4a2a',{round:true});
+  g.ball(24,25+b+(p.atk?3:0),5,3.6,'#e8c8a0');g.rect(22,22+b+(p.atk?3:0),4,2,INK,{fx:1});g.eye(18,18+b+(p.atk?3:0),{tall:true});g.eye(28,18+b+(p.atk?3:0),{tall:true});
+  if(p.atk)g.rect(21,27+b+3,6,3,'#3a1424',{fx:1}),g.px([[22,27+b+3],[25,27+b+3]],'#ffffff');else if(f===1||f===2)g.rect(23,27+b,2,3,'#ff7aa8',{fx:1});
+  g.rect(15,28,18,3,'#d24a3a',{L:.6});g.ball(24,32,2,2,'#ffcf4a');g.finish()},4,48,{atk:true});
+def('constable',48,(g,f)=>{const p=pose(f),b=p.b,B='#3a5aa0';feetShadow(g);legs(g,'#2a3a6a','#141020');torso(g,b,B);
+  for(const y of [27,30,33])g.px([[24,y+b]],'#ffcf4a');g.px([[19,27+b],[20,27+b]],'#ffcf4a');
+  armsDown(g,p,B,SKIN,{R:false});const by=p.atk?-12:0;g.line(37,24+b+by,42,14+b+by,'#5a3a20',{w:3});g.ball(37,35+b+by*.6,3,2.6,SKIN);
+  head(g,p,SKIN,{y:16,r:9.5});g.ball(24,9+b,10,5,'#2a3a6a');g.rect(13,11+b,22,2,'#141020',{L:.4});g.rect(22,6+b,4,3,'#ffcf4a',{L:.8});
+  g.eye(18,16+b,{tall:true});g.eye(28,16+b,{tall:true});g.rect(21,21+b,6,1,'#6a3a2a',{fx:1});g.finish()},4,48,{atk:true});
+def('sheriff',48,(g,f)=>{const p=pose(f),b=p.b,SH='#e8d8b0',V='#8a5a3a';feetShadow(g);legs(g,'#5a4a3a','#3a2a20');torso(g,b,SH);
+  g.poly([[14,24+b],[21,24+b],[20,37],[13,37]],V,{round:true});g.poly([[27,24+b],[34,24+b],[35,37],[28,37]],V,{round:true});g.poly([[30,28+b],[31,26+b],[32,28+b],[31,30+b]],'#ffcf4a',{L:.9});
+  armsDown(g,p,SH,SKIN,{R:!p.atk});
+  if(p.atk){g.cylH(33,22+b,9,4,SH);g.ball(43,24+b,3,2.6,SKIN);g.line(44,18+b,46,14+b,'#8a5a3a',{w:2})}   // aiming the slingshot
+  head(g,p,SKIN,{y:16,r:9.5});g.ball(24,10+b,17,5,V);g.ball(24,6+b,8,5,V);g.rect(16,9+b,16,1,'#5a3a20',{fx:1});
+  g.eye(18,16+b,{tall:true});g.eye(28,16+b,{tall:true});g.poly([[17,21+b],[31,21+b],[29,23+b],[19,23+b]],'#5a3a20',{fx:1});g.finish()},4,48,{atk:true});
+def('guard',48,(g,f)=>{const p=pose(f),b=p.b,MAIL='#8d8aa3';feetShadow(g);legs(g,'#5a5a6a','#2a2030');torso(g,b,MAIL);g.poly([[18,24+b],[30,24+b],[31,38],[17,38]],'#b53a3a',{round:true});g.ball(24,30+b,2.4,2.4,'#ffcf4a');
+  armsDown(g,p,MAIL,SKIN,{R:false});const sy=p.atk?-8:0;g.line(40,2+sy,40,42+sy,'#8a5a2b',{w:2});g.poly([[38,3+sy],[40,-2+sy],[42,3+sy]],'#d6dbe8',{L:.9});g.ball(38,30+b,3,2.6,SKIN);
+  head(g,p,SKIN,{y:16,r:9.5});g.ball(24,10+b,12,7,'#b9bdd0',{bias:.05});g.rect(11,13+b,26,2,'#8d8aa3',{L:.5});
+  g.eye(18,17+b,{tall:true});g.eye(28,17+b,{tall:true});g.rect(21,22+b,6,1,'#6a3a2a',{fx:1});g.finish()},4,48,{atk:true});
+def('knight',48,(g,f)=>{const p=pose(f),b=p.b,M='#c9cede';feetShadow(g);legs(g,M,'#6f7690');torso(g,b,M);g.rect(18,26+b,12,2,'#8d93ab',{L:.5});
+  // shield on the left arm, sword in the right (raised high to strike)
+  g.poly([[4,23+b],[15,23+b],[15,34+b],[9.5,40+b],[4,34+b]],'#3a5aa0',{round:true});g.rect(9,25+b,2,12,'#ffcf4a',{L:.8});g.rect(6,29+b,8,2,'#ffcf4a',{L:.8});
+  const sw=p.atk?-12:0;g.line(39,2+sw+12,39,28+sw,'#e6eaf4',{w:3});g.rect(35,28+sw,9,2,'#ffcf4a',{L:.7});g.cyl(38,30+sw,3,4,'#8a5a2b');g.cyl(34,25+b,5,9,M);
+  g.ball(24,15+b,11,10,M);g.rect(15,14+b,18,3,'#1d1a2b',{fx:1});g.px([[18,15+b],[19,15+b],[28,15+b],[29,15+b]],'#5ef0ff');g.rect(23,17+b,2,6,'#8d93ab',{fx:1});
+  g.poly([[22,6+b],[25,-1+b],[30,2+b],[34,0+b],[30,6+b]],'#d24a3a',{round:true});g.finish()},4,48,{atk:true});
+def('wizard',48,(g,f)=>{const p=pose(f),b=p.b,R='#3a5aa0';feetShadow(g);g.poly([[13,26+b],[35,26+b],[38,45],[10,45]],R,{round:true});
+  armsDown(g,p,R,SKIN,{R:false});const st=p.atk?-6:0;g.line(40,8+st,40,44,'#8a5a2b',{w:2});g.ball(40.5,6+st,3.6,3.6,(f==='atk'||f===1)?'#d6f6ff':'#8fe3ff',{bias:.1});g.ball(38,30+b,3,2.6,SKIN);
+  head(g,p,SKIN,{y:17,r:9});g.poly([[18,20+b],[30,20+b],[29,31+b],[24,35+b],[19,31+b]],'#f4f2fb',{round:true});
+  g.ball(24,12+b,15,4.5,'#2a4a8a');g.poly([[13,12+b],[35,12+b],[27,4+b],[22,-2+b],[19,5+b]],'#2a4a8a',{round:true});g.px([[21,6+b],[27,9+b],[17,10+b]],'#ffcf4a');
+  g.eye(18,17+b,{size:1});g.eye(29,17+b,{size:1});g.px([[17,15+b],[18,15+b],[19,15+b],[28,15+b],[29,15+b],[30,15+b]],'#e8e8f4');
+  g.px(f==='atk'?[[34,2],[46,4],[44,0],[36,10]]:[[[35,3],[45,6]],[[36,1],[46,3]],[[34,5],[44,2]],[[37,2],[45,8]]][f]||[],'#d6f6ff',3);g.finish()},4,48,{atk:true});
+def('robot',48,(g,f)=>{const p=pose(f),M='#b9bdd0',b=p.b;g.shadow(24,45,13,3);
+  g.rect(12,38,24,7,'#5b5680',{L:.45});for(let x=14;x<35;x+=4)g.rect(x,40,2,3,'#8d8aa3',{fx:1});   // treads
+  g.cyl(15,22+b,18,16,M);const ay=p.atk?-6:p.s;g.cylH(4,24+b+ay,11,5,M);g.cylH(33,24+b-ay,11,5,M);
+  g.px([[3,22+b+ay],[2,24+b+ay],[3,27+b+ay],[44,22+b-ay],[45,24+b-ay],[44,27+b-ay],[16,21+b],[31,21+b]],'#e8c15a',3);   // straw poking out
+  g.rect(13,5+b,22,16,M,{L:.6});g.rect(13,3+b,22,2,M,{L:.92});g.cyl(23,0+b,2,4,M);g.ball(24,0+b,2,1.6,(f===1||f==='atk')?'#ff8a7a':'#e0302a');
+  g.rect(15,9+b,18,5,'#141020',{fx:1});g.rect(17,10+b,5,2,'#5ef0ff',{fx:1});g.rect(26,10+b,5,2,'#5ef0ff',{fx:1});g.rect(17,16+b,14,2,'#5b5680',{fx:1});
+  g.rect(19,26+b,10,8,'#5b5680',{L:.5});g.px([[21,28+b],[26,31+b]],'#7bd36b');g.finish()},4,48,{atk:true});
 
-window.ART_DEFS = DEFS;
-function injectDefs(){ if(typeof document!=='undefined' && document.body && !document.getElementById('ga-defs')){ const d=document.createElement('div'); d.id='ga-defs'; d.innerHTML=DEFS; document.body.prepend(d);} }
-if(typeof document!=='undefined'){ if(document.body) injectDefs(); else document.addEventListener('DOMContentLoaded', injectDefs); }
-window.art = (key, cls='') => `<svg class="ic ${cls}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${ART[key]||''}</svg>`;
-window.ART_KEYS = Object.keys(ART);
+// ---------- Zombies rising: each one's own growing stage (40×40) ----------
+const zm=g=>mound(g,20,33,14,4);
+def('shamb_g',40,g=>{zm(g);g.ball(16,30,6,4,'#8fcf6f');g.px([[14,30],[18,30]],INK);g.cyl(24,15,6,14,'#8fcf6f');g.cyl(23,10,2,7,'#8fcf6f');g.cyl(26,8,2,8,'#8fcf6f');g.cyl(29,11,2,6,'#8fcf6f');g.cylH(20,18,4,4,'#8fcf6f');g.finish()});
+def('sprint_g',40,g=>{zm(g);g.cyl(18,14,5,17,'#c0302a');g.ball(20,11,6,3.4,'#ffffff');g.rect(15,10,11,1,'#e0402e',{fx:1});g.px([[17,11],[20,11],[23,11]],'#c0302a');g.px([[8,24],[31,22],[29,17],[11,18]],'#8a6040');g.finish()});
+def('brute_g',40,g=>{zm(g);g.ball(20,20,9,8,'#8aa0b8');g.cyl(14,25,12,8,'#5a7a4a');g.px([[15,16],[17,15],[23,15],[25,16]],'#5a6a80');g.eye(16,19,{size:1});g.eye(24,19,{size:1});
+  for(const [x,y] of [[5,17],[9,10],[31,11],[34,18],[27,6]])g.ball(x,y,1.6,1.4,'#8a6040');g.finish()});
+def('moss_g',40,g=>{g.shadow(20,34,15,4);g.ball(20,30,14,6,SOIL,{bias:-.1});g.ball(20,25,11,6.5,'#4f9a44');g.px([[12,22],[17,20],[25,21],[28,25],[15,27]],'#9be886');g.rect(15,25,3,2,'#ffcf4a',{fx:1});g.rect(23,25,3,2,'#ffcf4a',{fx:1});g.px([[16,25],[24,25]],INK);g.finish()});
+def('mummy_g',40,g=>{zm(g);const W='#efe6cf';g.cyl(17,14,6,16,W);g.cyl(16,7,2,8,W);g.cyl(19,4,2,10,W);g.cyl(22,6,2,9,W);g.cyl(25,10,2,6,W);
+  for(const y of [10,15,20,25])g.line(16,y,23,y+1,dk(W,.22),{fx:1});g.poly([[22,20],[32,25],[34,30],[23,24]],'#d8ccb0',{round:true});g.finish()});
+def('vamp_g',40,g=>{g.shadow(20,35,15,4);g.ball(20,31,15,5,SOIL,{bias:-.1});g.poly([[8,32],[11,19],[29,19],[32,32]],'#5a3a2a',{L:.5});
+  g.poly([[10,21],[30,15],[33,18],[13,25]],'#7a4a2a',{L:.85});g.poly([[13,24],[31,19],[32,21],[14,26]],'#141020',{fx:1});g.px([[17,24],[22,22]],'#e0202a');g.px([[19,17],[20,17],[21,16],[20,18]],'#ffcf4a');g.finish()});
+def('spore_g',40,g=>{zm(g);const cap=(x,y,r)=>{g.cyl(x-1,y+1,3,31-y,'#e8dcc4');g.ball(x,y,r,r*.6,'#e8803a')};cap(11,20,4.4);cap(20,13,5.4);cap(29,22,3.6);
+  g.ball(18,30,5,2.4,'#bdbb8e');g.eye(17,29,{size:1});g.px([[5,12],[34,9],[27,5],[9,7]],'#f3d38a',3);g.finish()});
+
+// ================= Title logo and app icon =================
+// The logo in chunky pixel letters (each letter 5×7, every dot drawn 2×2) with a stone-colored 3D edge
+const FONT={G:'.###.#...##....#.####...##...#.###.',R:'####.#...##...#####.#.#..#..#.#...#',A:'.###.#...##...#######...##...##...#',V:'#...##...##...##...##...#.#.#...#..',
+  E:'######....#....####.#....#....#####',C:'.###.#...##....#....#....#...#.###.',S:'.#####....#.....###.....#....#####.'};
+def('logo',64,g=>{
+  const word=(w,y,col,edge)=>{[...w].forEach((ch,k)=>{const x0=2+k*12,m=FONT[ch];for(let i=0;i<35;i++)if(m[i]==='#'){const x=x0+(i%5)*2,yy=y+Math.floor(i/5)*2;g.rect(x,yy+2,2,2,edge,{fx:1});g.rect(x,yy+3,2,1,dk(edge,.25),{fx:1})}});
+    [...w].forEach((ch,k)=>{const x0=2+k*12,m=FONT[ch];for(let i=0;i<35;i++)if(m[i]==='#'){const x=x0+(i%5)*2,yy=y+Math.floor(i/5)*2;g.rect(x,yy,2,2,col,{fx:1});if(i<5||m[i-5]!=='#')g.rect(x,yy,2,1,lt(col,.55),{fx:1})}})};
+  word('GRAVE',1,'#8ee860','#3f8a3a');word('ACRES',20,'#f2ecd9','#6b6590');g.finish({rim:false})},1,39);
+// The home-screen icon: a night sky, the moon, a headstone and a hand rising from a fresh grave
+def('appIcon',32,g=>{['#2e2650','#2a2348','#262040','#221c38','#1e1930','#1a1528'].forEach((c,i)=>g.rect(0,i*4,32,4,c,{fx:1}));
+  g.ball(24,7,4.5,4.5,'#ffe27a',{fx:1});g.ball(26,6,3.6,3.6,'#2a2348',{fx:1});g.px([[5,4],[11,2],[17,6],[29,14],[3,11]],'#ffffff');
+  g.rect(0,24,32,8,'#3f6b45',{fx:1});g.px([[2,24],[7,23],[13,24],[27,23],[30,24]],'#5a8a52');
+  g.rect(19,16,8,10,'#a9a6c2',{L:.58});g.poly([[19,16],[21,13],[25,13],[27,16]],'#a9a6c2',{L:.95});g.rect(21,18,4,1,'#6f6c88',{fx:1});g.rect(21,20,4,1,'#6f6c88',{fx:1});
+  g.ball(12,27,8,2.6,'#7a5434',{bias:-.1});const Z='#8fcf6f';g.cyl(9,16,6,10,Z);g.cyl(9,10,2,7,Z);g.cyl(12,7,2,10,Z);g.cyl(15,9,2,8,Z);g.cylH(6,17,3,3,Z);g.rect(9,22,6,2,'#4a5f8a',{L:.5});
+  g.finish({rim:false})});
+
+// ---------- turning a sprite into images ----------
+// Each frame becomes a tiny SVG image of crisp squares ONCE; every copy on screen reuses that image.
+// (Putting every square straight into the page made a full graveyard tens of thousands of elements.)
+const cache={},uris={};
+function frames(key){const s=SP[key];if(!s)return null;
+  if(!cache[key]){const list=[];const draw=f=>{const g=new Grid(s.n,s.h);s.d(g,f);if(!g.out)g.finish();return g.toSVG()};
+    for(let f=0;f<s.f;f++)list.push(draw(f));if(s.atk)list.atk=draw('atk');cache[key]=list}
+  return cache[key]}
+const uri=(key,i,rects)=>{const k=key+'/'+i;return uris[k]||(uris[k]='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SP[key].n} ${SP[key].h}" width="${SP[key].n}" height="${SP[key].h}" shape-rendering="crispEdges">${rects}</svg>`))};
+window.ART_DEFS='';
+window.artSize=key=>SP[key]?[SP[key].n,SP[key].h]:[32,32];
+// art(key): an <svg> with the sprite's frames. Idle frames take turns (.pf0 … .pf3); the attack pose (.pfa) shows while a fighter strikes.
+window.art=(key,cls='')=>{const s=SP[key],fr=frames(key),w=s?s.n:32,h=s?s.h:32;
+  let body='';if(fr){fr.forEach((r,i)=>{body+=`<image${fr.length>1||fr.atk?' class="pf'+i+'"':''} href="${uri(key,i,r)}" width="${w}" height="${h}"/>`});if(fr.atk)body+=`<image class="pfa" href="${uri(key,'a',fr.atk)}" width="${w}" height="${h}"/>`}
+  return `<svg class="ic px f${fr?fr.length:1} ${cls}" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">${body}</svg>`};
+// artRects(key): the first frame as plain squares, for tools that write files and for page backgrounds
+window.artRects=key=>{const fr=frames(key),w=SP[key]?SP[key].n:32,h=SP[key]?SP[key].h:32;
+  return `<svg class="ic px" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${fr?fr[0]:''}</svg>`};
+window.ART_KEYS=Object.keys(SP);
 })();

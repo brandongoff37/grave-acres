@@ -22,7 +22,7 @@ It installs to the home screen on iPhone (Safari → Share → Add to Home Scree
 |---|---|
 | `index.html` | Page layout and all CSS. Loads `art.js` then `game.js`. |
 | `game.js` | All game logic: data tables (seeds, townsfolk, towns, goals), farm, horde, battle engine, raids, torch mobs, menu, save system, title screen, and all sound and music (generated in code, no audio files). |
-| `art.js` | Every picture in the game as hand-drawn inline SVG on a 64×64 grid, plus shared gradients. `art(key)` returns an `<svg>` string. |
+| `art.js` | Every picture in the game as hi-bit pixel art (top-down 3/4 view) drawn by code, with animation frames. `art(key)` returns an `<svg>` string. See `docs/ART-GUIDE.md`. |
 | `sw.js` | Service worker for offline play and updates. |
 | `manifest.json`, `icon-*.png`, `apple-touch-icon.png` | Install metadata and app icons. |
 | `tools/` | Test and asset tools (see below). |
@@ -35,7 +35,7 @@ It installs to the home screen on iPhone (Safari → Share → Add to Home Scree
    - in `index.html`: `art.js?v=N` and `game.js?v=N`
    - in `sw.js`: `CACHE = 'grave-acres-vN'` and the same `?v=N` entries in `FILES`
    `npm run bump` does all of this in one step.
-   (Current: **v26**.)
+   (Current: **v27**.)
 2. **Never break old saves.** Saves live in `localStorage` under `graveacres.v1`. New fields go in
    `fresh()` and are filled in by `migrate()` in `game.js`. Keep seed/zombie `id`s stable
    (`radish`, `corn`, `pump`, `egg`, `mush`, `shamb`, `sprint`, `brute`, `mummy`, `vamp`).
@@ -43,10 +43,10 @@ It installs to the home screen on iPhone (Safari → Share → Add to Home Scree
    all PASS, no page errors, win rates near the targets in `docs/DESIGN.md`).
 4. **Art must be original** and follow `docs/ART-GUIDE.md`. Crops are spooky but PG.
 5. Keep it a single static site: no build step, no server, no paid services.
-   The 3D look is plain CSS (`rotateX`, `perspective`, `preserve-3d`), so don't add a 3D library.
+   The graveyard and battlefield are flat top-down 3/4 scenes (the angle is drawn into the pixel art; nothing leans back), so don't add a 3D library or reintroduce tilted boards.
    Phones are played in **landscape** first: the landscape layout lives in the `@media (orientation:landscape) and (max-height:600px), …` block in `index.html` (tab rail on the left, graveyard 5 across in the middle, side column on the right). Computers and wide tablets get the same layout (the second line of that media query, sized up in the block after it; `SIDEWAYS` in `game.js` must match). Portrait still has to work. `npm test` checks phones, computers and portrait.
    The farm is drawn as a graveyard (see "The graveyard" in `docs/DESIGN.md`). `#field` must hold exactly the 20 plot buttons and nothing else.
-   An element with `overflow:hidden`, `opacity` below 1 or a `filter` flattens the 3D inside it, so put those on the innermost picture, not on a plot or fighter wrapper.
+   Pixel art must stay crisp: no smooth scaling of sprites into non-square shapes, and motion moves in steps (`PIXEL_FPS`).
 6. Commit with clear messages and push to `main`. The live site updates in about a minute.
    Then confirm the new `?v=` files load at the live URL.
 

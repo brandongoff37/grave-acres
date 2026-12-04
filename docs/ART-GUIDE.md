@@ -1,53 +1,94 @@
 # Grave Acres — art guide
 
-Every picture in the game is original, hand-drawn SVG kept in `art.js`. There are no image files
-for game art, so the game stays tiny, sharp at any size, and works offline.
+Since v27 every picture in the game is **hi-bit pixel art in a top-down 3/4 view**, drawn by code in
+`art.js`: the camera looks down at an angle, so you see the tops of things as well as their fronts, like
+a classic top-down farming game. Every sprite is original. Crops are spooky but PG, and no drawing may
+look like a well-known character (the Spook Cap is purple with glowing green spots, not a famous
+red-and-white video-game mushroom; the Lugnut has a round bald head, not a flat top with neck bolts).
 
-## Style rules
-- **Grid:** every drawing sits on a 64 × 64 canvas (`viewBox="0 0 64 64"`), centered, with a little breathing room.
-- **Outlines:** main shapes get a dark outline (`#1b1626`). Use the `O` (1.8 wide) or `O2` (1.2 wide) shortcuts.
-- **Shading:** fill shapes with the shared gradients (`url(#ga-...)`) so light comes from the top-left.
-- **Highlights:** add a soft white `shine()` on round surfaces, and a `shadow()` under things that sit on the ground.
-- **Faces:** big readable eyes (use `eye()` or `dot()`), simple mouths, optional `blush()`. They must still read at about 50 px wide on a phone.
-- **Tone:** spooky but PG. Silly-creepy, never gory.
-- **Originality:** design your own characters. Don't copy or imitate characters from other games, films or brands.
+## How a sprite is drawn
+Each sprite is a grid of square pixels:
 
-## Palette
-| Use | Colors |
+| Grid | Used for |
 |---|---|
-| Night background | `#1d1a2b`, panels `#2a2540` |
-| Outline | `#1b1626` |
-| Zombie skins | green `ga-zg`, teal `ga-zt`, blue-gray `ga-zb`, pale lavender `ga-vp`, bandage `ga-mu` |
-| Human skin | `ga-sk` |
-| Plants | leaf `ga-lf` / `ga-lf2`, dirt `ga-dt` |
-| Crops | ghost white `ga-gh`, corn purple `ga-cn`, pumpkin `ga-or` / `ga-or2`, plum `ga-pu`, mushroom cap `ga-mr`, cream `ga-st` |
-| Materials | gold `ga-gd`, metal `ga-mt` / `ga-mtv`, wood `ga-wd`, stone `ga-ts`, cloth `ga-bl` `ga-rd` `ga-gr` `ga-br` `ga-pk`, cape `ga-cp` |
-| Glows | `ga-glow` (ghostly), `ga-eyeY` (yellow eyes), `ga-eyeG` (green eyes), `ga-fire` (flame), `ga-orb` (magic) |
+| 48×48 | zombies and townsfolk (full body) |
+| 40×40 | crops, every growing stage, the rising hand |
+| 48×30 | grave beds (`bed`, `bedOpen`) |
+| 32×40 | headstones, crosses, gargoyle, urn |
+| 64×64 | the dead oak and the mausoleum |
+| 32×32 | torch, chest, moon, ground and road tiles, app icon |
+| 16×16 | icons (coin, bone, star, feeds …) and the fence tile (16×24) |
+| 64×39 | the title logo |
 
-## Graveyard pieces
-Headstones are drawn standing on the bottom edge of the canvas so they sit on the dirt: `stone0` and `stone2` are carved stone, `wood0` and `wood2` are the same shapes in weathered planks (`ga-ow`), and `garg0` and `garg1` are gargoyles on plinths. No crosses. Which grave gets which is the `HEADSTONES` list in `game.js`; wooden ones rock in the wind. `dirt` is a zombie seed stirring, `weeds` covers locked plots, and `fence`, `gate`, `tree` and `pillar` are the scenery. `fence` is used as a repeating background, so it uses flat colors (no shared gradients) and its rails run edge to edge. `pillar` is a stone pillar in the gate's stone (`ga-ts`) with a small lantern on top; its light sits in a `<g class="lit">` group so CSS flickers only the light, not the stone.
+Shapes are **lit like real objects**, with the light coming from the top left:
 
-## Crops and zombies added in v24
-`moonfl` (pale trumpet bloom on a twining vine), `pepper` (wrinkled red pod with heat waves), `trap` (two-lobed snapping trap with bristle teeth), `lily` (ruffled maroon bloom around a tall pale spike, with a couple of flies), `moss` (big zombie with moss over its head and shoulders) and `spore` (olive-skinned zombie with orange mushroom caps and drifting spores). All original, in the house style: ink outlines, shared gradients, glow ellipse behind crops, cute faces. Note that the art key `moon` is the moon icon, which is why Moonflower's id is `moonfl`.
+| Call | Lighting |
+|---|---|
+| `g.ball(cx, cy, rx, ry, color)` | a ball or egg (heads, fruit, caps, bushes) |
+| `g.cyl(x, y, w, h, color)` | a standing cylinder (legs, stalks, bodies, posts) |
+| `g.cylH(x, y, w, h, color)` | a lying cylinder (arms stretched out) |
+| `g.poly(points, color, {round:true})` | any outline, lit as if it bulges toward you |
+| `g.rect(…, {L})` / `g.poly(…, {L})` | a flat face: `L` is how brightly it's lit. In 3/4 view top faces are bright (~.9), fronts medium (~.55), undersides dark (~.3) |
+| `g.line(x0, y0, x1, y1, color, {w})` | a line or branch, `w` pixels thick |
+| `g.px(points, color)` / `g.eye(x, y)` | exact pixels in an exact color: faces, sparkles, spots |
+| `g.shadow(cx, cy, rx, ry)` | a soft see-through shadow on the ground (draw it first) |
+| `g.finish()` | turns the lighting into colors (always the last call) |
 
-## Soil feeds
-`worm`, `blood`, `bonemeal` and `guano` are burlap feed sacks drawn with the shared `sack(mark)` helper: tied neck with twine, cream label, and a mark on the label (worm, blood drop, bone, bat). They show on the Tend sheet and, small, on a fed grave.
+`finish()` does the hi-bit look in one go:
+1. Each base color becomes a **5-tone ramp**: deep shadow, shadow, base, light, highlight. Shadows lean purple and highlights lean warm, so colors stay rich instead of going grey.
+2. **Contact shadows:** where one part sits over another (an arm over a body, leaves over soil), the pixel just below is one tone darker, so the parts read separately.
+3. A cool **moonlight rim** catches the right-hand edge of each shape.
+4. **Soft outlines:** the outline is a dark shade of the color it wraps; on the bottom and right (away from the light) it is nearly black.
+5. **Dithering** (a checkerboard between two tones) only where asked (`{fx:16}`), on big smooth surfaces like soil.
 
-## Buttons
-`zoomIn` and `zoomOut` are the magnifier icons on the zoom buttons: a glass lens (`ga-gl`) with a wooden handle and a plus or minus sign.
+Option flags on any call: `{fx:1}` exact color (no lighting), `{fx:2}` no outline around it (floating sparks and spores), `{fx:16}` dither this surface, `{bias}` makes a lit shape a little brighter or darker.
+
+## Animation
+- **Characters:** a 4-frame idle loop (breathing and swaying) plus an **attack pose** that shows while they strike (`.atk` on the fighter). The drawing function gets the frame number (0 to 3, or `'atk'`); `pose(f)` turns it into a bob, an arm sway and an attack flag.
+- **Back views:** each zombie also has `<id>_b`, drawn by the same function with `back = true` (no face, back of the head and clothes). In a fight your zombies stand at the bottom facing the town, so they use their back views; the townsfolk face you.
+- **Two-frame sprites:** ripe crops sway; the torch has 4 flame frames; the gargoyle's eyes, the mausoleum's door glow, the crow in the tree and the loot chest flicker.
+- The page shows exactly one frame at a time (`.f2` / `.f4` and `.pf0`…`.pf3` in `index.html`), with neighbors offset so a row doesn't move in lockstep. Everything else that moves does so **in steps** (about 12 frames a second) instead of gliding. With "reduce motion" on, the first frame just stays.
+
+## The flat 3/4 scenes
+The graveyard and the battlefield are flat pictures: nothing leans back, so every pixel stays square. Things lower on the screen are nearer and overlap what is behind them.
+- **Graveyard:** a grass texture (`tileGrass`); along the back, the dead oak and the mausoleum behind the iron fence (no gate). Each grave is a bed of tilled soil (`bed`, or `bedOpen` when it's empty) with its headstone standing at its head.
+- **Battlefield:** grass with a dirt road (`tilePath`) between the town's side (top) and yours (bottom), and the town's cottages along the top.
+- In code, any old "toward the camera" move (`translate3d` with a depth) is turned into a move up the screen automatically, so the fight moves still work.
+
+## Growing stages
+A grave shows the generic seedling (`sprout`) or disturbed dirt (`dirt`) until it is 45% grown (`GROW_STAGE`), then the seed's own stage (`<id>_g`), then the ripe crop or the risen zombie.
+
+| Seed | Growing stage |
+|---|---|
+| Ghost Carrot | bushy tops with the pale shoulder of the root showing |
+| Moon Corn | tall stalk with a young ear and a tassel |
+| Moonflower | twining vine on a stake, heart leaves and a furled white bud |
+| Grin Gourd | sprawling vine, big leaves and a small green gourd |
+| Ghost Pepper | bushy plant with white flowers and little green peppers |
+| Gloom Plum | leafy bush with a purple flower |
+| Venus Snaptrap | a rosette of small open traps |
+| Spook Cap | little purple "pins" poking up from threads of mycelium |
+| Corpse Lily | the giant mottled bud, still closed |
+| Shambler | a hand and the top of a head breaking the soil |
+| Dasher | a sneaker kicking up out of the grave |
+| Lugnut | a huge head bursting out, dirt flying |
+| Mossback | a mossy mound with two eyes peeking out |
+| Wrapster | a bandaged hand with a loose bandage |
+| Night Count | a coffin lid sliding open, red eyes inside |
+| Sporeling | orange mushroom caps sprouting, an eye in the dirt |
+
+## Fonts and buttons
+The page uses **Tiny5**, a free pixel font (SIL Open Font License, copy in `fonts/OFL.txt`), chosen because its 5 and S, and C and O, are easy to tell apart. Corners are square; buttons and panels have a light top-left edge and a dark bottom-right edge like old game windows.
 
 ## Adding or editing a drawing
-1. Open `art.js` and find the `ART` object. Each entry is `key: \`...svg shapes...\``.
-2. Add or edit shapes. Reuse helpers: `shadow()`, `shine()`, `eye()`, `dot()`, `blush()`, `bust()` (shoulders), `neck()`, `frond()` (feathery leaves).
-3. Run `npm run art` and open `previews/art-sheet.png` to check it at large size, and in the game at small size.
-4. If a new crop or zombie needs it, the art key must match the seed `id` in `game.js`.
-5. Bump the `?v=` version (see `CLAUDE.md`) and push.
+1. Open `art.js` and find the section (icons, graveyard, crops, characters).
+2. Copy a similar `def(…)` and change it. Keep the `id` the game already uses. Characters: `def(key, 48, draw, 4, 48, {atk:true})`.
+3. Draw the shadow first, then shapes from back to front, then exact-color details, then `g.finish()`.
+4. Run `npm run art` to see every drawing on `previews/art-sheet.png`, and `npm test`.
+5. Bump the version (`npm run bump`) so phones get the new art.
 
-## Editing in Inkscape (free)
-1. Run `npm run art`, open `previews/art-sheet.html` in a browser, right-click a drawing and copy it, or copy the SVG out of `art.js` into a file wrapped in
-   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">…</svg>` (include `ART_DEFS` gradients if colors look missing).
-2. Edit in Inkscape, then use **Edit → XML Editor** to copy the shapes back into `art.js`.
-3. Keep the 64 × 64 canvas and the outline and shading style above.
+## Performance
+Each sprite frame is turned into a tiny SVG image of crisp squares **once**, and every copy on screen shows that same image (`art(key)` returns an `<svg>` holding one `<image>` per frame). Putting every square straight into the page would make a full graveyard tens of thousands of elements. `artRects(key)` gives the plain squares, for tools that write files and for the page's repeating backgrounds (grass, beds, fence, road, moon).
 
 ## App icon
-`npm run icons` builds `previews/icon.svg` (zombie hand and tombstone under a crescent moon) and the PNG icons from the current art.
+The home-screen icon is the `appIcon` drawing (a night sky, the moon, a headstone and a hand rising from a grave). `npm run icons` rebuilds the icon files from it (needs `rsvg-convert`).

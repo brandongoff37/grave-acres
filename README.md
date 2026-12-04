@@ -10,13 +10,13 @@ An original game by Brandon. It's a web app you can install on Android and iPhon
 - **iPhone/iPad (Safari):** open the link → **Share** → **Add to Home Screen**
 - **Android (Chrome):** open the link → **⋮** → **Install app**
 
-Your farm is saved on each device. Use **⚙️ Menu → Copy save code** to move it to another phone.
+Your graveyard is saved on each device. Use **⚙️ Menu → Copy save code** to move it to another phone.
 
 ## Project layout
 ```
 index.html        page layout + styles
 game.js           game logic
-art.js            all game art (hand-drawn SVG)
+art.js            all game art (hi-bit pixel art, drawn by code)
 sw.js             offline support
 manifest.json     install info; icon-*.png app icons
 tools/            playtest, balance simulator, art preview, icon builder

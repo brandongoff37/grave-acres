@@ -101,17 +101,20 @@ const NAME_A=['Mol','Grav','Rot','Skul','Morb','Gris','Bon','Mur','Gul','Dread',
 const NAME_B=['do','elda','bert','ina','ox','ly','rick','ette','us','agh','wick','o','ella','by','gus','nik','ilda','ton'];
 const zName = () => NAME_A[Math.floor(Math.random()*NAME_A.length)]+NAME_B[Math.floor(Math.random()*NAME_B.length)];
 const STAR_MAX=3, STAR_BOOST=.05;   // veteran stars: earned by surviving a won fight, +5% attack and health each
-function fresh(){return {coins:50,bones:0,level:1,xp:0,plots:Array.from({length:20},(_,i)=>i<8?{}:null),horde:[],beaten:{},zid:1,goal:0,sound:true,musicVol:.6,sfxVol:.8,fast:false,
+function fresh(){return {coins:50,bones:0,level:1,xp:0,plots:Array.from({length:20},(_,i)=>i<8?{}:null),horde:[],beaten:{},zid:1,goal:0,sound:true,musicVol:.6,sfxVol:.8,fast:false,speed:1,skipFights:false,
   bags:{},compost:0,up:{},streak:0,streakDay:'',claimedDay:'',quests:null,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0,blooms:0,spread:0}}}
 let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.plots))S=fresh();
 (function migrate(){
+  const hadSpeed=[1,2,4].includes(S.speed);   // checked before the defaults below fill it in
   const f=fresh();
   for(const k of Object.keys(f)) if(S[k]===undefined) S[k]=f[k];
   for(const k of Object.keys(f.stats)) if(S.stats[k]===undefined) S.stats[k]=0;
   while(S.plots.length<20)S.plots.push(null);
   S.plots=S.plots.map(p=>p&&p.seed&&!SEEDS.some(s=>s.id===p.seed)?{}:p);
-  S.plots.forEach(p=>{if(!p)return;if(p.seed!=='pump')delete p.sis;if(p.seed==='trap')delete p.f});   // trait flags only where they belong
+  S.plots.forEach(p=>{if(!p)return;if(p.seed!=='pump')delete p.sis;if(p.seed==='trap')delete p.f});
+  if(!hadSpeed)S.speed=S.fast?2:1;   // fight speed (v27): ×1, ×2 or ×4; older saves only had fast on/off
+  S.skipFights=S.skipFights===true;   // trait flags only where they belong
   S.horde=(S.horde||[]).filter(z=>SEEDS.some(s=>s.id===z.s));
   // Names go on screen, so only plain letters are kept (a damaged or doctored save code gets a fresh name)
   S.horde.forEach(z=>{if(typeof z.n!=='string'||!/^[A-Za-z' -]{1,20}$/.test(z.n))z.n=zName();z.v=Math.min(STAR_MAX,Math.max(0,Math.floor(+z.v||0)))});   // older zombies get their names now
@@ -126,7 +129,7 @@ if(!S||!Array.isArray(S.plots))S=fresh();
 })();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 // A brand-new farm that keeps the player's settings (sound, volumes, fast fights)
-function freshKeepingSettings(){const f=fresh();for(const k of ['sound','musicVol','sfxVol','fast'])if(S&&k in S)f[k]=S[k];return f}
+function freshKeepingSettings(){const f=fresh();for(const k of ['sound','musicVol','sfxVol','fast','speed','skipFights'])if(S&&k in S)f[k]=S[k];return f}
 // A save code is the whole save, packed into text that can be copied and pasted (see "Move your farm")
 const saveCodeText = () => 'GA1:'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
 // Copy a save code, and show it in a box in case the copy is blocked
@@ -250,6 +253,18 @@ const clock = s => {s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+Strin
 // --- 3D effects. Each one is skipped if the phone asks for reduced motion or can't animate this way.
 // The sideways layout: phones on their side, and computers or tablets with a wide window (matches the CSS in index.html)
 const SIDEWAYS='(orientation:landscape) and (max-height:600px), (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4)';
+// Pixel animation: every animation the game plays from code moves in visible steps, about PIXEL_FPS frames a second,
+// instead of gliding smoothly (the CSS ones get the same treatment in index.html)
+const PIXEL_FPS=12;
+(()=>{const animate=Element.prototype.animate;
+  Element.prototype.animate=function(frames,opts){
+    const o=typeof opts==='number'?{duration:opts}:Object.assign({},opts||{});
+    if(typeof o.duration==='number'&&o.duration>0)o.easing='steps('+Math.max(2,Math.round(o.duration*PIXEL_FPS/1000))+',jump-end)';
+    if(Array.isArray(frames))frames=frames.map(k=>{if(!k)return k;const c=Object.assign({},k);delete c.easing;
+      // The scenes are flat 3/4 pictures (v27), so a move toward the camera or up off the ground (the third number of translate3d) becomes a move up the screen
+      if(typeof c.transform==='string')c.transform=c.transform.replace(/translate3d\(\s*(-?[\d.]+)(?:px)?\s*,\s*(-?[\d.]+)(?:px)?\s*,\s*(-?[\d.]+)(?:px)?\s*\)/g,(m,x,y,z)=>'translate('+(+x)+'px,'+(+y-.55*z).toFixed(1)+'px)');
+      return c});
+    return animate.call(this,frames,o)}})();
 const motionOK = () => !!document.body.animate && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 function bump(el){if(!el)return;el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}
 // A picture leaps off the spot toward the player, spins, and flies to a target (coins to the purse, zombies to the Horde tab)
@@ -276,7 +291,9 @@ function popArt(key,from){
   el.animate([{transform:'perspective(480px) translate3d(0,0,0) rotateY(0deg)',opacity:1},{transform:'perspective(480px) translate3d(0,-64px,170px) rotateY(200deg)',opacity:0}],{duration:520,easing:'cubic-bezier(.2,.7,.4,1)',fill:'both'}).onfinish=()=>el.remove();
 }
 function coinsFrom(el,n){for(let i=0;i<n;i++)flyArt('coin',el,$('coins').parentNode,{size:24,delay:i*70,dx:(i-(n-1)/2)*26,end:.7,done:i===n-1?()=>bump($('coins').parentNode):null})}
-let lvlT; function levelCard(lines){const el=$('lvlUp');el.innerHTML='<div class="card"><div class="st">'+art('star')+'</div><div><b>Level '+S.level+'!</b>'+lines.join('<br>')+'</div></div>';clearTimeout(lvlT);lvlT=setTimeout(()=>{el.innerHTML=''},3300)}
+// The level-up card stays up for LVL_SHOW thousandths of a second, long enough to read what unlocked; tapping it closes it sooner
+const LVL_SHOW=8000;
+let lvlT; function levelCard(lines){const el=$('lvlUp');el.style.setProperty('--lvlT',LVL_SHOW/1000+'s');el.innerHTML='<div class="card" role="status"><div class="st">'+art('star')+'</div><div><b>Level '+S.level+'!</b>'+lines.join('<br>')+'<span class="tap">Tap to close</span></div></div>';clearTimeout(lvlT);lvlT=setTimeout(()=>{el.innerHTML=''},LVL_SHOW+100);el.firstChild.onclick=()=>{clearTimeout(lvlT);el.innerHTML=''}}
 let sheetLock=false,sheetAt=0;
 const TAP_GUARD=500;   // a pop-up ignores taps for this many thousandths of a second after it opens, so a fast double-tap can't press a button that just appeared under the finger
 function openSheet(html,lock=false){$('sheetBody').innerHTML=html;if(!$('sheet').classList.contains('show'))sheetAt=performance.now();$('sheet').classList.add('show');sheetLock=lock}
@@ -337,8 +354,11 @@ function regrow(p,change){const done=elapsed(p);change();p.t=Date.now()-done/rat
 const nextLockedIndex = () => S.plots.findIndex(p=>p===null);
 
 // The fence picture is handed to the CSS as a background (the back fence and the title screen use it)
-document.documentElement.style.setProperty('--fence','url("data:image/svg+xml,'+encodeURIComponent(art('fence').replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
+// the pixel ground and dirt textures repeat across the graveyard and the graves
+for(const [v,k] of [['--grass','tileGrass'],['--bedImg','bed'],['--bedOpenImg','bedOpen'],['--moonImg','moon'],['--path','tilePath']])document.documentElement.style.setProperty(v,'url("data:image/svg+xml,'+encodeURIComponent(artRects(k).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
+document.documentElement.style.setProperty('--fence','url("data:image/svg+xml,'+encodeURIComponent(artRects('fence').replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
 // Which headstone each grave keeps: carved stone, weathered wood, and three gargoyles. No crosses.
+const GROW_STAGE=.45;
 const HEADSTONES=['stone0','wood2','stone2','garg0','wood0','stone0','wood2','stone2','stone2','wood0','garg1','stone0','wood0','stone2','stone0','wood2','stone0','garg0','wood2','stone2'];
 function headstone(i){
   const k=HEADSTONES[i%HEADSTONES.length],a=art(k),wood=k.startsWith('wood');
@@ -365,7 +385,8 @@ function renderField(){
           const warn=s.type==='crop'&&witherLeft(p)<keepFor(p)*.25;
           cls='plot '+(warn?'warn':'ready');key=cls+s.id;html=hs+'<div class="art">'+art(s.id)+'</div>';label=s.name+' ready to harvest'+(warn?', about to wither':'');}
         else{
-          const pr=progress(p);const stage=s.type==='zom'?(pr<.5?'dirt':'hand'):(pr<.5?'sprout':'sprout2');
+          // growing: a plain seedling (crops) or disturbed dirt (zombies) at first, then from GROW_STAGE each seed's own in-between picture
+          const pr=progress(p);const stage=pr<GROW_STAGE?(s.type==='zom'?'dirt':'sprout'):s.id+'_g';
           const fd=feed(p.f);key='g-'+s.id+'-'+stage+'-'+(p.w?1:0)+(fd?fd.id:'');grow=[pr,clock(remaining(p))];
           if(d.dataset.k==='empty')cls='plot fresh';   // just planted: the headstone thumps down
           html=hs+'<div class="art">'+art(stage)+'</div><span class="wet'+(p.w?'':' dry')+'">'+art('drop')+'</span>'+(fd?'<span class="feed">'+art(fd.id)+'</span>':'')+'<span class="tm"></span><div class="bar"><div style="width:'+(pr*100)+'%"></div></div>';
@@ -868,8 +889,10 @@ function toggleSquad(ti,id){
 
 // Each fighter is a small upright picture standing on the tilted battlefield, with a health bar over its head.
 // The picture itself (the svg) is what moves like a body: it sways while idle, squashes, stretches, leans and spins.
-function unitHTML(u,i,side){return '<div class="u'+(side==='f'?' foe':'')+(u.mut?' mut':'')+'" id="'+side+i+'" data-k="'+u.k+'" style="--idel:-'+(Math.random()*1.4).toFixed(2)+'s"><div class="b"><div class="hp"><div></div></div><div class="a">'+art(u.k)+'</div></div><div class="fx"></div></div>'}
-const stepTime = () => S.fast?260:560;
+function unitHTML(u,i,side){return '<div class="u'+(side==='f'?' foe':'')+(u.mut?' mut':'')+'" id="'+side+i+'" data-k="'+u.k+'" style="--idel:-'+(Math.random()*1.4).toFixed(2)+'s"><div class="b"><div class="hp"><div></div></div><div class="a">'+art(side==='m'&&ART_KEYS.includes(u.k+'_b')?u.k+'_b':u.k)+'</div></div><div class="fx"></div></div>'}
+// Time for each step of a fight, in thousandths of a second. ×1 is deliberately slow so every move can be followed; ×2 and ×4 speed it up.
+const FIGHT_STEP=900, SPEEDS=[1,2,4];
+const stepTime = () => Math.round(FIGHT_STEP/(S.speed||1));
 let battleSkip=null;
 // How each fighter attacks: how it gets there (move) and what the hit looks like (fx)
 const MOVES = {
@@ -880,13 +903,13 @@ const MOVES = {
 function playBattle(title,mine,foes,result,onDone,atHome){
   fighting=true;battleOpen=true;$('battleDone').textContent=atHome?'Back to the graveyard':'Back to the towns';
   $('raidPick').style.display='none';$('battle').style.display='';$('battleDone').style.display='none';$('skipBtn').style.display='';$('speedBtn').style.display='';
-  $('speedBtn').textContent='Speed ×'+(S.fast?2:1);
+  $('speedBtn').textContent='Speed ×'+S.speed;
   $('vsTxt').textContent=title;$('log').innerHTML='';$('result').className='';$('result').innerHTML='';$('mine').innerHTML='';$('foes').innerHTML='';
   const stage=$('stage');let fxl=stage.querySelector('.fxl');if(!fxl){fxl=document.createElement('div');fxl.className='fxl';stage.appendChild(fxl)}fxl.innerHTML='';
   const anim=motionOK(),LEAN=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lean'))||50;
   // Raids are fought at the edge of town; torch mobs are fought at your own graveyard gate
   $('skyline').className='skyline'+(atHome?' yard':'');
-  $('skyline').innerHTML=(atHome?['garg0','stone0','gate','stone2','wood0']:['house','house','house','house','house']).map(k=>'<span>'+art(k)+'</span>').join('');
+  $('skyline').innerHTML=(atHome?['garg0','stone0','mausoleum','stone2','wood0']:['house','house','house','house','house']).map(k=>'<span>'+art(k)+'</span>').join('');
   const els={m:[],f:[]},shown={m:[],f:[]},list=side=>side==='m'?mine:foes;
   const body=el=>el.querySelector('.a svg')||el.querySelector('.a');
   const A_=(el,frames,opt)=>anim&&el?el.animate(frames,opt):null;
@@ -954,6 +977,7 @@ function playBattle(title,mine,foes,result,onDone,atHome){
   const hitAt=.48;
   function attack(A,T,u,dur){
     if(!anim)return;const m=MOVES[u.k]||{move:'run'};
+    setTimeout(()=>{if(!over)A.classList.add('atk')},dur*.22);setTimeout(()=>A.classList.remove('atk'),dur*.72);   // the sprite switches to its attack pose for the blow
     const dx=(T.offsetLeft-A.offsetLeft)*.72,dy=(T.offsetTop-A.offsetTop)*.72,dir=Math.sign(dx)||(A.classList.contains('foe')?1:-1),lean=dir*12;
     const tr=(f,z)=>'translate3d('+dx*f+'px,'+dy*f+'px,'+z+'px)';
     const legs={
@@ -1056,6 +1080,7 @@ function playBattle(title,mine,foes,result,onDone,atHome){
     }
   }
   battleSkip=finish;
+  if(S.skipFights){timer=setTimeout(finish,60);return}   // the player chose to skip every fight (gear menu): straight to the result
   timer=setTimeout(step,anim?1500:80);   // time for the armies to march in and the fight to be called
 }
 // ---- Loot chest: every raid victory drops one. The prize is added at once; tapping the chest just reveals it. ----
@@ -1103,7 +1128,7 @@ function raid(ti){
   });
 }
 $('skipBtn').onclick=()=>{battleSkip&&battleSkip()};
-$('speedBtn').onclick=e=>{S.fast=!S.fast;save();e.currentTarget.textContent='Speed ×'+(S.fast?2:1)};
+$('speedBtn').onclick=e=>{S.speed=SPEEDS[(SPEEDS.indexOf(S.speed)+1)%SPEEDS.length];S.fast=S.speed>1;save();e.currentTarget.textContent='Speed ×'+S.speed};   // ×1 → ×2 → ×4 → ×1
 function closeBattle(){battleOpen=false;const go=afterBattle;afterBattle=null;return go}
 $('battleDone').onclick=()=>{const go=closeBattle();if(go){view=go;setView()}refresh()};
 
@@ -1121,7 +1146,7 @@ function mobRow(){
   if(!mobUnlocked())return '';
   if(!S.nextMob)scheduleMob();
   const left=(S.nextMob-Date.now())/1000;
-  return '<div class="row" style="background:#4a1f2466"><div class="em">'+art('torch')+'</div><div class="info"><b>Torch mob</b>The towns you raid will send angry mobs to your farm. Your strongest '+squadCap()+' zombies defend. Lose, and the mob tramples crops and steals coins.<br>Next mob in about <b style="color:var(--ink)">'+fmt(left)+'</b></div></div>';
+  return '<div class="row" style="background:#4a1f2466"><div class="em">'+art('torch')+'</div><div class="info"><b>Torch mob</b>The towns you raid will send angry mobs to your graveyard. Your strongest '+squadCap()+' zombies defend. Lose, and the mob tramples crops and steals coins.<br>Next mob in about <b style="color:var(--ink)">'+fmt(left)+'</b></div></div>';
 }
 function mobTick(){
   if(!mobUnlocked()){$('mobBanner').style.display='none';$('nbRaid').hidden=true;return}
@@ -1180,20 +1205,23 @@ $('menuBtn').onclick=()=>{
   openSheet('<h3>'+mi('gear')+'Menu</h3>'+
     '<div class="stats"><div><b>'+st.harvests+'</b>crops harvested</div><div><b>'+st.raised+'</b>zombies raised</div><div><b>'+st.wins+' / '+st.raids+'</b>raids won</div><div><b>'+st.mobWins+' / '+(st.mobWins+st.mobLosses)+'</b>mobs repelled</div></div>'+
     '<h4>Sound</h4>'+soundUI()+
-    '<h4>Move your farm to another device</h4><p style="margin:4px 0">Copy your save code, then paste it into the game on your other phone.</p>'+
+    '<h4>Move your graveyard to another device</h4><p style="margin:4px 0">Copy your save code, then paste it into the game on your other phone.</p>'+
     '<div class="toolbar" style="margin-top:4px"><button id="exportBtn">Copy save code</button><button id="importBtn">Load a save code</button></div><div id="saveArea"></div>'+
+    '<h4>Fights</h4><button style="width:100%" id="skipFightsBtn"></button>'+
     '<h4>Help</h4><div class="toolbar" style="margin-top:4px"><button id="howBtn">How to play</button><button id="tourBtn">Walkthrough</button></div>'+
     '<h4>Install on your phone</h4><p><b style="color:var(--ink)">iPhone:</b> open in Safari → Share → Add to Home Screen.<br><b style="color:var(--ink)">Android:</b> open in Chrome → ⋮ menu → Install app.</p>'+
     '<button style="width:100%;margin-bottom:8px" id="titleBtn">Back to the title screen</button>'+
-    '<button class="danger" style="width:100%" id="resetBtn">Start a new farm</button>'+
+    '<button class="danger" style="width:100%" id="resetBtn">Start a new graveyard</button>'+
     '<button style="width:100%;margin-top:8px" onclick="closeSheet()">Close</button>');
   bindSound($('sheetBody'));
   $('titleBtn').onclick=()=>{closeSheet();showTitle()};
   $('howBtn').onclick=()=>{openSheet('<h3>'+mi('hand')+'How to play</h3>'+howtoHTML()+'<div class="toolbar"><button onclick="startTour()">Show me the walkthrough</button><button class="gold" onclick="closeSheet()">Got it</button></div>');const sb=$('sheetBody');sb.scrollTo({top:0,behavior:'instant'});requestAnimationFrame(()=>sb.scrollTo({top:0,behavior:'instant'}))};   // start the guide at the top, not where the menu was scrolled to
   $('tourBtn').onclick=startTour;
+  const sfLabel=()=>{$('skipFightsBtn').textContent=S.skipFights?'Fights: skip to the result (tap to watch them)':'Fights: watch them (tap to always skip)'};sfLabel();
+  $('skipFightsBtn').onclick=()=>{S.skipFights=!S.skipFights;save();sfLabel()};
   $('exportBtn').onclick=()=>copySaveCode($('saveArea'));
   $('importBtn').onclick=()=>{
-    $('saveArea').innerHTML='<textarea id="loadCode" placeholder="Paste your save code here"></textarea><button class="gold" style="width:100%;margin-top:6px" id="loadGo">Load this farm (replaces this one)</button>';
+    $('saveArea').innerHTML='<textarea id="loadCode" placeholder="Paste your save code here"></textarea><button class="gold" style="width:100%;margin-top:6px" id="loadGo">Load this graveyard (replaces this one)</button>';
     $('loadGo').onclick=()=>{
       try{const raw=$('loadCode').value.trim();if(!raw.startsWith('GA1:'))throw 0;
         const d=JSON.parse(decodeURIComponent(escape(atob(raw.slice(4)))));if(!d||!Array.isArray(d.plots)||typeof d.coins!=='number')throw 0;
@@ -1240,7 +1268,7 @@ function howtoHTML(){
     zoms.map(s=>'<li><b>'+s.name+'</b> (level '+s.lvl+') · <i>'+s.abName+':</i> '+s.abTxt+'</li>').join('')+'</ul>')+
   sec('swords','Raiding towns',
     '<p>In the Raid tab, choose a town, pick a squad (up to 3 + half your level: '+squadCap()+' right now) and check the odds: <b>Easy</b>, <b>Fair</b>, <b>Risky</b> or <b>Deadly</b>. Win for coins, bones, XP and a loot chest.</p>'+
-    '<p>Zombies who fall in a raid are lost, though 1 in '+Math.round(1/CRAWL_HOME)+' crawls home. Overrunning a town unlocks the next one. Beaten towns rebuild a little stronger each time and pay a bit less. During a fight you can speed it up or skip to the result.</p>')+
+    '<p>Zombies who fall in a raid are lost, though 1 in '+Math.round(1/CRAWL_HOME)+' crawls home. Overrunning a town unlocks the next one. Beaten towns rebuild a little stronger each time and pay a bit less. During a fight, tap Speed for ×2 or ×4, or skip straight to the result. To skip every fight, change <b>Fights</b> in the gear menu.</p>')+
   sec('torch','Torch mobs',
     '<p>Once you overrun your first town, angry townsfolk come for your graveyard every 7 to 12 minutes, even while the game is closed. A warning shows when one is on the way. Your strongest zombies defend automatically.</p>'+
     '<p><b>Win:</b> coins, bones and XP. <b>Lose:</b> they trample 2 graves and steal 15% of your coins. Ghost Peppers are too hot to trample, and a big, healthy horde is the best defense.</p>')+
@@ -1251,7 +1279,7 @@ function howtoHTML(){
     '<p>Harvests, raised zombies, raids and beaten mobs all give XP, which fills the bar under the top row. Each level gives bonus coins, a bigger horde and squad, and unlocks new seeds, towns and feeds.</p>'+
     '<p>The <b>goal</b> on the Harvest screen is your next step, and each one pays a reward. Follow them and you will learn the game as you go.</p>')+
   sec('gear','Saving and playing anywhere',
-    '<p>The game saves by itself on this device. To move your farm to another phone or computer, open the gear menu, tap <b>Copy save code</b>, then paste it into <b>Load a save code</b> on the other device.</p>'+
+    '<p>The game saves by itself on this device. To move your graveyard to another phone or computer, open the gear menu, tap <b>Copy save code</b>, then paste it into <b>Load a save code</b> on the other device.</p>'+
     '<p>Install it like an app: on iPhone, open it in Safari → Share → Add to Home Screen; on Android, Chrome → ⋮ → Install app. Once installed it works offline.</p>')+
   '</div>';
 }
@@ -1268,7 +1296,7 @@ const TOUR=[
   {v:'horde', el:()=>document.querySelector('nav button[data-v=horde]'), t:'Your horde', x:'Every zombie you raise lives here, with a name and a special ability. Mutants are extra strong, and survivors earn stars. Release extras for coins.'},
   {v:'raid', el:()=>document.querySelector('nav button[data-v=raid]'), t:'Raid towns', x:'Pick a squad and attack a town for coins, bones, XP and a loot chest. Check the odds first: fallen zombies are usually lost. After your first win, towns send <b>torch mobs</b> back at your graveyard, so keep a strong horde at home.'},
   {v:'market', el:()=>document.querySelector('nav button[data-v=market]'), t:'The Market', x:'Buy soil feeds and crop upgrades here. Come back every day for a streak reward and three daily jobs.'},
-  {v:'farm', el:()=>$('menuBtn'), t:'Menu', x:'Sound, your save code (to move your farm to another device), the full <b>How to play</b> guide, and this walkthrough again.'},
+  {v:'farm', el:()=>$('menuBtn'), t:'Menu', x:'Sound, your save code (to move your graveyard to another device), the full <b>How to play</b> guide, and this walkthrough again.'},
   {v:'farm', el:null, t:"You're all set!", x:'Start by planting a seed in an open grave. Have fun, and keep those crops from withering!'},
 ];
 let tourI=-1,tourQueued=false;
@@ -1294,7 +1322,7 @@ function tourShow(){
   $('tourTitle').textContent=st.t;$('tourText').innerHTML=st.x;
   $('tourBack').hidden=tourI===0;
   $('tourSkip').hidden=tourI===TOUR.length-1;
-  $('tourNext').textContent=tourI===TOUR.length-1?'Start farming':'Next';
+  $('tourNext').textContent=tourI===TOUR.length-1?'Start harvesting':'Next';
   requestAnimationFrame(()=>{tourPlace(els);$('tourNext').focus({preventScroll:true})});
 }
 // Puts the spotlight around the step's element(s) and the message box where it fits best: below, above, right, then left
@@ -1359,10 +1387,10 @@ function titlePanel(kind){
 // New game: the title screen asks first, says exactly what will be lost, and offers a backup save code
 function newGameHTML(){
   const z=S.horde.length;
-  return '<div class="newg"><p><b>Start a new game?</b> This erases your farm for good: level '+S.level+', '+fmtN(S.coins)+' coins, '+fmtN(S.bones)+' bone'+(S.bones===1?'':'s')+', '+z+' zombie'+(z===1?'':'s')+', and every upgrade, bag and streak day. Your sound settings stay.</p>'+
+  return '<div class="newg"><p><b>Start a new game?</b> This erases your graveyard for good: level '+S.level+', '+fmtN(S.coins)+' coins, '+fmtN(S.bones)+' bone'+(S.bones===1?'':'s')+', '+z+' zombie'+(z===1?'':'s')+', and every upgrade, bag and streak day. Your sound settings stay.</p>'+
     '<p>Want a backup? Copy your save code first. You can load it again any time from the gear menu.</p>'+
     '<button id="tCopy" style="width:100%">Copy save code first</button><div id="tCode"></div>'+
-    '<div class="toolbar"><button id="tKeep">Keep my farm</button><button class="danger" id="tErase">Erase and start over</button></div></div>';
+    '<div class="toolbar"><button id="tKeep">Keep my graveyard</button><button class="danger" id="tErase">Erase and start over</button></div></div>';
 }
 function bindNewGame(el){
   $('tCopy').onclick=()=>copySaveCode($('tCode'));
@@ -1371,7 +1399,7 @@ function bindNewGame(el){
     const f=freshKeepingSettings();
     // If the browser won't let the game save (some private-browsing modes), say so instead of pretending the farm was erased
     try{localStorage.setItem(KEY,JSON.stringify(f))}catch(e){toast("Your browser isn't letting the game save right now, so nothing was erased.");return}
-    location.reload();   // reloading starts the new farm with nothing left over from the old one
+    location.reload();   // reloading starts the new graveyard with nothing left over from the old one
   };
 }
 $('tNew').onclick=()=>titlePanel('new');

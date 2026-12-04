@@ -127,20 +127,26 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 - A separate `@media` block below it sizes things up for big screens: a wider tab rail and side column, deeper graves (`--pa` 1.38, `--wa` 1.6) so the yard fills the height, perspective in `vh` so the yard looks the same as on a phone, bigger fighters and battlefield, and `#app` capped at 1880 px wide. Squarer screens (up to 8:5, e.g. iPad) get deeper graves still (`--pa` 1.05). Tall monitors (900 px+) draw the title screen and fighters bigger again.
 - Mouse: rolling the wheel over the graveyard zooms in and out at the pointer (×1.25 a notch) in the sideways layout only, where nothing scrolls; `mouseWheel()` tells a mouse wheel (whole, big steps) from a trackpad (small, smooth steps), so trackpads keep two-finger scroll and pinch. Drag pans once zoomed. The farm help text has `.touch-only` and `.mouse-only` wording, picked by `(hover:hover) and (pointer:fine)`.
 
-## How it looks and moves (3D)
-- The 3D is done with CSS only (no 3D library): the farm and the battlefield are flat boards leaned back with `rotateX`, and every picture standing on them is turned back by the same angle so it faces the player.
-- Two numbers in `index.html` control the lean: `--tilt` (farm, 38° upright and 56° sideways) and `--lean` (battlefield, 50°).
-- Farm plots are only rebuilt when their contents change, so their animations keep running; the progress bar and countdown are updated in place.
-- Battle playback reads the same step list the engine has always produced. The picture side (leaps, knock-backs, numbers, falling over) lives in `playBattle()` in `game.js` and never changes who wins.
-- Battle speed: 520 ms per step at ×1, 250 ms at ×2 (`S.fast`, saved).
+## How it looks and moves (v27: hi-bit, top-down 3/4)
+- Every picture is hi-bit pixel art in a top-down 3/4 view, drawn by code in `art.js` (see `docs/ART-GUIDE.md`). Characters are full body, with a 4-frame idle loop and an attack pose; zombies also have a back view.
+- The graveyard and the battlefield are **flat 3/4 scenes**: the angle is drawn into the art (tops and fronts of things), nothing leans back, and things lower on the screen overlap what is behind them. The old lean numbers (`--tilt`, `--turn`, `--lean`) are pinned to 0. Any animation that moved something "toward the camera" (`translate3d` with a depth) is converted to a move up the screen by the stepped-motion wrapper in `game.js`.
+- Motion is **pixel animation**: everything moves in visible steps, about `PIXEL_FPS` (12) frames a second, instead of gliding. Sprite frames flip like a flipbook, exactly one at a time.
+- Plots are only rebuilt when their contents change, so their animations keep running; the progress bar and countdown are updated in place.
+- Battle playback reads the same step list the engine has always produced. The picture side lives in `playBattle()` and never changes who wins. A fighter shows its attack pose (`.atk`) while it strikes.
+- **Fight speed:** 900 ms per step at ×1 (`FIGHT_STEP`, slow enough to follow every move), 450 ms at ×2, 225 ms at ×4 (`S.speed`, saved; the Speed button cycles ×1 → ×2 → ×4). **Skip to result** skips one fight; the gear menu's **Fights** setting (`S.skipFights`) skips every fight. Older saves with fast fights on become ×2.
+- The **level-up card** stays up 8 seconds (`LVL_SHOW`) so there is time to read what unlocked; tapping it closes it.
+- Player-facing text says **graveyard** (the place) or **harvest** (the activity), never "farm". Internal names (`view = 'farm'`, `#v-farm`) are unchanged so nothing breaks.
 - Everything animated respects the phone's "reduce motion" setting.
 
-### The graveyard (farm screen)
-- `#yard` is the leaning ground. Inside it: `.gy-back` (fence, gate, tree standing along the back; the only border, kept so the far edge shows depth), `#field` (the 20 plots), `.fog` and two `.wisp` lights. The side fences, front wall and corner pillars were removed in v19.
-- The fog band slides with a `transform` on `.fog>i` (cheap) rather than by moving its background (which repaints every frame). Keep moving effects to `transform` and `opacity`.
+### The graveyard
+- `#yard` is flat ground (`tileGrass`). Along the back, `.gy-back` holds the dead oak (`.gy-tree`) and the mausoleum (`.gy-maus`) behind the iron fence (`.gy-back::after`); there is no gate. The full moon (`.gy-moon`) hangs at the right under a real full moon.
+- `#field` holds the 20 plots. Each open plot is a grave bed (`bed` sprite, or `bedOpen` when empty) with its headstone (`.hs`) standing at its head, and the crop or zombie (`.art`) in the bed. Beds are 48×30, so plots are that shape everywhere (pixels stay square).
+- A grave shows a seedling or disturbed dirt until 45% grown (`GROW_STAGE`), then the seed's own growing stage (`<id>_g`), then the ripe crop or risen zombie.
+- Sideways phones are short, so there the back strip and the gaps between rows are tighter; `--wa` (the yard's width ÷ height) keeps the whole yard on screen.
+- The fog band slides with a `transform` on `.fog>i` (cheap) rather than by moving its background. Keep moving effects to `transform` and `opacity`.
 
 ### Zoom
-- `#fieldWrap` (layout, gestures) holds `#zoom` (the camera: it carries `perspective` and the padding) which holds `#yard`. Zooming sets CSS `zoom` on `#zoom`, so it is re-drawn at the larger size: sharp, and the 3D look is identical. `zWindow(true)` turns `#fieldWrap` into a clipped window (the space above the yard where the fence and tree stand is folded into it) and the view is moved with `scrollLeft` / `scrollTop`.
+- `#fieldWrap` (layout, gestures) holds `#zoom` (it carries the padding) which holds `#yard`. Zooming sets CSS `zoom` on `#zoom`, so it is re-drawn at the larger size: sharp, and the 3D look is identical. `zWindow(true)` turns `#fieldWrap` into a clipped window (the space above the yard where the fence and tree stand is folded into it) and the view is moved with `scrollLeft` / `scrollTop`.
 - Pinch: while the fingers move, `#zoom` is only stretched with `transform: scale()` (fast); `zCommit()` swaps that for a sharp CSS zoom at the same size and lines it up again on the nearest grave. A drag or pinch never counts as a tap (`zNoClick`). Range 1× to 3× (`ZMAX`); the buttons step by 1.6×. Turning the phone resets to 1×.
 - Upright, `#fieldWrap` lets the page scroll (`touch-action: pan-y`) until zoomed; sideways and while zoomed it takes every touch (`touch-action: none`).
 - Each open plot is a grave: `.plot` (the dirt bed) with a `.hs` headstone standing at its head. The headstone design is picked from the plot's position, so it never changes.

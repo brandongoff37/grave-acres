@@ -240,6 +240,46 @@ const { launch, GAME, OUT } = require('./browser');
     }
     await tp.close();
   }
+  // v27: pixel art, unique growing stages, mausoleum instead of the gate, wording, level-up card, fight speed
+  { const vp = await (await b.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
+    vp.on('pageerror', e => errs.push(e.message));
+    await vp.goto(GAME); await vp.waitForTimeout(300); await vp.click('#playBtn'); await vp.waitForTimeout(900); await vp.evaluate(() => closeSheet());
+    ok(await vp.evaluate(() => ART_KEYS.length >= 80 && SEEDS.every(s => ART_KEYS.includes(s.id) && ART_KEYS.includes(s.id + '_g')) && !ART_KEYS.includes('gate') && art('shamb').match(/<image/g).length === 5 && /class="pfa"/.test(art('farmer')) && SEEDS.filter(x => x.type === 'zom').every(x => ART_KEYS.includes(x.id + '_b'))),
+      'hi-bit art: every seed has its own picture and growing stage; characters have a 4-frame idle loop and an attack pose; zombies have a back view for fights');
+    ok(await vp.evaluate(() => { S.level = 10; const ids = SEEDS.map(s => s.id); S.plots = Array.from({ length: 20 }, (q, i) => i < ids.length ? { seed: ids[i], t: Date.now() - seed(ids[i]).time * 600 } : {}); refresh();
+      const f = document.getElementById('field').children; return ids.every((id, i) => f[i].querySelector('.art image') && f[i].querySelector('.art image').getAttribute('href') === document.createRange().createContextualFragment(art(id + '_g')).querySelector('image').getAttribute('href')); }),
+      'each crop and zombie shows its own growing stage once it is 45% grown');
+    ok(await vp.evaluate(() => getComputedStyle(document.getElementById('yard')).transform === 'none' && getComputedStyle(document.querySelector('.ground') || document.body).transform === 'none'), 'the graveyard and battlefield are flat 3/4 scenes (no leaning boards)');
+    // every 4-frame sprite shows exactly one frame at any moment
+    { const counts = new Set(); for (let i = 0; i < 12; i++) { counts.add(await vp.evaluate(() => { const svg = document.querySelector('nav [data-art=shamb] svg'); return [...svg.querySelectorAll('image')].filter(im => getComputedStyle(im).visibility === 'visible').length; })); await vp.waitForTimeout(90); }
+      ok(counts.size === 1 && counts.has(1), 'animated sprites show exactly one frame at a time (' + [...counts] + ')'); }
+    // in a fight your zombies face the town (back view), and a striking fighter shows its attack pose
+    await vp.evaluate(() => { S.horde = [{ id: 1, s: 'shamb', n: 'Shamby' }]; S.zid = 2; squadSel = [1]; S.skipFights = false; view = 'raid'; setView(); refresh(); raid(0); });
+    await vp.waitForTimeout(300);
+    const backs = await vp.evaluate(() => { const m = document.querySelector('#m0 .a image'), f = document.querySelector('#f0 .a image'); const href = k => document.createRange().createContextualFragment(art(k)).querySelector('image').getAttribute('href'); return m.getAttribute('href') === href('shamb_b') && f.getAttribute('href') === href(document.getElementById('f0').dataset.k); });
+    let sawAtk = false; for (let i = 0; i < 60 && !sawAtk; i++) { sawAtk = await vp.evaluate(() => [...document.querySelectorAll('.u.atk')].some(u => getComputedStyle(u.querySelector('.pfa')).visibility === 'visible')); await vp.waitForTimeout(100); }
+    ok(backs && sawAtk, 'fights: zombies show their backs to the camera, and a fighter switches to its attack pose to strike');
+    await vp.evaluate(() => { if (battleSkip) battleSkip(); }); await vp.waitForTimeout(500); await vp.evaluate(() => { const d = document.getElementById('battleDone'); if (d) d.click(); closeSheet(); view = 'farm'; setView(); refresh(); });
+    ok(await vp.evaluate(() => !document.querySelector('.gy-gate') && !!document.querySelector('.gy-maus image') && !!document.querySelector('.gy-tree image')), 'the graveyard has a mausoleum by the tree and no gate');
+    ok(await vp.evaluate(() => document.getElementsByTagName('*').length < 3000), 'pixel sprites stay light (each picture is one cached image, not hundreds of squares)');
+    // no "farm" in anything the player reads (townsfolk names like Farmer are fine)
+    const words = await vp.evaluate(() => { const out = []; const scan = t => { const m = t.match(/\bfarm(s|ing|ed)?\b/gi); if (m) out.push(...m) };
+      for (const v of ['farm', 'horde', 'raid', 'market']) { view = v; setView(); refresh(); scan(document.body.innerText) }
+      document.getElementById('menuBtn').click(); scan(document.getElementById('sheetBody').innerText); scan(howtoHTML().replace(/<[^>]+>/g, ' ')); closeSheet(); view = 'farm'; setView(); refresh();
+      TOUR.forEach(t => scan(t.t + ' ' + t.x)); scan(newGameHTML().replace(/<[^>]+>/g, ' ')); return out; });
+    ok(!words.length, 'no "farm" left in the words players see (' + words.join(',') + ')');
+    await vp.evaluate(() => levelCard(['Test'])); await vp.waitForTimeout(6000);
+    const lvl = await vp.evaluate(() => !!document.querySelector('#lvlUp .card'));
+    await vp.evaluate(() => document.querySelector('#lvlUp .card').click());
+    ok(lvl && await vp.evaluate(() => !document.querySelector('#lvlUp .card')), 'the level-up card is still up after 6 seconds, and a tap closes it');
+    ok(await vp.evaluate(() => { const t = []; S.speed = 1; t.push(stepTime()); S.speed = 2; t.push(stepTime()); S.speed = 4; t.push(stepTime()); S.speed = 1; return t.join() === '900,450,225'; }), 'fights: slow at ×1 (900 ms a step), with ×2 and ×4');
+    await vp.evaluate(() => { S.skipFights = true; S.horde = [{ id: 1, s: 'vamp', n: 'Vlad' }]; S.zid = 2; squadSel = [1]; view = 'raid'; setView(); refresh(); raid(0); });
+    await vp.waitForTimeout(400);
+    ok(await vp.evaluate(() => document.getElementById('battleDone').style.display !== 'none'), 'fights: "always skip" goes straight to the result');
+    await vp.evaluate(() => { S.skipFights = false; const d = document.getElementById('battleDone'); if (d) d.click(); closeSheet(); });
+    await vp.evaluate(() => { const o = JSON.parse(localStorage.getItem('graveacres.v1')); o.fast = true; delete o.speed; localStorage.setItem('graveacres.v1', JSON.stringify(o)); }); await vp.reload(); await vp.waitForTimeout(300);
+    ok(await vp.evaluate(() => S.speed === 2), 'old saves with fast fights turned on keep ×2');
+    await vp.close(); }
   // The version numbers in index.html and sw.js must agree, or phones keep serving the old files
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);

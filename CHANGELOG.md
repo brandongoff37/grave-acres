@@ -3,6 +3,32 @@
 
 
 
+## v27 — hi-bit pixel art, top-down 3/4 view, and a pile of fixes (2026-12-04)
+**A whole new look.** Every picture in the game is redrawn as **hi-bit pixel art in a top-down 3/4 view**: the camera looks down at an angle, so you see the tops of things as well as their fronts. Shapes are lit like real objects, with rich color ramps, soft colored outlines, ground shadows and a cool moonlight edge.
+- **Flat 3/4 scenes:** the graveyard and the battlefield are now flat pixel scenes instead of tilted boards. Grave beds of tilled soil sit on the grass, each with its headstone at its head.
+- **Mausoleum, no gate:** the gate is gone; a stone mausoleum stands by the dead oak, further back behind the iron fence.
+- **Full-body characters:** every zombie and townsperson is drawn head to toe, with a 4-frame breathing loop and an attack pose. In a fight your zombies show their backs as they face the town.
+- **Unique growing stages:** each of the 16 seeds has its own in-between picture before it ripens (a young ear of corn, a closed corpse-flower bud, a coffin lid creaking open …).
+- **Pixel animation:** everything moves frame by frame, like a classic game.
+- **Pixel font and buttons:** Tiny5, a free pixel font picked because its 5 and S, and C and O, are easy to tell apart; square, beveled buttons and panels.
+- **New app icon** and a pixel-letter title logo.
+
+**Fights:**
+- slower by default (900 ms a step), so every move can be followed
+- the Speed button cycles ×1, ×2 and ×4
+- Skip to result is still there, and a new gear-menu setting skips every fight
+
+**The level-up message** stays up 8 seconds (tap it to close it sooner).
+
+**Wording:** "farm" is gone from everything players read. It now says **graveyard** or **harvest** to match the game.
+
+**Fixes found in the audits:**
+- **Speed:** drawing pixels one square at a time made a full graveyard tens of thousands of elements (10 frames a second); each sprite is now built once as an image (back to 60).
+- **Disappearing sprites:** the flipbook frames sometimes all hid at once, making sprites vanish.
+- **Old saves:** saves with fast fights turned on came back at ×1 (now ×2).
+- **Spook Cap look-alike:** the first Spook Cap drawing looked too much like a famous video-game mushroom, so it's purple with glowing spots now.
+- **Sideways fit:** the graveyard didn't fit a sideways phone until the beds were reshaped.
+
 ## v26 — a full How to play guide, and a walkthrough (2026-12-03)
 **How to play** is now a full guide with 9 sections you open with a tap:
 - planting and harvesting
