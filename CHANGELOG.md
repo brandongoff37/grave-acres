@@ -3,6 +3,12 @@
 
 
 
+## v29 — text with a soft pixel look (2026-12-04)
+
+- **In between pixel and smooth.** Reading text now uses Jersey 15, a free font with a soft pixel look. It's easier to read than the old tiny pixel font but still fits the game's style. It takes the same space as v28's text, so nothing moved.
+- **The title screen matches the game.** The Play button and the rest of the start menu now use the same font as the in-game text.
+- Works offline like before; the old clear font stays as a backup for any symbol Jersey 15 doesn't have.
+
 ## v28 — easier-to-read text (2026-12-04)
 
 - **A clear font for reading.** Menus, tips, the battle log, the walkthrough and How to play now use Atkinson Hyperlegible Next, a free font made by the Braille Institute so letters that look alike are easy to tell apart. It comes with the game, so it works offline.

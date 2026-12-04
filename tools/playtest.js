@@ -284,8 +284,8 @@ const { launch, GAME, OUT } = require('./browser');
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);
   ok(vs.length >= 5 && new Set(vs).size === 1, 'version numbers match everywhere (v' + [...new Set(vs)].join(', v') + ')');
-  // v28: easy-to-read text. The clear font loads (and is saved for offline play), pixel lettering is only on a few big words, nothing visible is under 12px
-  ok(['Atkinson-400', 'Atkinson-700', 'Atkinson-800'].every(f => sw.includes('./fonts/' + f + '.woff2') && fs.existsSync(__dirname + '/../fonts/' + f + '.woff2')), 'the reading font is in the game and saved for offline play');
+  // v28/v29: easy-to-read text. The reading font loads (and is saved for offline play), pixel lettering is only on a few big words, nothing visible is under 12px
+  ok(['Jersey15', 'Atkinson-400', 'Atkinson-700', 'Atkinson-800'].every(f => sw.includes('./fonts/' + f + '.woff2') && fs.existsSync(__dirname + '/../fonts/' + f + '.woff2')), 'the reading font is in the game and saved for offline play');
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
     tp.on('pageerror', e => errs.push(e.message));
     await tp.goto(GAME); await tp.waitForTimeout(300); await tp.click('#playBtn'); await tp.waitForTimeout(900);
@@ -297,12 +297,12 @@ const { launch, GAME, OUT } = require('./browser');
       const small = texty.filter(e => parseFloat(getComputedStyle(e).fontSize) < 12 && !e.closest('.nb')).map(e => (e.id || e.className) + ':' + e.textContent.trim().slice(0, 20));
       const pixel = texty.filter(e => getComputedStyle(e).fontFamily.startsWith('Tiny5')).map(e => e.textContent.trim().slice(0, 20));
       const lv = document.querySelector('#lvlUp b.lv'), inner = document.querySelector('#lvlUp .card b:not(.lv)');
-      return { loaded: document.fonts.check('16px Atkinson') && document.fonts.check('bold 16px Atkinson'), body: getComputedStyle(document.body).fontFamily, small, pixel,
+      return { loaded: document.fonts.check('16px Jersey15'), body: getComputedStyle(document.body).fontFamily, small, pixel,
         lvBig: lv && parseFloat(getComputedStyle(lv).fontSize) >= 20, innerInline: inner && getComputedStyle(inner).display === 'inline' && parseFloat(getComputedStyle(inner).fontSize) < 18 };
     });
-    ok(t.loaded && t.body.startsWith('Atkinson'), 'reading text uses the clear font, and it loads (' + t.body.split(',')[0] + ')');
+    ok(t.loaded && t.body.startsWith('Jersey15'), 'reading text uses the soft pixel font Jersey 15, and it loads (' + t.body.split(',')[0] + ')');
     ok(t.small.length === 0, 'no visible text smaller than 12px ' + (t.small.length ? JSON.stringify(t.small.slice(0, 5)) : ''));
-    ok(t.pixel.every(s => /^(Play|Level \d+!)$/.test(s)), 'pixel lettering only on big words, not menus or tips ' + JSON.stringify(t.pixel));
+    ok(t.pixel.every(s => /^Level \d+!$/.test(s)), 'pixel lettering only on big words, not menus or tips ' + JSON.stringify(t.pixel));
     ok(t.lvBig && t.innerInline, 'level-up card: only "Level N!" is big; bold words in the message stay in the sentence');
     await tp.close(); }
   // Landscape is the main way to play on a phone: the whole graveyard and the Harvest button must fit with no scrolling

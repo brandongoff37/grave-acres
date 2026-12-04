@@ -1,7 +1,7 @@
 // Offline support. The page itself is fetched fresh when online (so updates show up
 // right away) and falls back to the cache when offline. Other files are cache-first.
-const CACHE = 'grave-acres-v28';
-const FILES = ['./', './index.html', './art.js?v=28', './game.js?v=28', './manifest.json', './fonts/Tiny5.woff2', './fonts/Atkinson-400.woff2', './fonts/Atkinson-700.woff2', './fonts/Atkinson-800.woff2', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'grave-acres-v29';
+const FILES = ['./', './index.html', './art.js?v=29', './game.js?v=29', './manifest.json', './fonts/Tiny5.woff2', './fonts/Jersey15.woff2', './fonts/Atkinson-400.woff2', './fonts/Atkinson-700.woff2', './fonts/Atkinson-800.woff2', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting()));
