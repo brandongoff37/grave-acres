@@ -290,9 +290,35 @@ def('dirt',40,g=>{g.shadow(20,34,14,3.6);g.ball(20,31,13,5,SOIL,{bias:-.08});g.b
   g.px([[14,27],[15,28],[16,27],[17,28],[18,27],[19,28],[20,27],[21,28],[22,27]],INK);g.px([[8,31],[30,31],[26,27],[11,33]],'#5a3d25');g.finish()});
 def('wilt',40,g=>{const D='#8a7a4a';mound(g,20,33,9,3);g.line(20,32,20,17,D,{w:2});g.line(20,18,12,23,D);g.line(20,21,29,27,D);g.line(20,17,24,10,D);
   leafAt(g,12,23,8,30,'#9a8a5a',3);leafAt(g,29,27,32,33,'#9a8a5a',3);g.px([[24,10],[25,9]],'#7a5a3a');g.finish()});
-def('hand',40,(g,f)=>{const Z='#8fcf6f',u=f===1?1:0;mound(g,20,34,13,4);
-  g.cyl(15,18,10,15,Z);g.cyl(14,9+u,3,10,Z);g.cyl(18,5,3,13,Z);g.cyl(22,7+u,3,11,Z);g.cyl(26,12,3,7,Z);g.cylH(10,19,5,4,Z);
-  g.rect(15,28,10,3,'#4a5f8a',{L:.5});g.px([[15,9+u],[19,5],[23,7+u],[27,12]],'#e8f0c4');g.finish()},2);
+// the zombie hand clawing out of a grave: the back of a hand with four fingers of different lengths (each with a
+// knuckle crease and a nail), a thumb angled out from the side, a stitched scar, and a torn sleeve at the wrist.
+// Frame 2 curls the fingertips in, like it's grabbing at the air.
+def('hand',40,(g,f)=>{const Z='#8fcf6f',CR='#5f9a4c',NAIL='#e6efc0',c=f===1;
+  mound(g,20,34,13,4);
+  // torn sleeve at the wrist, half buried
+  g.poly([[13,25],[27,25],[28,29],[26,31],[24,29.5],[22,31],[19.5,29.5],[17,31],[14.5,29.5],[12,30]],'#4a5f8a',{L:.55});g.rect(13,25,14,1,'#6a7fae',{L:.9,fx:1});
+  g.px([[16,28],[23,27]],'#33446a');
+  g.cyl(15,20,10,6,Z,{bias:-.04});   // wrist
+  // a finger is a tapered tube from its base to a rounded tip, shaded across its width like the cylinders
+  const finger=(bx,by,tx,ty,w)=>{const p=g.next(),dx=tx-bx,dy=ty-by,l2=dx*dx+dy*dy,hb=w/2,ht=w/2-.45;
+    for(let y=Math.floor(Math.min(by,ty)-hb-1);y<=Math.ceil(Math.max(by,ty)+hb+1);y++)for(let x=Math.floor(Math.min(bx,tx)-hb-1);x<=Math.ceil(Math.max(bx,tx)+hb+1);x++){
+      const px=x+.5,py=y+.5,t=Math.max(0,Math.min(1,((px-bx)*dx+(py-by)*dy)/l2)),r=hb+(ht-hb)*t,qx=bx+dx*t,qy=by+dy*t,d=Math.hypot(px-qx,py-qy);if(d>r)continue;
+      const side=Math.sign((px-qx)*dy-(py-qy)*dx)||1,a=Math.min(1,d/r)*-side;g.put(x,y,Z,Math.min(1,lit(a*.95,-.15,Math.sqrt(Math.max(0,1-a*a*.9)))),0,p)}
+    const kx=bx+dx*.5,ky=by+dy*.5;g.px([[Math.round(kx-.5),Math.round(ky)]],CR);   // knuckle crease
+    g.px([[Math.round(tx-.5),Math.round(ty)]],NAIL)};
+  // fingers first, so the palm's knuckles sit over their bases
+  finger(14.5,15,c?13:12,c?7.5:5.5,3.2);      // index
+  finger(18.5,14,18.3,c?5.5:3,3.4);           // middle, the longest
+  finger(22.5,14.5,c?23:23.8,c?6.5:4.5,3.2);  // ring
+  finger(26,16,c?27.3:28.6,c?10.5:8.5,2.8);   // pinky, the shortest
+  g.poly([[12.5,14],[27.5,14.5],[28.5,18],[26.5,22.5],[15,23],[12.5,19.5]],Z,{round:true,bias:.04});   // back of the hand
+  g.px([[14,14],[18,13],[22,14],[26,15]],'#b9ee9a');   // knuckle highlights
+  finger(14.5,21,c?9.5:8.5,c?16:14.5,3.2);    // thumb, angled out from the side
+  // a stitched scar across the back of the hand
+  g.px([[17,18],[18,18],[19,19],[20,19],[21,19],[22,20],[23,20]],'#4f7a3e');g.px([[18,17],[21,18]],'#d6e4bc');
+  // dirt spilling over the front of the sleeve, so the arm comes up out of the ground
+  g.ball(20,32,10,2.2,SOIL,{bias:-.05});g.px([[13,31],[27,31],[18,30]],'#9a7048');
+  g.finish()},2);
 
 // ================= Characters (48×48, seen from slightly above) =================
 // Each character has a 4-frame idle loop (breathing and swaying), an attack pose ('atk'), and zombies
@@ -454,7 +480,7 @@ def('appIcon',32,g=>{['#2e2650','#2a2348','#262040','#221c38','#1e1930','#1a1528
   g.ball(24,7,4.5,4.5,'#ffe27a',{fx:1});g.ball(26,6,3.6,3.6,'#2a2348',{fx:1});g.px([[5,4],[11,2],[17,6],[29,14],[3,11]],'#ffffff');
   g.rect(0,24,32,8,'#3f6b45',{fx:1});g.px([[2,24],[7,23],[13,24],[27,23],[30,24]],'#5a8a52');
   g.rect(19,16,8,10,'#a9a6c2',{L:.58});g.poly([[19,16],[21,13],[25,13],[27,16]],'#a9a6c2',{L:.95});g.rect(21,18,4,1,'#6f6c88',{fx:1});g.rect(21,20,4,1,'#6f6c88',{fx:1});
-  g.ball(12,27,8,2.6,'#7a5434',{bias:-.1});const Z='#8fcf6f';g.cyl(9,16,6,10,Z);g.cyl(9,10,2,7,Z);g.cyl(12,7,2,10,Z);g.cyl(15,9,2,8,Z);g.cylH(6,17,3,3,Z);g.rect(9,22,6,2,'#4a5f8a',{L:.5});
+  g.ball(12,27,8,2.6,'#7a5434',{bias:-.1});const Z='#8fcf6f';g.cyl(7,10,2,6,Z);g.cyl(10,6,2,10,Z);g.cyl(13,8,2,8,Z);g.cyl(16,12,2,4,Z);g.cyl(7,15,11,6,Z,{bias:.04});g.line(7,19,4,15,Z,{w:2,L:.7});g.cyl(9,20,7,3,Z,{bias:-.05});g.px([[7,10],[10,6],[13,8],[16,12],[4,15]],'#e6efc0');g.px([[9,15],[12,15],[15,15]],'#5f9a4c');g.rect(8,23,9,2,'#4a5f8a',{L:.5});
   g.finish({rim:false})});
 
 // ---------- turning a sprite into images ----------

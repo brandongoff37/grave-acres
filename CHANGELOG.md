@@ -3,6 +3,11 @@
 
 
 
+## v31 — a more hand-like zombie hand (2026-12-04)
+
+- **Redrawn zombie hand** (title screen, top bar and menus): four separate fingers of different lengths (the middle one longest, the pinky shortest), each with a knuckle crease and a fingernail; a thumb angled out from the side; knuckles across the back of the hand; a stitched scar; and a torn sleeve at the wrist, half buried in the dirt. Each finger is shaded like a small rounded tube. The second animation frame curls the fingertips in, like it's grabbing at the air.
+- **App icon** redrawn to match: four fingers with gaps between them and an angled thumb, instead of the old three-finger mitten.
+
 ## v30 — a tighter title screen (2026-12-04)
 
 - **Crisp pixel motion.** The logo used to tilt back and forth in 3D and the zombie hand rocked side to side, which stretched and smeared the pixel art. Now the logo drops in once and bobs in two clean steps, and the hand wiggles its fingers and now and then shakes as if it's clawing out of the ground.
