@@ -41,6 +41,9 @@ const TOWNS = [
   {name:'Castle Kale', lvl:8, foes:[['knight',9,46],['guard',7,32],['guard',7,32],['wizard',8,26],['sheriff',9,28],['farmer',5,16]], coins:560, bones:10, xp:150},
   {name:'The Capital', lvl:10,foes:[['robot',12,58],['knight',9,40],['knight',9,40],['wizard',9,26],['guard',8,30],['guard',8,30]], coins:1000, bones:20, xp:260},
 ];
+// Each town's own building (v34), shown in the town list and along the skyline when you raid it
+const TOWN_ART = ['tPickle','tHay','tMud','tCobble','tFort','tCastle','tCapital'];
+const townArt = i => TOWN_ART[i] || 'house';
 const GOALS = [
   {txt:'Plant 3 crops',                 have:()=>S.stats.planted,  need:3,  coins:20},
   {txt:'Raise your first zombie',       have:()=>S.stats.raised,   need:1,  coins:25},
@@ -859,7 +862,7 @@ function renderRaid(){
     mobRow()+
     TOWNS.map((t,i)=>{
       const lock=S.level<t.lvl||(i>0&&!wins(i-1));const fp=foePower(t,i);const o=odds(best/fp);const L=loot(t,i);
-      return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(wins(i)?'ruin':'house')+'</div><div class="info"><b>'+t.name+(wins(i)?' <small style="color:var(--muted)">· rebuilt ×'+wins(i)+'</small>':'')+'</b>'+
+      return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(townArt(i))+'</div><div class="info"><b>'+t.name+(wins(i)?' <small style="color:var(--muted)">· rebuilt ×'+wins(i)+'</small>':'')+'</b>'+
         (lock?(S.level<t.lvl?'Reach level '+t.lvl:'Overrun '+TOWNS[i-1].name+' first'):
           'Defense '+Math.round(fp)+' · '+t.foes.map(f=>FOES[f[0]].name).filter((v,j,a)=>a.indexOf(v)===j).join(', ')+'<br>Loot '+L.coins+' coins, '+L.bones+' bones, '+L.xp+' XP'+
           (S.horde.length?'<br><span class="odds" style="background:'+o[1]+';color:'+o[2]+'">'+o[0]+'</span>':''))+
@@ -900,7 +903,7 @@ const MOVES = {
   farmer:{move:'run',fx:'stab'}, farmhand:{move:'run',fx:'shove'}, dog:{move:'pounce',fx:'bite'}, constable:{move:'run',fx:'bonk'}, sheriff:{move:'shoot',fx:'pebble'},
   guard:{move:'run',fx:'stab'}, knight:{move:'run',fx:'sword'}, wizard:{move:'shoot',fx:'zap'}, robot:{move:'spin',fx:'sword'},
 };
-function playBattle(title,mine,foes,result,onDone,atHome){
+function playBattle(title,mine,foes,result,onDone,atHome,town){
   fighting=true;battleOpen=true;$('battleDone').textContent=atHome?'Back to the graveyard':'Back to the towns';
   $('raidPick').style.display='none';$('battle').style.display='';$('battleDone').style.display='none';$('skipBtn').style.display='';$('speedBtn').style.display='';
   $('speedBtn').textContent='Speed ×'+S.speed;
@@ -909,7 +912,9 @@ function playBattle(title,mine,foes,result,onDone,atHome){
   const anim=motionOK(),LEAN=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lean'))||50;
   // Raids are fought at the edge of town; torch mobs are fought at your own graveyard gate
   $('skyline').className='skyline'+(atHome?' yard':'');
-  $('skyline').innerHTML=(atHome?['garg0','stone0','mausoleum','stone2','wood0']:['house','house','house','house','house']).map(k=>'<span>'+art(k)+'</span>').join('');
+  // the skyline: your own graveyard at home; on a raid, the town's own buildings (villages repeat theirs, a fort, castle or the capital stands in the middle)
+  const tk=townArt(town);
+  $('skyline').innerHTML=(atHome?['garg0','stone0','mausoleum','stone2','wood0']:town>=4?['house','house',tk,'house','house']:['house',tk,'house',tk,'house']).map(k=>'<span>'+art(k)+'</span>').join('');
   const els={m:[],f:[]},shown={m:[],f:[]},list=side=>side==='m'?mine:foes;
   const body=el=>el.querySelector('.a svg')||el.querySelector('.a');
   const A_=(el,frames,opt)=>anim&&el?el.animate(frames,opt):null;
@@ -1125,7 +1130,7 @@ function raid(ti){
     banner(card+(tail?'<p>'+tail+'</p>':''),res.win);
     if(res.win)coinsFrom($('result'),4);
     save();hud();
-  });
+  },false,ti);
 }
 $('skipBtn').onclick=()=>{battleSkip&&battleSkip()};
 $('speedBtn').onclick=e=>{S.speed=SPEEDS[(SPEEDS.indexOf(S.speed)+1)%SPEEDS.length];S.fast=S.speed>1;save();e.currentTarget.textContent='Speed ×'+S.speed};   // ×1 → ×2 → ×4 → ×1

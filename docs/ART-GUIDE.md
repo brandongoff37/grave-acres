@@ -15,6 +15,7 @@ Each sprite is a grid of square pixels:
 | 40×40 | crops, every growing stage, the rising hand |
 | 48×30 | grave beds (`bed`, `bedOpen`) |
 | 32×40 | headstones, obelisk, wooden board, lantern post, gargoyle, urn (no crosses) |
+| 48×48 | town buildings: `tPickle`, `tHay`, `tMud`, `tCobble`, `tFort`, `tCastle`, `tCapital` (one per town, in `TOWN_ART` in `game.js`), plus the plain `house` |
 | 64×64 | the dead oak and the mausoleum |
 | 32×32 | torch, chest, moon, ground and road tiles, app icon |
 | 16×16 | icons (coin, bone, star, feeds …) and the fence tile (16×24) |
@@ -95,3 +96,6 @@ The home-screen icon is the `appIcon` drawing (a night sky, the moon, a headston
 
 ## The title screen
 The title screen follows the same rules as the rest of the game: nothing tilts, spins or zooms. The logo (one flat color per letter, a single 1-pixel edge and one solid dark outline, with no extra stripes or shadow so it stays sharp) drops in once and bobs 3px in two steps; the hand plays its own 2-frame finger wiggle and shakes a few pixels now and then; stars are square and blink; a blinking pixel arrow points at Play. Leaving the title screen is a quick fade. The styles are in the "Title screen (v30)" block at the end of the CSS in `index.html`.
+
+## Smooth background motion
+Most motion moves in a few big steps, like an old game. The graveyard's background is the exception and moves as smoothly as pixel art allows: the tree's sway is drawn into 8 frames (`def(..., 8)`, played by the `.f8` flipbook; each frame slides the finished rows sideways, the top most, so pixels stay square), and the fog and floating lights glide. Never slant, rotate or stretch a sprite to animate it; draw the frames instead.

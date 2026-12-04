@@ -166,7 +166,11 @@ def('tree',64,(g,f)=>{const T='#5a4a6a';g.shadow(32,60,18,4,.4);
   const br=(x0,y0,x1,y1,w)=>g.line(x0,y0,x1,y1,T,{w,L:.55});
   br(31,32,17,18,4);br(17,18,8,14,3);br(17,18,14,6,3);br(34,33,48,19,4);br(48,19,58,14,3);br(48,19,52,7,3);
   br(32,31,32,9,4);br(32,15,25,4,3);br(33,15,41,3,3);br(17,18,6,22,2);br(48,20,56,27,2);
-  g.px([[30,47],[31,48],[32,53],[33,40]],'#3a2e48');g.rect(43,8,5,3,'#1d1a2b',{fx:1});g.px([[44,7],[43,7]],'#1d1a2b');g.px([[f?47:46,9]],'#ffcf4a');g.finish()},2);
+  g.px([[30,47],[31,48],[32,53],[33,40]],'#3a2e48');g.rect(43,8,5,3,'#1d1a2b',{fx:1});g.px([[44,7],[43,7]],'#1d1a2b');g.px([[f===5?47:46,9]],'#ffcf4a');g.finish();
+  // swaying in the wind, one pixel at a time: the finished picture is slid sideways row by row, the treetop most and the
+  // roots not at all, so every pixel stays square (8 frames: rest, bend 1-2-3 pixels, hold, ease back)
+  const lean=[0,1,2,3,3,2,1,0][f]||0;if(lean){const w=g.w,o=g.out,n=o.slice();for(let y=0;y<56;y++){const d=Math.round(lean*(56-y)/50);if(!d)continue;
+    for(let x=w-1;x>=0;x--)n[y*w+x]=x-d>=0?o[y*w+x-d]:null}g.out=n}},8);
 // mausoleum: a stone tomb with a peaked roof, columns and a dark doorway (a faint glow inside)
 def('mausoleum',64,(g,f)=>{const S='#9a97b0';g.shadow(32,60,26,4,.4);
   g.rect(6,54,52,6,S,{L:.38});g.rect(6,51,52,3,S,{L:.92});                          // steps
@@ -185,6 +189,62 @@ def('house',48,g=>{g.shadow(24,45,20,3,.35);g.rect(7,22,34,22,'#c9a77a',{L:.55})
   g.cyl(33,6,5,10,'#7a6a5a');g.rect(20,31,8,13,'#5a3a20',{L:.4});g.rect(10,27,7,6,'#ffe07a',{fx:1});g.rect(31,27,7,6,'#ffe07a',{fx:1});g.px([[13,27],[13,28],[13,29],[13,30],[13,31],[13,32],[10,30],[11,30],[12,30],[14,30],[15,30],[16,30]],'#5a3a20');g.finish()});
 def('ruin',48,g=>{g.shadow(24,45,20,3,.35);g.poly([[7,44],[7,24],[12,20],[16,26],[22,17],[28,27],[34,20],[41,28],[41,44]],'#8a7a6a',{L:.55});g.rect(20,32,8,12,'#1d1a2b',{fx:1});
   g.px([[11,31],[13,36],[33,31],[35,38],[16,41]],'#5a4a3a');g.px([[18,14],[19,11],[30,13],[31,9],[32,6]],'#6a6a7a');g.finish()});
+// ---------- one building for each town (v34): shown in the town list and along the skyline when you raid it ----------
+const shingles=(g,x0,x1,y0,y1,c)=>{for(let y=y0;y<=y1;y+=3)g.rect(x0,y,x1-x0,1,dk(c,.3),{fx:1})};
+// Pickleton: a little green farm cottage with a brown shingle roof and a pickle barrel by the door
+def('tPickle',48,g=>{const W='#9fd27a',R='#8a5a3a';g.shadow(24,45,20,3,.35);
+  g.rect(7,24,28,20,W,{L:.55});
+  g.poly([[5,25],[23,9],[41,25]],R,{L:.7});g.poly([[5,25],[23,9],[23,7],[5,23]],R,{L:.92});
+  for(const y of [15,19,23])g.rect(Math.round(23-(y-9)*18/16)+1,y,Math.round((y-9)*36/16)-2,1,dk(R,.3),{fx:1});
+  g.cyl(29,8,4,8,'#7a6a5a');g.rect(19,32,7,12,'#6b4a2e',{L:.4});g.px([[24,38]],'#ffcf4a');
+  g.rect(11,29,6,5,'#ffe07a',{fx:1});g.px([[14,29],[14,30],[14,31],[14,32],[14,33],[11,31],[12,31],[13,31],[15,31],[16,31]],'#6b4a2e');
+  g.rect(28,29,6,5,'#ffe07a',{fx:1});g.px([[31,29],[31,30],[31,31],[31,32],[31,33],[28,31],[29,31],[30,31],[32,31],[33,31]],'#6b4a2e');
+  g.cyl(38,35,9,9,'#9a6a3a');g.rect(38,37,9,1,'#5a3a20',{fx:1});g.rect(38,41,9,1,'#5a3a20',{fx:1});g.ball(42.5,35,4.5,1.6,'#3a2a20',{fx:1});   // the barrel, open at the top
+  g.poly([[40,35],[41,25],[44,24],[45,35]],'#5fa84a',{round:true});g.px([[42,27],[43,30],[41,32],[44,33]],'#8fdc6a');g.finish()});           // a big pickle poking out
+// Hayford: a red barn with a hay loft, a white-trimmed door and a round hay bale
+def('tHay',48,g=>{const R='#b8402f',H='#e8c65a';g.shadow(24,45,21,3,.35);
+  g.rect(8,24,32,20,R,{L:.55});
+  g.poly([[5,26],[9,14],[24,6],[39,14],[43,26]],dk(R,.1),{L:.72});g.poly([[9,14],[24,6],[39,14],[38,12],[24,4],[10,12]],R,{L:.95});
+  g.rect(20,13,8,7,'#3a2018',{fx:1});g.px([[21,19],[22,18],[24,19],[25,18],[27,19],[23,20]],H);g.rect(19,12,10,1,'#f3ecd8',{fx:1});
+  g.rect(17,29,14,15,'#7a2a20',{L:.45});g.line(17,29,30,43,'#f3ecd8');g.line(30,29,17,43,'#f3ecd8');
+  g.rect(16,28,16,1,'#f3ecd8',{fx:1});g.rect(16,28,1,16,'#f3ecd8',{fx:1});g.rect(31,28,1,16,'#f3ecd8',{fx:1});
+  g.ball(8,40,6,4.5,H,{bias:.05});g.px([[5,38],[8,37],[11,39],[6,41],[10,42]],dk(H,.3));g.ball(42,42,4,2.5,H);g.finish()});
+// Mudbury: a round mud hut under a tall straw roof, with a muddy puddle out front
+def('tMud',48,g=>{const M='#8a6040',T='#c9a24a';g.shadow(24,45,19,3,.35);
+  g.cyl(10,27,28,17,M);g.px([[13,32],[16,38],[33,31],[35,39],[28,41],[12,41]],dk(M,.25));g.px([[15,30],[31,36]],lt(M,.2));
+  g.poly([[5,29],[24,4],[43,29]],T,{round:true});
+  for(let x=7;x<42;x+=3)g.px([[x,29],[x+1,30]],dk(T,.35));g.px([[24,4],[24,5]],dk(T,.4));
+  g.rect(20,34,8,10,'#3a2818',{fx:1});g.ball(24,34,4,2.5,'#3a2818',{fx:1});g.rect(13,33,4,3,'#ffe07a',{fx:1});
+  g.ball(38,45,7,1.8,'#4a4a5e',{fx:1});g.px([[35,45],[36,45],[40,44]],'#8a8aa8');g.finish()});
+// Cobble Creek: a cobblestone cottage with a slate roof and a waterwheel turning in the creek
+def('tCobble',48,g=>{const C='#a29eb4',SL='#4f5d8a';g.shadow(22,45,20,3,.35);
+  g.rect(5,24,28,20,C,{L:.55});
+  for(let y=26;y<44;y+=4)for(let x=5+((y/4)%2)*3;x<33;x+=6){g.rect(x,y,1,3,dk(C,.35),{fx:1});g.rect(x,y+3,6,1,dk(C,.3),{fx:1})}
+  g.poly([[2,25],[19,10],[36,25]],SL,{L:.7});g.poly([[2,25],[19,10],[19,8],[2,23]],SL,{L:.92});shingles(g,10,28,15,24,SL);
+  g.cyl(8,10,4,9,C);g.rect(15,33,7,11,'#5a3a20',{L:.4});g.rect(25,29,5,5,'#ffe07a',{fx:1});
+  g.ball(39,33,8,8,'#8a5a2b');g.ball(39,33,5.5,5.5,'#3a2a20',{fx:1});g.line(39,26,39,40,'#a8774a');g.line(32,33,46,33,'#a8774a');g.ball(39,33,1.5,1.5,'#c08a52',{fx:1});   // the waterwheel
+  g.rect(30,41,18,4,'#4aa8f0',{fx:1});g.px([[32,41],[36,42],[41,41],[45,42],[34,44],[43,44]],'#d6f0ff');g.finish()});
+// Fort Turnip: a log palisade with a gate and a watchtower flying a turnip flag
+def('tFort',48,g=>{const L='#8a5a2b';g.shadow(24,45,22,3,.35);
+  g.rect(16,13,16,11,'#a8774a',{L:.55});g.poly([[14,14],[24,8],[34,14]],'#6b4a2e',{L:.8});g.rect(21,16,6,4,'#1d1a2b',{fx:1});   // the watchtower
+  g.line(24,8,24,1,'#5a4a3a');g.poly([[25,1],[33,3],[25,5]],'#9a5ac8',{L:.85});g.px([[27,3],[28,3]],'#f3ecd8');g.px([[25,1],[26,1]],'#5fa84a');   // the turnip flag
+  for(let x=2;x<46;x+=4){const top=22+((x/4)%2);g.cyl(x,top,4,44-top,L);g.poly([[x,top],[x+2,top-3],[x+4,top]],lt(L,.1),{L:.9})}   // the logs, each with a pointed top
+  g.rect(2,30,44,2,'#5a3a20',{L:.5});g.rect(18,31,12,13,'#3a2414',{fx:1});g.rect(18,30,12,2,'#6b4a2e',{L:.7});g.px([[23,36],[24,36],[23,40],[24,40]],'#8a8aa0');g.finish()});
+// Castle Kale: a stone keep with three crenellated towers, an arched gate and green kale banners
+def('tCastle',48,g=>{const S='#a9a6c2';g.shadow(24,45,22,3,.35);
+  const tower=(x,y,w)=>{g.rect(x,y,w,44-y,S,{L:.55});for(let i=0;i<w;i+=4)g.rect(x+i,y-3,2,3,S,{L:.92});g.rect(x,y,w,1,S,{L:.92})};
+  tower(17,9,14);tower(3,16,11);tower(34,16,11);g.rect(14,24,20,20,S,{L:.5});
+  g.rect(20,33,8,11,'#1d1a2b',{fx:1});g.ball(24,33,4,3,'#1d1a2b',{fx:1});g.rect(20,32,8,1,dk(S,.35),{fx:1});
+  g.rect(23,13,2,5,'#1d1a2b',{fx:1});g.rect(7,21,2,4,'#1d1a2b',{fx:1});g.rect(39,21,2,4,'#1d1a2b',{fx:1});
+  for(const x of [6,38]){g.rect(x,27,4,8,'#3f9a45',{fx:1});g.px([[x,35],[x+3,35]],'#3f9a45');g.px([[x+1,29],[x+2,30],[x+1,31]],'#8fdc6a')}   // kale banners
+  g.px([[10,30],[13,38],[29,27],[36,40],[18,40]],dk(S,.3));g.finish()});
+// The Capital: a grand white hall with columns, a pediment and a golden dome
+def('tCapital',48,g=>{const W='#efe8d6',GD='#ffcf4a';g.shadow(24,45,22,3,.35);
+  g.rect(18,12,12,6,W,{L:.6});g.ball(24,11,7,6,GD,{bias:.05});g.line(24,5,24,1,'#8a8aa0');g.rect(25,1,4,2,'#d24a3a',{fx:1});   // the dome and its flag
+  g.rect(5,24,38,3,W,{L:.9});g.poly([[4,24],[24,15],[44,24]],W,{L:.75});g.px([[23,20],[24,20],[25,20]],GD);
+  for(let i=0;i<6;i++)g.cyl(7+i*6.4,27,3,12,W);
+  g.rect(4,39,40,2,W,{L:.9});g.rect(3,41,42,2,W,{L:.7});g.rect(2,43,44,2,W,{L:.5});                 // the steps
+  g.rect(22,30,4,9,'#3a3550',{fx:1});g.finish()});
 // the loot chest (frame 1: the lock glints)
 def('chest',32,(g,f)=>{g.shadow(16,29,13,2.4,.35);g.rect(4,14,24,13,'#a8774a',{L:.5});g.poly([[4,14],[6,7],[26,7],[28,14]],'#c08a52',{L:.85});
   g.rect(4,13,24,2,'#ffcf4a',{L:.7});g.rect(8,7,2,20,'#c98a12',{L:.6});g.rect(22,7,2,20,'#c98a12',{L:.6});g.rect(14,12,4,5,'#ffcf4a',{L:.8});g.rect(15,14,2,2,INK,{fx:1});

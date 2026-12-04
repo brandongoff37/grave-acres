@@ -32,6 +32,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .ic.f4 image.pf1{animation-delay:calc(var(--beat4,1.1s) * -.75)}.ic.f4 image.pf2{animation-delay:calc(var(--beat4,1.1s) * -.5)}.ic.f4 image.pf3{animation-delay:calc(var(--beat4,1.1s) * -.25)}
 @keyframes px4{0%{visibility:visible}25%{visibility:hidden}100%{visibility:hidden}}
 :nth-child(2n)>.ic,:nth-child(2n)>.b .a>.ic{--beat4:1.25s;--beat:1.05s}
+/* an 8-frame loop (.f8) for slow, smooth motion drawn pixel by pixel, like the tree swaying (v34) */
+.ic.f8 image:not(.pfa){animation:px8 var(--beat8,3.6s) steps(1,end) infinite}
+.ic.f8 image.pf1{animation-delay:calc(var(--beat8,3.6s) * -.875)}.ic.f8 image.pf2{animation-delay:calc(var(--beat8,3.6s) * -.75)}.ic.f8 image.pf3{animation-delay:calc(var(--beat8,3.6s) * -.625)}
+.ic.f8 image.pf4{animation-delay:calc(var(--beat8,3.6s) * -.5)}.ic.f8 image.pf5{animation-delay:calc(var(--beat8,3.6s) * -.375)}.ic.f8 image.pf6{animation-delay:calc(var(--beat8,3.6s) * -.25)}.ic.f8 image.pf7{animation-delay:calc(var(--beat8,3.6s) * -.125)}
+@keyframes px8{0%{visibility:visible}12.5%{visibility:hidden}100%{visibility:hidden}}
 .ic .pfa{visibility:hidden!important;animation:none!important}
 .atk .ic image{visibility:hidden!important;animation:none!important}.atk .ic .pfa{visibility:visible!important}
 @media (prefers-reduced-motion:reduce){.ic image{animation:none!important}.ic .pf0{visibility:visible}}
@@ -651,6 +656,15 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 @media (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4){.t-menu{zoom:1.2}}
 @media (orientation:landscape) and (min-width:900px) and (min-height:900px) and (min-aspect-ratio:5/4){.t-menu{zoom:1.45}}
 @media (prefers-reduced-motion:reduce){.t-logo,.t-hand,.t-star,#playBtn::before,.t-menu>*{animation:none}}
+
+/* ================= Smooth graveyard motion (v34) =================
+   Most motion in the game moves in a few big steps, like an old game. The graveyard's background moves as smoothly as
+   pixel art allows instead: the tree's sway is drawn into its own 8 frames (the top bends one pixel at a time, nothing
+   is slanted or stretched), and the fog and the floating lights glide. */
+.gy-tree{animation:none}
+.gy-tree .ic,.t-tree .ic{--beat8:4.2s}
+.fog>i{animation-timing-function:linear!important}
+.wisp{animation-timing-function:ease-in-out!important}
 </style>
 </head>
 <body>
@@ -739,7 +753,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=33"></script>
-<script src="game.js?v=33"></script>
+<script src="art.js?v=34"></script>
+<script src="game.js?v=34"></script>
 </body>
 </html>

@@ -3,6 +3,20 @@
 
 
 
+## v34 — smoother graveyard motion, and a building for every town (2026-12-04)
+
+- **The tree sways smoothly.** Its sway used to be a slant on the whole picture that moved in four big jumps, which warped the pixels. Now the sway is drawn into the tree itself as 8 frames: the top bends one pixel at a time and eases back, as fluid as pixel art gets without stretching anything. The title screen's tree sways the same way.
+- **The fog and the floating lights glide** instead of jumping. The fog used to move only once every 6½ seconds.
+- **Every town has its own building**, shown in the town list and along the skyline when you raid it:
+  - Pickleton: a green cottage with a pickle barrel by the door
+  - Hayford: a red barn with a hay loft and hay bales
+  - Mudbury: a round mud hut under a tall straw roof, with a puddle
+  - Cobble Creek: a cobblestone cottage with a waterwheel in the creek
+  - Fort Turnip: a log fort with a watchtower flying a turnip flag
+  - Castle Kale: a stone castle with kale banners
+  - The Capital: a white hall with columns and a golden dome
+- Beaten towns now keep showing their own building (they rebuild, after all) instead of a ruin; "rebuilt ×N" still shows how many times you've overrun them.
+
 ## v33 — no more cross headstones (2026-12-04)
 
 - **The two cross headstones are gone.** The stone cross is now a **stone obelisk** (a tall pointed pillar on a stepped plinth, with a carved band and moss), and the crooked wooden cross is now a **leaning wooden post with a little glowing lantern** hanging from its arm. Every grave keeps the same spot in the pattern, so the graveyard still has the same mix of stones, wood, a gargoyle and an urn. The town skyline in fights uses the new markers too.

@@ -284,6 +284,18 @@ const { launch, GAME, OUT } = require('./browser');
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);
   ok(vs.length >= 5 && new Set(vs).size === 1, 'version numbers match everywhere (v' + [...new Set(vs)].join(', v') + ')');
+  // v34: the graveyard's tree sways through 8 pixel frames (no slanting), the fog and lights glide; every town has its own building
+  { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(GAME); await tp.waitForTimeout(300); await tp.click('#playBtn'); await tp.waitForTimeout(800); await tp.evaluate(() => closeSheet());
+    const sm = []; for (let i = 0; i < 12; i++) { sm.push(await tp.evaluate(() => [getComputedStyle(document.querySelector('.fog>i')).transform, getComputedStyle(document.querySelector('.wisp')).transform, getComputedStyle(document.querySelector('.gy-tree')).transform, document.querySelectorAll('.gy-tree image').length])); await tp.waitForTimeout(120); }
+    const n = k => new Set(sm.map(r => r[k])).size;
+    ok(n(0) >= 10 && n(1) >= 10 && sm.every(r => r[2] === 'none' && r[3] === 8), 'graveyard: fog and lights glide smoothly, the tree sways through 8 pixel frames without slanting (' + n(0) + ' fog / ' + n(1) + ' light positions in 12 looks)');
+    await tp.evaluate(() => { S.level = 12; save(); refresh(); }); await tp.click('nav button[data-v=raid]'); await tp.waitForTimeout(300);
+    const towns = await tp.evaluate(() => { const keys = TOWNS.map((t, i) => townArt(i)); return { keys, unique: new Set(keys).size === TOWNS.length && keys.every(k => ART_KEYS.includes(k) && k !== 'house'), rows: [...document.querySelectorAll('#raidPick .row .em image')].map(im => im.getAttribute('href')) }; });
+    const own = await tp.evaluate(() => TOWNS.map((t, i) => (art(townArt(i)).match(/href="([^"]+)"/) || [])[1]));
+    ok(towns.unique && own.every(h => towns.rows.includes(h)), 'every town has its own building in the town list (' + towns.keys.join(', ') + ')');
+    await tp.close(); }
   // v30: the title screen moves in crisp pixel steps: the logo and hand only slide (no tilting, spinning or zooming), and leaving doesn't zoom
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
     tp.on('pageerror', e => errs.push(e.message));
