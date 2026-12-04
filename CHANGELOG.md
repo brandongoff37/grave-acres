@@ -3,6 +3,15 @@
 
 
 
+## v37 — town walls, Wallbreaker Lugnuts, tougher townsfolk, and wrecked graves (2026-12-04)
+
+- **Every town has a wall.** It runs along the townsfolk's side of the road in raids. While it stands, your zombies only do **half damage** to the townsfolk ("hits Constable for 2 over the wall").
+- **Lugnut's new ability: Wallbreaker** (it replaces Tough). Every turn the wall stands, each Lugnut slams it instead of attacking, and hurts himself doing it (7% of his health each time, which can knock him out). The townsfolk patch the wall back up between rounds, so **one Lugnut can never break it**, though he'll keep trying. **Two or more** Lugnuts hitting it in the same round wear it down until it falls to rubble ("WALL DOWN!"), and from then on every hit lands in full. The wall shows cracks and a strength bar while it's being battered.
+- **Townsfolk have 50% more health**, so fights last about 2 to 2½ times longer. Raids are **harder but winnable**: each town's attack was retuned so a typical first try wins about 90% at Pickleton and Hayford, about 25–35% from Mudbury to Castle Kale (it was 40–60%), and about 85–90% at The Capital with 3 mutants.
+- **Torch mobs wreck graves.** When a mob wins, it ruins graves: 1 for a small mob, up to 4 for the biggest. Whatever was growing there is lost, and a wrecked grave (torn-up soil, a snapped headstone) can't be planted until you tap it and pay to repair it (20 + 10 × your level coins), or repair them all at once. Ghost Peppers are still too hot to touch. Mobs still steal 15% of your coins, and they hit a little softer to make up for their extra health.
+- **Better odds.** The Easy / Fair / Risky / Deadly labels now come from 40 quick practice fights with your squad (wall and all), since a simple power comparison can't account for the wall. The squad picker also tells you whether your squad can break the wall.
+- How to play explains walls, Wallbreaker and wrecked graves.
+
 ## v36 — a night sky over fights, and staggered houses (2026-12-04)
 
 - **A sky behind the fight.** A strip of pixel-art night sky now runs across the top of the fight scene: darker at the top and lighter toward the horizon, with stars and a line of distant hills. The moon hangs in the sky instead of looking like it's sitting on the grass.

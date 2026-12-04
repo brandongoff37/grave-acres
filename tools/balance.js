@@ -1,6 +1,6 @@
 // Simulates hundreds of battles per town and prints win rates.
-// Usage: node tools/balance.js   (target: first towns ~100%, Mudbury→Castle Kale ~40-60%,
-// The Capital needs mutants; mobs ~75-95% for a reasonable home horde)
+// Usage: node tools/balance.js   (v37 targets: first towns ~85-95%, Mudbury→Castle Kale ~25-35%,
+// The Capital ~85-90% with 3 mutants; mobs ~100% early, ~50-80% later; raids fight the town wall)
 const { launch, GAME } = require('./browser');
 (async () => {
   const b = await launch(); const p = await b.newPage(); const errs = [];
@@ -21,8 +21,8 @@ const { launch, GAME } = require('./browser');
       const z = squads[ti]; let w = 0, lost = 0; const N = 400;
       for (let n = 0; n < N; n++) {
         const mine = z.map((id, i) => makeZ({ id: i, s: id, mut: ti == 6 && i < 3 }, i));
-        const foes = TOWNS[ti].foes.map((f, i) => makeFoe(f, i, 1));
-        if (simulate(mine, foes).win) w++; lost += mine.filter(u => u.hp <= 0).length;
+        const foes = townFoes(+ti);
+        if (simulate(mine, foes, townWall(+ti)).win) w++; lost += mine.filter(u => u.hp <= 0).length;
       }
       res.push(TOWNS[ti].name.padEnd(13) + ' win ' + String(Math.round(100 * w / N)).padStart(3) + '%  avg fallen ' + (lost / N).toFixed(1) + '/' + z.length + (ti == 6 ? '  (3 mutants)' : ''));
     }

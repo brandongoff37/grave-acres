@@ -284,6 +284,50 @@ const { launch, GAME, OUT } = require('./browser');
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);
   ok(vs.length >= 5 && new Set(vs).size === 1, 'version numbers match everywhere (v' + [...new Set(vs)].join(', v') + ')');
+  // v37: town walls (half damage until two or more Lugnuts break them), Wallbreaker, tougher townsfolk, wrecked graves and repairs
+  { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(GAME); await tp.waitForTimeout(300); await tp.click('#playBtn'); await tp.waitForTimeout(800); await tp.evaluate(() => closeSheet());
+    const w = await tp.evaluate(() => {
+      const sq = ids => ids.map((s, i) => makeZ({ id: i, s, n: 'Z' + i }, i));
+      let lone = 0, loneHurt = true, pair = 0, overOnlyWhileUp = true, halved = true;
+      for (let n = 0; n < 60; n++) {
+        const r = simulate(sq(['brute', 'vamp', 'vamp', 'mummy', 'sprint']), townFoes(4), townWall(4));   // one Lugnut, Fort Turnip
+        if (r.steps.some(s => s.kind === 'wallfall')) lone++;
+        r.steps.filter(s => s.kind === 'wall').forEach(s => { if (!/hurts himself for \d+/.test(s.text)) loneHurt = false; });
+        const r2 = simulate(sq(['brute', 'brute', 'brute', 'vamp']), townFoes(0), townWall(0));               // three Lugnuts, Pickleton
+        const fall = r2.steps.findIndex(s => s.kind === 'wallfall'); if (fall >= 0) pair++;
+        r2.steps.forEach((s, j) => { if (/over the wall/.test(s.text) && fall >= 0 && j > fall) overOnlyWhileUp = false; });
+      }
+      // half damage: the same hit lands for about half while the wall stands
+      const hit = wall => { let t = 0; for (let n = 0; n < 400; n++) { const z = sq(['shamb']), f = [makeFoe(['farmer', 0, 999], 0, 1)]; simulate(z, f, wall); t += 999 * FOE_HP - f[0].hp; } return t; };
+      const pr = hit(0) > 0 ? hit(500) / hit(0) : 1;
+      const brute = SEEDS.find(s => s.id === 'brute');
+      return { lone, loneHurt, pair, overOnlyWhileUp, pr, wallbreaker: brute.abName === 'Wallbreaker' && !brute.ab.armor && brute.ab.wallbreak > 0, foeHp: makeFoe(['farmer', 2, 10], 0, 1).max === 15 };
+    });
+    ok(w.lone === 0 && w.loneHurt, 'town wall: one Lugnut never breaks it, and hurts himself every time he slams it (' + w.lone + ' falls in 60)');
+    ok(w.pair >= 50 && w.overOnlyWhileUp, 'town wall: two or more Lugnuts break it (' + w.pair + '/60), and "over the wall" hits stop once it falls');
+    ok(w.pr > .4 && w.pr < .62, 'town wall: zombies do about half damage while it stands (' + w.pr.toFixed(2) + ' of normal)');
+    ok(w.wallbreaker && w.foeHp, 'Lugnut is a Wallbreaker (no more Tough), and townsfolk have 50% more health');
+    // a lost torch mob wrecks graves (not Ghost Peppers); a wrecked grave can't be planted and costs coins to repair
+    const g = await tp.evaluate(() => {
+      S.level = 10; S.coins = 1000; S.horde = []; S.nextMob = Date.now() + 1e6;
+      S.plots = S.plots.map((q, i) => i < 10 ? (i % 2 ? { seed: 'pepper', t: Date.now() } : {}) : q === null ? null : {}); save(); refresh();
+      resolveMob(true); closeSheet();
+      const ruined = S.plots.map((q, i) => q && q.ruin ? i : -1).filter(i => i >= 0);
+      const peppers = S.plots.filter(q => q && q.seed === 'pepper').length;
+      const want = ruinCount(mobForce().length);
+      const coins = S.coins, cost = RUIN_COST();
+      return { ruined, peppers, want, state: plotState(S.plots[ruined[0]]), coins, cost, open: S.plots.filter(isOpen).length };
+    });
+    ok(g.ruined.length === g.want && g.want === 4 && g.peppers === 5 && g.state === 'ruined', 'torch mob: a big mob wrecks 4 graves and leaves every Ghost Pepper alone (' + g.ruined.length + ' wrecked)');
+    await tp.click('#field .plot >> nth=' + g.ruined[0]); await tp.waitForTimeout(650);
+    const sheet = await tp.evaluate(() => document.getElementById('sheetBody').innerText);
+    ok(/Wrecked grave/.test(sheet) && /Repair all 4/.test(sheet), 'tapping a wrecked grave offers a repair (and repair all), not the seed picker');
+    await tp.click('#sheetBody .toolbar button.gold'); await tp.waitForTimeout(400);
+    const after = await tp.evaluate(i => ({ p: S.plots[i], coins: S.coins, left: S.plots.filter(q => q && q.ruin).length }), g.ruined[0]);
+    ok(after.p && !after.p.ruin && !after.p.seed && after.coins === g.coins - g.cost && after.left === 3, 'repairing a grave costs ' + g.cost + ' coins and opens it for planting again');
+    await tp.close(); }
   // v35: fights glide, and no fighter is ever squashed, stretched or tilted at an odd angle (only slides and exact quarter turns)
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
     tp.on('pageerror', e => errs.push(e.message));

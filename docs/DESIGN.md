@@ -31,7 +31,7 @@ Every crop has one trait based on a real garden fact (`trait` / `traitTxt` in `S
 | Moon Corn | Wind-pollinated | Corn pollinates best in blocks | +5% sell per other living Moon Corn in the graveyard, max +40% (`CORN_EACH`, `CORN_MAX`). Harvest all counts the yard once first (`yardSnap`) so order doesn't matter |
 | Moonflower | Night bloomer | *Ipomoea alba* opens at dusk | ×1.5 sell when harvested 8 pm–6 am on the phone's clock (`MOONFL_NIGHT`) |
 | Grin Gourd | Three Sisters | Squash grown with corn and beans | Planted while a living Moon Corn is in the yard: grows ×1.25 faster. Decided at planting (`p.sis`) |
-| Ghost Pepper | Capsaicin | Burns mammals; birds can't taste it | Torch mobs never trample it; the loss card says it was "too hot to touch" |
+| Ghost Pepper | Capsaicin | Burns mammals; birds can't taste it | Torch mobs never wreck its grave; the loss card says it was "too hot to touch" |
 | Gloom Plum | Pollinator buddy | Pollinators help fruit set; moonflowers draw sphinx moths | +25% sell while a living Moonflower is in the yard (`MOTH_SELL`) |
 | Venus Snaptrap | Carnivorous | Bog plant that gets nitrogen from bugs; fertilizer burns its roots | Always grows at Blood Meal speed (×1.6); soil feeds can't be used on it (Feed all skips it, no bags spent). Water still works |
 | Spook Cap | Mycelium | A mushroom is the fruit of an underground fungus | 25% on harvest: a free Spook Cap in a random empty grave (`MYCELIUM`). Never overwrites a planted grave |
@@ -83,7 +83,7 @@ Mutants (10% when harvested, or via Mutation Serum for 6 bones) get +50% attack 
 |---|---|---|---|---|---|---|---|
 | Shambler (`shamb`) | 1 | 20 | 40s | 3 | 13 | **Steady** — Cheap and reliable | 8 |
 | Dasher (`sprint`) | 2 | 45 | 1m 15s | 5 | 9 | **Quick** — 35% chance to strike twice | 18 |
-| Lugnut (`brute`) | 4 | 90 | 2m 30s | 5 | 30 | **Tough** — Takes 2 less damage from every hit | 35 |
+| Lugnut (`brute`) | 4 | 90 | 2m 30s | 5 | 30 | **Wallbreaker** (v37, replaced Tough) — In a raid, slams the town wall every turn while it stands and loses 7% of his max health each time (it can knock him out). One Lugnut can't break a wall alone; two or more in the same round can (see Town walls) | 35 |
 | Wrapster (`mummy`) | 6 | 140 | 3m 40s | 7 | 24 | **Wrap** — 30% chance to wrap up its target so it loses a turn | 55 |
 | Night Count (`vamp`) | 8 | 220 | 5m 20s | 11 | 28 | **Drain** — Heals half the damage it deals | 90 |
 | Mossback (`moss`) | 5 | 110 | 3m 0s | 5 | 34 | **Photosynthesis** — heals 3 at the start of each of its turns (below full health), then still attacks | 45 |
@@ -105,6 +105,8 @@ Mossback and Sporeling were tuned in fights, not just on paper: 4 Mossbacks beat
 | Scarecrow-Bot (`robot`) | **Sweep** — Armored, and every swing hits two zombies |
 
 ## Towns
+**v37: townsfolk have 50% more health (`FOE_HP`)** and each town's attack is scaled by `TOWN_ATK` (`[1.1, .52, .38, .33, .38, .41, .46]`), tuned with the town walls so raids are harder than before but winnable (see Balance targets). The table below shows the base numbers before those two changes.
+
 Each town must be overrun before the next unlocks. After each win the town rebuilds **20% stronger** (up to +200%); repeat loot is 60% coins (+10% per rebuild), half bones, half XP.
 
 | Town | Level | Defenders (attack/health) | Coins | Bones | XP |
@@ -120,7 +122,15 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 ## Battle rules
 - Every round, all living fighters act in random order. Damage is attack × 75–125%, doubled on a critical (8% base, Sheriff 30%), minus the target's armor (minimum 1).
 - Abilities: **quick** (chance of a second swing), **armor** (flat damage reduction), **stun/wrap** (target skips its next turn), **drain** (heal half of damage dealt), **heal** (Hedge Wizard heals an ally under 60% health, 60% of the time), **cleave** (hit two targets), **rally** (allies +1 attack when it falls), **shield** (blocks first hit), **backup** (summons a Guard Dog once below half health), **taunt** (45% chance to take a hit aimed at an ally).
-- Odds labels compare squad power to defense: Easy ≥ 1.5×, Fair ≥ 1.15×, Risky ≥ 0.9×, otherwise Deadly.
+- Odds labels (v37) come from 40 quick practice fights with that squad against that town, wall included (`winRate()`, remembered until the squad or the town changes): Easy ≥ 85% wins, Fair ≥ 60%, Risky ≥ 30%, otherwise Deadly.
+
+## Town walls (v37)
+- Every raid is fought against the town's wall (`simulate(mine, foes, townWall(ti))`). Torch mobs at your graveyard have no wall.
+- Wall strength: `WALL_BASE` = 12, 16, 20, 26, 32, 40, 48 for Pickleton → The Capital, times the town's rebuild strength (`townMult`).
+- While the wall stands, zombies' hits on townsfolk (and spore splash) do **half damage** (`WALL_CUT`, at least 1). The log says "over the wall".
+- **Lugnuts** (Wallbreaker) slam the wall instead of attacking, every turn while it stands: the wall loses the Lugnut's attack × 75–125%, and he loses 7% of his max health (at least 1), which can knock him out.
+- **One Lugnut can't break it:** the wall never drops below 1 from a round's first Lugnut, and at the end of every round in which fewer than two Lugnuts hit it, the townsfolk patch it back to full (step `patch`). When two or more Lugnuts hit it in the same round, the damage sticks, and it falls when it reaches 0 (step `wallfall`). After that, every hit does full damage and Lugnuts fight normally.
+- On screen: the wall runs along the townsfolk's side of the road (`#twall`), cracks while damaged, shows a strength bar, and falls to rubble (`tileWall`, `tileWallCrack`, `tileWallBroke`).
 
 ## Computers and tablets (v25)
 - A wide window (landscape, at least 900 px wide and 601 px tall, and at least 5:4) gets the same sideways layout as a phone on its side: tabs down the left, graveyard 5 across in the middle, side column on the right. The media query is the second line of the sideways `@media` in `index.html`; `SIDEWAYS` in `game.js` is the same query for the code (`fitTitle()`, wheel zoom). Squarer or narrower windows keep the upright layout.
@@ -177,7 +187,13 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 - If the game is open when a mob arrives, the fight is shown on the battlefield (`playBattle(..., atHome=true)`), then the result is applied. If the game was closed, the result is applied straight away and shown as a report.
 - Start after your first overrun town. Arrive every 7–12 minutes (also resolved when you reopen the game).
 - Size: 2 + level ÷ 2.5 (max 6). Stronger with level and with total town rebuilds.
-- **Win:** coins (10 × level), bones (1 + level ÷ 3), XP. **Lose:** 2 planted plots trampled and 15% of coins stolen.
+- Mob townsfolk hit with `MOB_ATK` (0.75) of their base attack and have the 50% health boost (v37).
+- **Win:** coins (10 × level), bones (1 + level ÷ 3), XP. **Lose:** 15% of coins stolen, and the mob **wrecks graves** (v37): `ruinCount` = mob size − 2, between 1 and 4, picked at random from open and planted graves (not Ghost Peppers). Whatever was growing there is lost.
+
+## Wrecked graves (v37)
+- A wrecked grave is `{ruin: 1}` in `S.plots` (old saves never have one, so nothing needs migrating). `plotState()` returns `'ruined'`; it can't be planted, watered or harvested, and Plant all, Mycelium spread and the walkthrough skip it (`isOpen()`).
+- It shows torn-up soil (`bedRuin`), a snapped headstone (`hsBroken`) and its repair price. Tapping it opens the repair pop-up (`repairSheet()`): repair it, or repair all wrecked graves at once.
+- Repair cost: `RUIN_COST` = 20 + 10 × level coins per grave. A repaired grave is an open grave again.
 
 ## Progression
 | Level | XP needed |
@@ -218,7 +234,7 @@ Plot costs (plots 9–20): 60, 90, 130, 180, 250, 330, 420, 520, 650, 800, 1000,
 ## Balance targets (check with `npm run balance`)
 | Fight | Typical first-try squad | Target win rate |
 |---|---|---|
-| Pickleton, Hayford | 3–4 Shamblers/Dashers | ~95–100% (teaching) |
-| Mudbury → Castle Kale | level-appropriate squad, no mutants | ~40–60% |
-| The Capital | level-10 squad | near 0% without mutants, ~95%+ with 3 mutants |
-| Torch mobs | reasonable home horde | 95–100% early, ~70–80% later |
+| Pickleton, Hayford | 3–4 Shamblers/Dashers | ~85–95% (teaching) |
+| Mudbury → Castle Kale | level-appropriate squad, no mutants (two Lugnuts from Cobble Creek on) | ~25–35% (harder since v37: town walls and +50% townsfolk health; fights last about 2–2½ times longer) |
+| The Capital | level-10 squad | ~20% without mutants, ~85–90% with 3 mutants |
+| Torch mobs | reasonable home horde | ~100% early, ~50–80% later |

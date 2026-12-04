@@ -694,6 +694,24 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 /* the "Raiding Hayford" label stands at the left end of the dirt road like a sign, so it doesn't hide the houses */
 .mid{position:relative}
 .vs{top:50%;left:6px;right:auto;transform:translateY(-50%);font-size:14px;z-index:1;white-space:nowrap}
+
+/* ================= Town walls and wrecked graves (v37) =================
+   In a raid the town's wall runs along the townsfolk's side of the road (it hides their feet, so they stand behind it).
+   It cracks when a Lugnut slams it, is patched back between rounds, and falls to rubble when two or more Lugnuts break it.
+   The little bar on the wall shows how much smashing it can still take. Torch mob fights at home have no wall. */
+.twall{position:absolute;left:0;right:0;top:-20px;height:24px;background:var(--wall) 0 0/64px 24px repeat-x;z-index:1;pointer-events:none}
+.twall.cracked{background-image:var(--wallCrack)}
+.twall.down{background-image:var(--wallBroke)}
+.twall.none{display:none}
+.twall .whp{position:absolute;right:8px;top:-9px;width:52px;height:6px;background:#000b;box-shadow:0 0 0 1px #0008}
+.twall .whp i{display:block;height:100%;width:100%;background:#b9b4d0;transition:width .25s}
+.twall.down .whp{display:none}
+.pt.wallnum{font-size:15px;color:#e8e4f6;text-shadow:0 2px 0 #000;white-space:nowrap;transform:translate(-50%,-50%);z-index:4}
+/* a grave a torch mob wrecked: torn-up soil, a snapped headstone, and the repair cost */
+.plot.ruined{background:var(--bedRuinImg) 0 0/100% 100%;justify-content:center}
+.plot .fix{position:relative;top:14%;display:inline-flex;align-items:center;gap:2px;font-size:12px;color:#ffe9a3;background:#120c1ecc;padding:1px 5px;white-space:nowrap}
+.plot .fix .mi{width:13px;height:13px}
+.wline{margin:6px 0 4px;font-size:13px;color:var(--muted);line-height:1.35}.wline .mi{margin-right:4px}
 </style>
 </head>
 <body>
@@ -743,7 +761,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
         <div class="ground">
           <div class="skyline" id="skyline" aria-hidden="true"></div>
           <div class="side" id="foes"></div>
-          <div class="mid"><div class="vs" id="vsTxt">VS</div></div>
+          <div class="mid"><div class="twall" id="twall" aria-hidden="true"><div class="whp"><i></i></div></div><div class="vs" id="vsTxt">VS</div></div>
           <div class="side" id="mine"></div>
         </div>
       </div>
@@ -781,7 +799,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=36"></script>
-<script src="game.js?v=36"></script>
+<script src="art.js?v=37"></script>
+<script src="game.js?v=37"></script>
 </body>
 </html>

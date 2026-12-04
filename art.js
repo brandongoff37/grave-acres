@@ -256,6 +256,31 @@ def('tilePath',32,g=>{g.rect(0,6,32,20,SOIL,{L:.6,fx:16});g.rect(0,11,32,1,dk(SO
   g.px([[4,8],[13,15],[22,9],[28,23],[9,24],[19,18]],'#9a7048');g.px([[7,14],[25,16]],'#5a3d25');
   for(const x of [1,6,12,18,23,29]){g.px([[x,6],[x+1,5]],'#46634d');g.px([[x+2,26],[x+3,27]],'#46634d')}g.finish({rim:false})});
 // ground texture for the graveyard (repeats): dark grass with tufts and a few pebbles
+// ---------- v37: wrecked graves and town walls ----------
+// a grave bed a torch mob tore up: churned clods, a scorch mark, chips of broken headstone
+def('bedRuin',48,g=>{const S=SOIL;g.rect(2,3,44,21,S,{L:.5,fx:16});g.rect(2,24,44,4,S,{L:.24});
+  g.ball(30,14,9,5,'#2a2030',{fx:1});g.ball(31,14,6,3,'#1d1724',{fx:1});                                     // scorch from a torch
+  for(const [x,y,r] of [[8,8,3],[14,18,2.5],[22,6,2],[40,20,3],[38,6,2],[6,20,2]])g.ball(x,y,r,r*.8,'#9a7048',{bias:.05});   // dug-up clods
+  g.px([[12,11],[13,11],[25,20],[26,21],[42,12],[18,22],[34,24]],'#a9a6c2');g.px([[12,12],[26,22],[42,13]],'#6f6c88');   // stone chips
+  g.px([[2,4],[45,4],[2,23],[45,22]],'#4f8a48');g.finish({rim:false})},1,30);
+// a headstone snapped in two: the stump still standing, the top lying in the dirt
+def('hsBroken',32,g=>{g.shadow(17,37,12,2.6,.35);base3(g,4,24);
+  g.poly([[7,32],[7,20],[10,18],[13,21],[16,17],[19,20],[22,18],[25,21],[25,32]],STONE,{L:.58});g.rect(7,19,18,1,dk(STONE,.2),{fx:1});
+  g.px([[11,24],[12,25],[20,27],[21,26]],dk(STONE,.35));
+  g.poly([[2,36],[4,31],[9,29],[14,30],[16,34],[14,37],[4,37]],STONE,{L:.85});g.px([[6,33],[9,32],[12,33]],dk(STONE,.35));   // the top piece, lying down
+  g.px([[26,35],[28,36],[24,37]],STONE);moss(g,[[8,31],[24,31]]);g.finish()},1,40);
+def('hammer',16,g=>{g.line(4,13,10,7,'#a8774a',{w:2});g.rect(8,2,7,4,'#b9bdd0',{L:.75});g.rect(8,2,7,1,'#e8ebf5',{fx:1});g.finish({rim:false})});
+// the town wall across the townsfolk's side of the road (32×12, repeats sideways, shown at 2×): whole, cracked, and rubble
+const wallBase=(g)=>{const W='#9a96a8';g.rect(0,0,32,2,W,{L:.95});g.rect(0,2,32,10,W,{L:.55});
+  for(let y=2;y<12;y+=3){g.rect(0,y+2,32,1,dk(W,.35),{fx:1});for(let x=((y/3)%2)*4;x<32;x+=8)g.rect(x,y,1,3,dk(W,.35),{fx:1})}
+  g.rect(0,11,32,1,dk(W,.5),{fx:1});g.px([[5,1],[20,1],[29,1]],lt(W,.3));g.px([[11,6],[26,9]],'#5fa84a')};
+def('tileWall',32,g=>{wallBase(g);g.finish({rim:false})},1,12);
+def('tileWallCrack',32,g=>{wallBase(g);g.px([[8,2],[9,3],[9,4],[10,5],[9,6],[10,7],[22,4],[23,5],[22,6],[23,7],[24,8],[23,9]],'#2a2638');g.px([[15,0],[16,0],[16,1],[3,0]],'#4a4560');g.finish({rim:false})},1,12);   // chips knocked off the top
+def('tileWallBroke',32,g=>{const W='#9a96a8';
+  const top=x=>7+Math.round(2*Math.sin(x*.9)+1.2*Math.sin(x*2.3));
+  for(let x=0;x<32;x++){const t=top(x);if(x%11===5||x%11===6)continue;for(let y=t;y<12;y++)g.put(x,y,y===t?lt(W,.1):W,y===t?.9:.5,0,1)}
+  for(const [x,y] of [[3,5],[12,4],[19,6],[27,5],[8,3]])g.rect(x,y,2,2,W,{L:.8});
+  g.px([[4,10],[14,9],[24,10]],dk(W,.4));g.finish({rim:false})},1,12);
 // the night sky over a fight (v36): bands of color that get lighter toward the horizon (with a checkerboard of pixels
 // between bands, the pixel-art way to blend), a few stars, and a line of distant hills. 64×24, repeats sideways, shown at 2×.
 def('tileSky',64,g=>{const B=['#15112a','#1e1838','#272046','#312855','#3b3163'];
