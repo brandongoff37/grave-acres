@@ -14,7 +14,7 @@ Each sprite is a grid of square pixels:
 | 48×48 | zombies and townsfolk (full body) |
 | 40×40 | crops, every growing stage, the rising hand |
 | 48×30 | grave beds (`bed`, `bedOpen`) |
-| 32×40 | headstones, crosses, gargoyle, urn |
+| 32×40 | headstones, obelisk, wooden board, lantern post, gargoyle, urn (no crosses) |
 | 64×64 | the dead oak and the mausoleum |
 | 32×32 | torch, chest, moon, ground and road tiles, app icon |
 | 16×16 | icons (coin, bone, star, feeds …) and the fence tile (16×24) |

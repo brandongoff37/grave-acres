@@ -3,6 +3,10 @@
 
 
 
+## v33 — no more cross headstones (2026-12-04)
+
+- **The two cross headstones are gone.** The stone cross is now a **stone obelisk** (a tall pointed pillar on a stepped plinth, with a carved band and moss), and the crooked wooden cross is now a **leaning wooden post with a little glowing lantern** hanging from its arm. Every grave keeps the same spot in the pattern, so the graveyard still has the same mix of stones, wood, a gargoyle and an urn. The town skyline in fights uses the new markers too.
+
 ## v32 — a sharper title logo (2026-12-04)
 
 - **Fewer layers on the GRAVE ACRES logo.** Each letter used to stack a light highlight stripe, a raised edge, a second darker band and a soft shadow, so every bar had four thin stripes and the logo looked fuzzy. Now each letter is one flat color with a single solid 1-pixel edge for depth and one dark outline all the way around. Still pixel art, just sharper.

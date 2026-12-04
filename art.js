@@ -117,15 +117,21 @@ def('stone0',32,g=>{g.shadow(17,37,12,2.6,.35);base3(g,4,24);
   g.poly([[7,32],[7,12],[9,7],[13,4],[19,4],[23,7],[25,12],[25,32]],STONE,{L:.58});g.poly([[9,7],[13,4],[19,4],[23,7],[22,5],[19,2],[13,2],[10,5]],STONE,{L:.95});
   for(const [y,w] of [[13,10],[16,10],[19,8]])g.rect(16-w/2,y,w,1,dk(STONE,.35),{fx:1});g.px([[21,9],[20,10],[21,11],[20,12],[21,13]],dk(STONE,.45));
   moss(g,[[8,30],[24,30],[9,29],[23,29],[10,31],[22,31]]);g.finish()},1,40);
-// stone cross
+// stone obelisk: a tall pointed pillar on a slab, with a carved band and moss
 def('stone2',32,g=>{g.shadow(17,37,11,2.6,.35);base3(g,7,18);
-  g.rect(13,6,6,26,STONE,{L:.58});g.rect(13,4,6,2,STONE,{L:.95});g.rect(6,12,20,6,STONE,{L:.58});g.rect(6,10,7,2,STONE,{L:.95});g.rect(19,10,7,2,STONE,{L:.95});
-  g.px([[15,14],[16,13],[16,15],[17,14]],dk(STONE,.35));g.px([[14,22],[15,23],[14,24]],dk(STONE,.4));moss(g,[[8,30],[23,30],[9,31]]);g.finish()},1,40);
-// wooden cross, a little crooked
-def('wood0',32,g=>{g.shadow(17,37,10,2.4,.35);g.ball(16,34,7,2.4,'#6b4a2e',{bias:-.1});
-  g.poly([[14,8],[18,8],[18,34],[14,34]],WOOD,{L:.55});g.poly([[14,8],[18,8],[18,6],[14,6]],WOOD,{L:.9});
-  g.poly([[6,15],[26,13],[26,18],[6,20]],WOOD,{L:.55});g.poly([[6,15],[26,13],[26,11],[6,13]],WOOD,{L:.9});
-  g.px([[15,11],[16,24],[15,29],[10,17],[22,15]],dk(WOOD,.35));g.px([[16,16],[16,17]],'#3a3550');g.finish()},1,40);
+  g.rect(11,26,10,5,STONE,{L:.5});g.rect(10,24,12,2,STONE,{L:.95});          // a stepped plinth
+  g.poly([[12.5,24],[13,9],[19,9],[19.5,24]],STONE,{L:.58});                     // the shaft, a little narrower at the top
+  g.poly([[13,9],[16,3],[19,9]],STONE,{L:.95});g.px([[16,3],[16,4]],lt(STONE,.3)); // the pointed cap catches the moonlight
+  g.rect(13,12,6,1,dk(STONE,.35),{fx:1});g.px([[15,15],[16,15],[15,17],[16,17],[15,19],[16,19]],dk(STONE,.3));g.px([[18,20],[18,21]],dk(STONE,.45));
+  moss(g,[[8,30],[23,30],[9,31],[12,25]]);g.finish()},1,40);
+// leaning wooden post with a little lantern hanging from its arm (the lantern glows)
+def('wood0',32,g=>{g.shadow(17,37,10,2.4,.35);g.ball(15,34,7,2.4,'#6b4a2e',{bias:-.1});
+  g.poly([[12,34],[13,7],[16,7],[16,34]],WOOD,{L:.55});g.poly([[13,7],[16,7],[16,5],[13,5]],WOOD,{L:.9});      // the post
+  g.poly([[16,9],[25,8],[25,10],[16,11]],WOOD,{L:.6});g.poly([[16,9],[25,8],[25,7],[16,8]],WOOD,{L:.9});      // the arm
+  g.px([[23,11],[23,12]],'#3a3550');                                                                         // the hook
+  g.rect(21,13,5,1,'#4a4560',{L:.7});g.rect(21,14,5,5,'#ffcf4a',{fx:1});g.rect(22,15,3,3,'#fff3b0',{fx:1});g.rect(21,19,5,1,'#4a4560',{L:.5});   // the lantern
+  g.px([[20,15],[26,16],[23,20]],'#ffcf4a88');
+  g.px([[14,12],[15,20],[14,27]],dk(WOOD,.35));g.px([[13,30],[16,31]],MOSS);g.finish()},1,40);
 // a notched wooden board
 def('wood2',32,g=>{g.shadow(17,37,10,2.4,.35);g.ball(16,34,8,2.4,'#6b4a2e',{bias:-.1});
   g.poly([[9,35],[9,10],[12,7],[16,9],[20,6],[23,9],[23,35]],WOOD,{L:.55});g.poly([[9,10],[12,7],[16,9],[20,6],[23,9],[23,7],[20,4],[16,7],[12,5],[9,8]],WOOD,{L:.9});

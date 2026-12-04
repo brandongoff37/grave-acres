@@ -357,7 +357,7 @@ const nextLockedIndex = () => S.plots.findIndex(p=>p===null);
 // the pixel ground and dirt textures repeat across the graveyard and the graves
 for(const [v,k] of [['--grass','tileGrass'],['--bedImg','bed'],['--bedOpenImg','bedOpen'],['--moonImg','moon'],['--path','tilePath']])document.documentElement.style.setProperty(v,'url("data:image/svg+xml,'+encodeURIComponent(artRects(k).replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
 document.documentElement.style.setProperty('--fence','url("data:image/svg+xml,'+encodeURIComponent(artRects('fence').replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'))+'")');
-// Which headstone each grave keeps: carved stone, weathered wood, and three gargoyles. No crosses.
+// Which headstone each grave keeps: rounded stones, obelisks, wooden boards, lantern posts, a gargoyle and an urn. No crosses.
 const GROW_STAGE=.45;
 const HEADSTONES=['stone0','wood2','stone2','garg0','wood0','stone0','wood2','stone2','stone2','wood0','garg1','stone0','wood0','stone2','stone0','wood2','stone0','garg0','wood2','stone2'];
 function headstone(i){
