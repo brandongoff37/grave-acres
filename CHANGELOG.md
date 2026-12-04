@@ -3,6 +3,13 @@
 
 
 
+## v35 — smooth fights (2026-12-04)
+
+- **Fights glide.** Running in, lunges, hops, knockbacks, sparks, damage numbers, screen shakes and the loot chest used to move in jerky steps about 12 times a second. Now they move smoothly, like the graveyard's background. Fighters still play their own drawn frames (the idle loop and the attack pose).
+- **No more squashed or tilted fighters.** The old moves squashed, stretched, slanted and tilted the characters, which warped their pixels. Now every move is a slide or a hop. Spin attacks and knockdowns tumble in quarter turns (a picture turned exactly 90° keeps its pixels square), and a fallen fighter lies at exactly 90° instead of 84°.
+- **Calmer idle.** Between turns, zombies sway a pixel side to side and townsfolk bounce on their toes, instead of the old tilt-and-squash. Their drawn breathing frames do the rest.
+- A critical hit shakes the screen hard instead of zooming in (zooming blurs pixel art).
+
 ## v34 — smoother graveyard motion, and a building for every town (2026-12-04)
 
 - **The tree sways smoothly.** Its sway used to be a slant on the whole picture that moved in four big jumps, which warped the pixels. Now the sway is drawn into the tree itself as 8 frames: the top bends one pixel at a time and eases back, as fluid as pixel art gets without stretching anything. The title screen's tree sways the same way.

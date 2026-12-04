@@ -256,14 +256,17 @@ const clock = s => {s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+Strin
 // --- 3D effects. Each one is skipped if the phone asks for reduced motion or can't animate this way.
 // The sideways layout: phones on their side, and computers or tablets with a wide window (matches the CSS in index.html)
 const SIDEWAYS='(orientation:landscape) and (max-height:600px), (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4)';
-// Pixel animation: every animation the game plays from code moves in visible steps, about PIXEL_FPS frames a second,
+// Pixel animation: every animation the game plays from code moves in visible steps, about PIXEL_FPS frames a second
+// (except fights, which glide; see v35 below),
 // instead of gliding smoothly (the CSS ones get the same treatment in index.html)
 const PIXEL_FPS=12;
 (()=>{const animate=Element.prototype.animate;
   Element.prototype.animate=function(frames,opts){
     const o=typeof opts==='number'?{duration:opts}:Object.assign({},opts||{});
-    if(typeof o.duration==='number'&&o.duration>0)o.easing='steps('+Math.max(2,Math.round(o.duration*PIXEL_FPS/1000))+',jump-end)';
-    if(Array.isArray(frames))frames=frames.map(k=>{if(!k)return k;const c=Object.assign({},k);delete c.easing;
+    // Fights (v35) move as smoothly as the graveyard's background: they keep their own easing. Everything else steps.
+    const fight=!!(this.closest&&this.closest('#battle'));
+    if(!fight&&typeof o.duration==='number'&&o.duration>0)o.easing='steps('+Math.max(2,Math.round(o.duration*PIXEL_FPS/1000))+',jump-end)';
+    if(Array.isArray(frames))frames=frames.map(k=>{if(!k)return k;const c=Object.assign({},k);if(!fight)delete c.easing;
       // The scenes are flat 3/4 pictures (v27), so a move toward the camera or up off the ground (the third number of translate3d) becomes a move up the screen
       if(typeof c.transform==='string')c.transform=c.transform.replace(/translate3d\(\s*(-?[\d.]+)(?:px)?\s*,\s*(-?[\d.]+)(?:px)?\s*,\s*(-?[\d.]+)(?:px)?\s*\)/g,(m,x,y,z)=>'translate('+(+x)+'px,'+(+y-.55*z).toFixed(1)+'px)');
       return c});
@@ -964,13 +967,13 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     if(drop&&anim){   // a summoned Guard Dog comes running in from the side of the field
       const from=el.offsetLeft<box.clientWidth/2?-1:1;
       el.animate([{transform:'translate3d('+from*220+'px,0,0)'},{transform:'translate3d('+from*30+'px,0,10px)',offset:.6},{transform:'translate3d(0,0,0)'}],{duration:520,easing:'ease-out'});
-      A_(body(el),[{transform:'rotate('+(-from*14)+'deg)'},{transform:'rotate(0)'}],{duration:520});setTimeout(()=>dust(el,5),480)}
+      A_(body(el),[{transform:'translateY(-4px)'},{transform:'none',offset:.3},{transform:'translateY(-3px)',offset:.6},{transform:'none'}],{duration:520,easing:'ease-in-out'});setTimeout(()=>dust(el,5),480)}
   };
   mine.forEach((u,i)=>add(u,i,'m'));foes.forEach((u,i)=>{if(!u.summoned)add(u,i,'f')});
   // Both sides march onto the field, then the fight is called
   if(anim){[['m',1],['f',-1]].forEach(([side,dir])=>els[side].forEach((el,i)=>{if(!el)return;
     el.animate([{transform:'translate3d(0,'+dir*70+'px,0)',opacity:0},{opacity:1,offset:.3},{transform:'translate3d(0,0,0)',opacity:1}],{duration:620,delay:i*70,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'});
-    A_(body(el),[{transform:'translateY(0)'},{transform:'translateY(-6px) rotate(-4deg)'},{transform:'translateY(0)'},{transform:'translateY(-6px) rotate(4deg)'},{transform:'translateY(0)'}],{duration:620,delay:i*70})}));
+    A_(body(el),[{transform:'translateY(0)'},{transform:'translateY(-6px)'},{transform:'translateY(0)'},{transform:'translateY(-6px)'},{transform:'translateY(0)'}],{duration:620,delay:i*70,easing:'ease-in-out'})}));
     setTimeout(()=>{if(!over){say('FIGHT!','fight');shake()}},640)}
   // A number or word pops up over a fighter's head
   const pop=(el,text,cls)=>{
@@ -996,13 +999,15 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
       shoot:[[0,0,0],[.2,-.06,0],[.3,-.12,4],[hitAt,.02,0],[1,0,0]],   // stays put and fires
     }[m.move]||[];
     A.animate(legs.map(([o,f,z])=>({offset:o,transform:tr(f,z)})),{duration:dur,easing:'ease-in-out'});
-    // the body: squash to wind up, stretch and lean into the move, snap through the blow, settle
+    // the body (v35): crouch to wind up, hop and lunge into the blow, settle. Only slides and hops, never squash, stretch or tilt,
+    // so every pixel stays square. A spin attack tumbles in quarter turns (a picture turned exactly 90° keeps square pixels).
+    const T_=(x,y)=>'translate('+x+'px,'+y+'px)',Q=n=>'rotate('+n*dir*90+'deg)',STEP='steps(1,end)';
     const poses={
-      leap:[{offset:0,transform:'none'},{offset:.16,transform:'scale(1.2,.78)'},{offset:.3,transform:'scale(.88,1.18) rotate('+lean+'deg)'},{offset:hitAt,transform:'scale(1.3,.72) rotate('+lean*.5+'deg)'},{offset:.6,transform:'scale(.95,1.05)'},{offset:1,transform:'none'}],
-      spin:[{offset:0,transform:'none'},{offset:.15,transform:'scale(1.1,.9)'},{offset:.35,transform:'rotate('+dir*180+'deg)'},{offset:hitAt,transform:'rotate('+dir*360+'deg) scale(1.1,.95)'},{offset:.75,transform:'rotate('+dir*360+'deg)'},{offset:1,transform:'rotate('+dir*360+'deg)'}],
-      glide:[{offset:0,transform:'none'},{offset:.2,transform:'rotate('+(-lean*.6)+'deg) translateY(-4px)'},{offset:.4,transform:'rotate('+lean+'deg) scale(1.05)'},{offset:hitAt,transform:'rotate('+lean*1.6+'deg) scale(1.12,.92)'},{offset:.7,transform:'rotate('+(-lean*.3)+'deg)'},{offset:1,transform:'none'}],
-      shoot:[{offset:0,transform:'none'},{offset:.2,transform:'scale(1.06,.94) rotate('+(-lean*.5)+'deg)'},{offset:.3,transform:'scale(.94,1.08) rotate('+(-lean)+'deg)'},{offset:.34,transform:'scale(1.12,.9) rotate('+lean*.6+'deg)'},{offset:.5,transform:'none'},{offset:1,transform:'none'}],
-    }[m.move]||[{offset:0,transform:'none'},{offset:.12,transform:'scale(1.14,.84) rotate('+(-lean*.6)+'deg)'},{offset:.3,transform:'scale(.92,1.1) rotate('+lean+'deg)'},{offset:.4,transform:'scale(.96,1.06) rotate('+lean*1.3+'deg)'},{offset:hitAt,transform:'scale(1.22,.82) rotate('+lean*1.8+'deg)'},{offset:.62,transform:'scale(.95,1.05) rotate('+(-lean*.4)+'deg)'},{offset:1,transform:'none'}];
+      leap:[{offset:0,transform:'none'},{offset:.16,transform:T_(0,4)},{offset:.3,transform:T_(0,-3)},{offset:hitAt,transform:T_(dir*3,3)},{offset:.62,transform:T_(0,1)},{offset:1,transform:'none'}],
+      spin:[{offset:0,transform:'none',easing:STEP},{offset:.2,transform:Q(1),easing:STEP},{offset:.3,transform:Q(2),easing:STEP},{offset:.4,transform:Q(3),easing:STEP},{offset:hitAt,transform:Q(4),easing:STEP},{offset:1,transform:Q(4)}],
+      glide:[{offset:0,transform:'none'},{offset:.2,transform:T_(0,-4)},{offset:.4,transform:T_(dir*2,-6)},{offset:hitAt,transform:T_(dir*5,-2)},{offset:.72,transform:T_(0,-3)},{offset:1,transform:'none'}],
+      shoot:[{offset:0,transform:'none'},{offset:.2,transform:T_(0,2)},{offset:.3,transform:T_(-dir*2,0)},{offset:.34,transform:T_(-dir*5,-1)},{offset:.5,transform:'none'},{offset:1,transform:'none'}],
+    }[m.move]||[{offset:0,transform:'none'},{offset:.12,transform:T_(-dir*2,3)},{offset:.3,transform:T_(0,-5)},{offset:.4,transform:T_(dir*2,-3)},{offset:hitAt,transform:T_(dir*5,1)},{offset:.62,transform:T_(dir,0)},{offset:1,transform:'none'}];
     A_(body(A),poses,{duration:dur,easing:'ease-in-out'});
     if(m.move==='dash')for(let g=1;g<=3;g++)setTimeout(()=>{if(over)return;const [x,y,w]=at(A);const ghost=part(x,y,'ghost',art(u.k));ghost.style.width=ghost.style.height=w+'px';ghost.style.marginLeft=-w/2+'px';ghost.style.marginTop=-w*.55+'px';
       gone(ghost.animate([{opacity:.5},{opacity:0}],{duration:260}),ghost)},dur*(.18+g*.07));
@@ -1018,11 +1023,11 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
     if(m.fx==='slam'){const r=document.createElement('span');r.className='ring big';T.appendChild(r);setTimeout(()=>r.remove(),520);dust(T,8);shake(crit)}
     if(m.fx==='bonk')burst(x,y-w*.4,{n:5,colors:['#ffe58a'],spread:24,size:6,dur:500,up:8});
     burst(x,y,{n:crit?14:8,colors:t.side==='m'?['#9be886','#c9f2b8','#fff']:['#fff','#ffe58a','#ffb56a'],spread:crit?52:34,size:crit?8:6,dur:crit?650:480});
-    if(crit){shake(true);stage.animate([{transform:'scale(1)'},{transform:'scale(1.045)',offset:.25},{transform:'scale(1)'}],{duration:380,easing:'ease-out'});say('CRITICAL!','crit')}
-    A_(body(T),[{filter:'brightness(3.2) saturate(.2)',transform:'scale(1.12,.86) rotate('+(flip?8:-8)+'deg)'},{filter:'none',transform:'scale(.94,1.06) rotate('+(flip?-4:4)+'deg)',offset:.45},{filter:'none',transform:'none'}],{duration:340,easing:'ease-out'});
+    if(crit){shake(true);say('CRITICAL!','crit')}
+    A_(body(T),[{filter:'brightness(3.2) saturate(.2)',transform:'translate('+(flip?-3:3)+'px,1px)'},{filter:'none',transform:'translate('+(flip?2:-2)+'px,0)',offset:.45},{filter:'none',transform:'none'}],{duration:340,easing:'ease-out'});
     if(down){   // knocked clean off its feet: flies back, spins, and lands
       T.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+kx*2+'px,'+ky*2+'px,60px)',offset:.4},{transform:'translate3d('+kx*3+'px,'+ky*3+'px,0)',offset:.8},{transform:'translate3d('+kx*2.6+'px,'+ky*2.6+'px,8px)',offset:.9},{transform:'translate3d(0,0,0)'}],{duration:760,easing:'ease-out'});
-      A_(body(T),[{transform:'rotate(0)'},{transform:'rotate('+(flip?-1:1)*280+'deg) scale(.9)',offset:.7},{transform:'rotate('+(flip?-1:1)*360+'deg)'}],{duration:760,easing:'ease-out'});
+      {const q=n=>({transform:'rotate('+Math.min(n,4)*(flip?-90:90)+'deg)',offset:Math.min(1,n*.2),easing:'steps(1,end)'});A_(body(T),[{transform:'none',offset:0,easing:'steps(1,end)'},q(1),q(2),q(3),q(4),q(5)],{duration:760})}   // tumbles in quarter turns
       setTimeout(()=>{if(!over){dust(T,7);ko(T,t.side)}},600);
     }else T.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+kx+'px,'+ky+'px,6px)',offset:.25},{transform:'translate3d(0,0,0)'}],{duration:360,easing:'ease-out'});
   }
@@ -1073,11 +1078,11 @@ function playBattle(title,mine,foes,result,onDone,atHome,town){
       timer=setTimeout(()=>{if(over)return;struck(A,T,{k:'spore'},list(st.t[0])[st.t[1]],false,st.hp[st.t[0]==='m'?0:1][st.t[1]]<=0);apply(st.hp,false);timer=setTimeout(step,d*.5)},d*.45);
     }else if(st.kind==='heal'&&A&&T){
       A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,22px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:d*.7});
-      A_(body(A),[{transform:'none'},{transform:'scale(.9,1.12) rotate(-6deg)',offset:.35},{transform:'none'}],{duration:d*.7});
+      A_(body(A),[{transform:'none'},{transform:'translateY(-6px)',offset:.35},{transform:'none'}],{duration:d*.7,easing:'ease-in-out'});
       if(A!==T)shot(A,T,'heal',d*.5);   // Photosynthesis heals itself, so there's nothing to throw
       timer=setTimeout(()=>{if(over)return;apply(st.hp,false);timer=setTimeout(step,d*.55)},d*.5);
     }else{
-      if(A&&st.kind==='stun'){pop(A,'Wrapped!','txt');A_(body(A),[{transform:'none'},{transform:'rotate(-9deg) scale(1.04,.96)'},{transform:'rotate(9deg) scale(1.04,.96)'},{transform:'rotate(-7deg)'},{transform:'none'}],{duration:d*.8});wrap(A)}
+      if(A&&st.kind==='stun'){pop(A,'Wrapped!','txt');A_(body(A),[{transform:'none'},{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'translateX(-2px)'},{transform:'none'}],{duration:d*.8,easing:'ease-in-out'});wrap(A)}
       else if(A&&/rallying cry/.test(st.text)){els[st.a[0]].forEach(el=>{if(el&&!el.classList.contains('dead')){A_(el,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,20px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:420});pop(el,'+1','txt');if(anim){const [x,y]=at(el);burst(x,y,{n:5,colors:['#ffcf4a'],spread:20,size:5,dur:500,up:10})}}})}
       else if(A&&/steps in front/.test(st.text)){A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,24px)',offset:.4},{transform:'translate3d(0,0,0)'}],{duration:340});pop(A,'Bodyguard!','txt')}
       else if(A)A_(A,[{transform:'translate3d(0,0,0)'},{transform:'translate3d(0,0,22px)'},{transform:'translate3d(0,0,0)'}],{duration:300,easing:'ease-out'});
@@ -1105,7 +1110,7 @@ function openChest(){
   b.classList.add('open');sfx.raise();buzz([20,30,40]);
   const icon=p.bag||(p.bones&&!p.coins?'bone':'coin');
   const reveal=()=>{$('chestOut').innerHTML='<div class="prize'+(p.gold?' gold':'')+'">'+mi(icon)+' '+p.txt+'</div>';if(p.coins)coinsFrom(b,p.gold?6:3);sfx.win();hud()};
-  if(motionOK()){b.querySelector('.lid').animate([{transform:'none'},{transform:'rotate(-6deg) scale(1.05)',offset:.15},{transform:'rotate(6deg) scale(1.05)',offset:.3},{transform:'rotate(-4deg)',offset:.45},{transform:'translateY(-14px) scale(1.25)',offset:.7},{transform:'translateY(0) scale(1.1)'}],{duration:700,easing:'ease-out',fill:'forwards'}).onfinish=reveal}
+  if(motionOK()){b.querySelector('.lid').animate([{transform:'none'},{transform:'translateX(-3px)',offset:.15},{transform:'translateX(3px)',offset:.3},{transform:'translateX(-2px)',offset:.45},{transform:'translateY(-14px)',offset:.7},{transform:'translateY(-4px)'}],{duration:700,easing:'ease-out',fill:'forwards'}).onfinish=reveal}
   else reveal();
 }
 function raid(ti){

@@ -284,6 +284,19 @@ const { launch, GAME, OUT } = require('./browser');
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);
   ok(vs.length >= 5 && new Set(vs).size === 1, 'version numbers match everywhere (v' + [...new Set(vs)].join(', v') + ')');
+  // v35: fights glide, and no fighter is ever squashed, stretched or tilted at an odd angle (only slides and exact quarter turns)
+  { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(GAME); await tp.waitForTimeout(300); await tp.click('#playBtn'); await tp.waitForTimeout(800);
+    await tp.evaluate(() => { closeSheet(); S.level = 12; S.horde = []; ['brute', 'brute', 'sprint', 'vamp', 'spore', 'mummy', 'moss'].forEach((s, i) => S.horde.push({ id: S.zid++, s, n: 'Z' + i })); S.nextMob = Date.now() + 1e6; save(); refresh(); });
+    await tp.click('nav button[data-v=raid]'); await tp.waitForTimeout(300); await tp.evaluate(() => pickSquad(4)); await tp.waitForTimeout(650); await tp.click('#sheetBody button.gold');
+    const fm = await tp.evaluate(() => new Promise(res => { const t0 = performance.now(), seen = new Map(), bad = new Set(); let frames = 0;
+      const ok = m => { if (m === 'none') return true; const v = m.match(/^matrix\(([^)]+)\)$/); if (!v) return false; return v[1].split(',').slice(0, 4).map(Number).every(x => { const r = Math.abs(Math.round(x * 1000) / 1000); return r === 0 || r === 1; }); };
+      const tick = () => { frames++; document.querySelectorAll('#battle .u').forEach((u, i) => [u, u.querySelector('.b'), u.querySelector('.a svg')].forEach((el, j) => { if (!el) return; const m = getComputedStyle(el).transform; const k = i + '/' + j; if (!seen.has(k)) seen.set(k, new Set()); seen.get(k).add(m); if (!ok(m)) bad.add(m); }));
+        if (performance.now() - t0 < 4000) requestAnimationFrame(tick); else res({ frames, most: Math.max(...[...seen.values()].map(s => s.size)), bad: [...bad].slice(0, 3) }); }; requestAnimationFrame(tick); }));
+    ok(fm.bad.length === 0, 'fights: fighters only slide or turn in exact quarter turns, never squashed, stretched or tilted ' + (fm.bad.length ? JSON.stringify(fm.bad) : ''));
+    ok(fm.most > fm.frames * .4, 'fights: moves glide smoothly (a fighter took ' + fm.most + ' positions in ' + fm.frames + ' screen refreshes)');
+    await tp.close(); }
   // v34: the graveyard's tree sways through 8 pixel frames (no slanting), the fog and lights glide; every town has its own building
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
     tp.on('pageerror', e => errs.push(e.message));

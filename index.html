@@ -224,8 +224,9 @@ body.fullmoon .gy-moon{display:block}
 .u .a svg{display:block;transform-origin:50% 90%;animation:idleZ 1.5s ease-in-out var(--idel,0s) infinite}
 .u.foe .a svg{animation-name:idleF;animation-duration:1.05s}
 .u.dead .a svg{animation:none}
-@keyframes idleZ{0%,100%{transform:rotate(-3.5deg) skewX(2deg)}50%{transform:rotate(3.5deg) skewX(-2deg) scaleY(.97)}}
-@keyframes idleF{0%,100%{transform:none}50%{transform:scale(1.03,.95) translateY(1px)}}
+/* v35: slides only (the drawn idle frames do the breathing), so pixels stay square */
+@keyframes idleZ{0%,100%{transform:translate(-1px,0)}50%{transform:translate(1px,-1px)}}
+@keyframes idleF{0%,100%{transform:none}50%{transform:translateY(-2px)}}
 /* The effects layer: a flat sheet over the field where sparks, slashes, shots and banners are drawn */
 .fxl{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
 .pt{position:absolute;display:block;border-radius:50%;will-change:transform,opacity}
@@ -665,6 +666,17 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 .gy-tree .ic,.t-tree .ic{--beat8:4.2s}
 .fog>i{animation-timing-function:linear!important}
 .wisp{animation-timing-function:ease-in-out!important}
+
+/* ================= Smooth fights (v35) =================
+   Fights glide too: damage numbers, screen shakes, rings, sparks and every move the fighters make. Fighters still play
+   their own drawn frames (idle loop and attack pose) one frame at a time. Nothing is squashed, stretched or tilted:
+   a fighter that falls lies at exactly 90°, so its pixels stay square, and it tips over in one step instead of
+   leaning through in-between angles. */
+#battle *,#battle *::before,#battle *::after{animation-timing-function:ease-out!important;transition-timing-function:ease-out!important}
+#battle .ic image{animation-timing-function:steps(1,end)!important}
+.u .b{transition:opacity .5s,filter .5s}
+.u.dead .b{transform:rotate(90deg) translate(12%,-4%)}
+.u.dead:nth-child(even) .b{transform:rotate(-90deg) translate(-12%,-4%)}
 </style>
 </head>
 <body>
@@ -753,7 +765,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=34"></script>
-<script src="game.js?v=34"></script>
+<script src="art.js?v=35"></script>
+<script src="game.js?v=35"></script>
 </body>
 </html>
