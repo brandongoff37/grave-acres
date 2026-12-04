@@ -5,6 +5,9 @@ const { launch, GAME, OUT } = require('./browser');
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const b = await launch();
+  // v45: critters would wander in and nibble crops in the middle of other tests, so every page starts with them off;
+  // the critter test turns them back on for its own page
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript(() => { window.NO_CRITTERS = 1; }); return c; }; }
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   const shot = n => p.screenshot({ path: OUT + '/' + n + '.png' });
@@ -460,6 +463,45 @@ const { launch, GAME, OUT } = require('./browser');
       return { horizon, spans: [...document.querySelectorAll('#skyline span')].map(sp => { const r = sp.getBoundingClientRect(), a = getComputedStyle(sp, '::after'); return { base: Math.round(r.bottom - r0.top), footing: a.content !== 'none' && /url\(/.test(a.backgroundImage) && a.width === '56px' }; }) }; });
     ok(sky.spans.length === 5 && sky.spans.every(x => x.base > sky.horizon && x.footing), 'fight skyline: every building stands below the horizon (' + sky.horizon + 'px) on its own footing (bases at ' + sky.spans.map(x => x.base).join(', ') + 'px)');
     await tp.close(); }
+  // v45: critters scurry in while the graveyard is on screen, nibble crops if left alone, and can be squashed with a tap
+  { const cp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+    cp.on('pageerror', e => errs.push(e.message));
+    await cp.goto(GAME); await cp.waitForTimeout(300); await cp.click('#playBtn'); await cp.waitForTimeout(800);
+    await cp.evaluate(() => { closeSheet(); S.level = 5; S.coins = 100; S.nextMob = Date.now() + 1e6; S.plots = Array.from({ length: 20 }, () => ({ seed: 'radish', t: Date.now() - 5000, w: 1 })); save(); refresh();
+      Object.assign(CRIT, { first: [0, 0], gap: [0, 0], pair: 0, eat: .5 }); CRIT.kinds.rat.speed = CRIT.kinds.beetle.speed = 10; window.NO_CRITTERS = 0; });
+    const came = await cp.waitForFunction(() => crits.length > 0 && document.querySelectorAll('#critters .critter').length > 0, null, { timeout: 5000 }).then(() => true, () => false);
+    const bit = await cp.waitForFunction(() => S.plots.some(q => q.bites > 0), null, { timeout: 6000 }).then(() => true, () => false);
+    const shown = await cp.evaluate(() => { const i = S.plots.findIndex(q => q.bites > 0); return i >= 0 && !!document.querySelectorAll('#field .plot')[i].querySelector('.bites svg') && /chewed/.test(document.querySelectorAll('#field .plot')[i].getAttribute('aria-label')); });
+    ok(came && bit && shown && await cp.evaluate(() => document.querySelectorAll('#field > *').length === 20), 'critters: one scurries in on the graveyard screen and, left alone, takes a bite out of a crop (the grave shows it); the 20 graves stay the only things in #field');
+    // squash one while it's nibbling (it holds still then)
+    await cp.waitForFunction(() => crits.some(c => c.state === 'eat'), null, { timeout: 5000 }).catch(() => {});
+    const before = await cp.evaluate(() => { CRIT.eat = 60; CRIT.gap = [999, 999]; critNext = Date.now() + 1e9; S.xp = 0; const c = crits.find(c => c.state === 'eat'); window.__victim = c; const r = c.el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, n: crits.length, coins: S.coins, sq: S.stats.squashed }; });
+    await cp.touchscreen.tap(before.x, before.y); await cp.waitForTimeout(250);
+    const after = await cp.evaluate(() => ({ n: crits.length, gone: !crits.includes(__victim), coins: S.coins, sq: S.stats.squashed, splat: !!document.querySelector('#critters .critter.squashed'), sheet: $('sheet').classList.contains('show') }));
+    ok(after.gone && after.coins === before.coins + 2 && after.sq === before.sq + 1 && after.splat && !after.sheet, 'critters: tapping one squashes it flat (+2 coins), and the tap never falls through to the grave under it' + (after.splat && !after.sheet ? '' : ' ' + JSON.stringify({ before, after })));
+    // leaving the graveyard sends every critter away, and nothing gets eaten while you're on another screen
+    await cp.evaluate(() => { CRIT.eat = .3; CRIT.gap = [0, 0]; critNext = 0; }); await cp.waitForFunction(() => crits.length > 0, null, { timeout: 4000 }).catch(() => {});
+    const away = await cp.evaluate(async () => { view = 'horde'; setView(); await new Promise(r => setTimeout(r, 120)); const gone = crits.length === 0 && !document.querySelector('#critters .critter:not(.squashed)');
+      const bites = S.plots.reduce((a, q) => a + (q.bites || 0), 0); await new Promise(r => setTimeout(r, 2500)); return { gone, same: bites === S.plots.reduce((a, q) => a + (q.bites || 0), 0), none: crits.length === 0 }; });
+    ok(away.gone && away.same && away.none, 'critters: switching away from the graveyard sends them all off, and nothing is eaten while you are away');
+    // a chewed crop sells for 20% less per bite; rats skip Ghost Peppers; a beetle that goes for a Snaptrap gets snapped up; none before level 2
+    const rules = await cp.evaluate(async () => { view = 'farm'; setView(); const out = {};
+      const sell = b => { S.plots[0] = { seed: 'radish', t: Date.now() - (seed('radish').time + 2) * 1000, bites: b }; const c = S.coins; harvest(0, null, true); return S.coins - c; };
+      out.full = sell(0); out.two = sell(2);
+      S.plots = Array.from({ length: 20 }, () => ({ seed: 'pepper', t: Date.now() - 5000, w: 1 })); out.ratPep = critTargets('rat').length; out.beetlePep = critTargets('beetle').length;
+      S.xp = 0; tourQueued = false; closeSheet(); critClear(); CRIT.gap = CRIT.first = [999, 999]; critWasOK = true; critNext = Date.now() + 1e9; out.okBefore = critOK(); S.plots = Array.from({ length: 20 }, () => ({ seed: 'trap', t: Date.now() - 5000, w: 1 })); const sn = S.stats.snapped; critSpawn('beetle', 7);
+      await new Promise(r => setTimeout(r, 1500)); out.snapped = S.stats.snapped === sn + 1 && !S.plots[7].bites; critClear();
+      S.level = 1; out.lvl1 = !critOK(); S.level = 5; window.NO_CRITTERS = 1; return out; });
+    ok(Math.abs(rules.two - Math.round(rules.full * .6)) <= 1, 'critters: a crop with 2 bites sells for 40% less (' + rules.two + ' vs ' + rules.full + ' coins)');
+    ok(rules.ratPep === 0 && rules.beetlePep === 20 && rules.snapped && rules.lvl1, 'critters: rats never go for a Ghost Pepper, a beetle that reaches a Snaptrap gets snapped up, and none come before level 2' + (rules.snapped ? '' : ' ' + JSON.stringify(rules)));
+    // v45: the countdown and a thin growth bar sit along the bottom edge of the grave, under the crop; every growing stage sways
+    const lay = await cp.evaluate(() => { critClear(); window.NO_CRITTERS = 1; S.plots = Array.from({ length: 20 }, (q, i) => ({ seed: i % 2 ? 'corn' : 'shamb', t: Date.now() - 20000, w: 1 })); renderField();
+      const P = document.querySelector('#field .plot'), r = e => e.getBoundingClientRect(), pr = r(P), bar = r(P.querySelector('.bar')), tm = r(P.querySelector('.tm'));
+      return { barThin: bar.height <= 4, barLow: bar.bottom >= pr.bottom - 3 && bar.top >= pr.bottom - 8, tmLow: tm.top >= pr.bottom - 7 && tm.left < pr.left + pr.width * .3,
+        sway: ['sprout', 'dirt', 'wilt', 'corn_g', 'shamb_g', 'bog_g'].every(k => /class="ic px f4 sway/.test(art(k)) && art(k).match(/<image/g).length === 4) }; });
+    ok(lay.barThin && lay.barLow && lay.tmLow, 'graves: the countdown sits at the bottom-left corner and a thin growth bar along the bottom edge, both below the crop');
+    ok(lay.sway, 'every growing stage (seedlings, in-between pictures, stirring dirt, withered stalks) has 4 frames of gentle motion');
+    await cp.close(); }
   // v40: on screen, a zombie a torch hits gets a flickering flame; skipping to the end puts every fire out
   { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
     tp.on('pageerror', e => errs.push(e.message));

@@ -406,8 +406,9 @@ def('lily_g',40,g=>{mound(g);g.poly([[15,33],[16,17],[20,3],[24,17],[25,33]],'#6
   g.px([[18,12],[21,16],[17,21],[22,24],[19,27],[21,9]],'#4a6a3a');g.finish()});
 // the generic first stages and other graves
 def('sprout',40,g=>{mound(g,20,33,8,3);g.cyl(19,22,2,10,LEAF2);leafAt(g,20,24,10,18,LEAF,4);leafAt(g,20,23,30,16,LEAF,4);g.finish()});
-def('dirt',40,g=>{g.shadow(20,34,14,3.6);g.ball(20,31,13,5,SOIL,{bias:-.08});g.ball(19,28,8,3,'#8a6040');
-  g.px([[14,27],[15,28],[16,27],[17,28],[18,27],[19,28],[20,27],[21,28],[22,27]],INK);g.px([[8,31],[30,31],[26,27],[11,33]],'#5a3d25');g.finish()});
+// the dirt over a zombie seed stirs (v45): 4 frames, clods hop and the crack opens as something moves underneath
+def('dirt',40,(g,f)=>{const h=f===1?1:0,k=f===3?1:0;g.shadow(20,34,14,3.6);g.ball(20,31,13,5,SOIL,{bias:-.08});g.ball(19,28-h,8,3,'#8a6040');
+  g.px([[14,27-h],[15,28-h],[16,27-h],[17,28-h],[18,27-h],[19,28-h],[20,27-h],[21,28-h],[22,27-h]].concat(f===2?[[23,28],[13,28]]:[]),INK);g.px([[8,31-k],[30,31-h],[26,27-k],[11,33-h]],'#5a3d25');g.finish()},4,40,{cls:'sway'});
 def('wilt',40,g=>{const D='#8a7a4a';mound(g,20,33,9,3);g.line(20,32,20,17,D,{w:2});g.line(20,18,12,23,D);g.line(20,21,29,27,D);g.line(20,17,24,10,D);
   leafAt(g,12,23,8,30,'#9a8a5a',3);leafAt(g,29,27,32,33,'#9a8a5a',3);g.px([[24,10],[25,9]],'#7a5a3a');g.finish()});
 // the zombie hand clawing out of a grave: the back of a hand with four fingers of different lengths (each with a
@@ -698,6 +699,45 @@ def('appIcon',32,g=>{['#2e2650','#2a2348','#262040','#221c38','#1e1930','#1a1528
   g.finish({rim:false})});
 
 // ---------- turning a sprite into images ----------
+// ---------- Critters (v45): they scurry across the graveyard to nibble crops. Tap to squash! ----------
+// Each is drawn facing right and facing left (never flipped or turned), with 4 running frames, 2 nibbling frames
+// ('_eat') and a squashed, cartoon-flat pose ('_x', with X eyes and little stars: PG). dir 1 = facing right.
+function ratFn(g,f,dir,mode){const W=24,X=x=>dir>0?x:W-1-x,B='#7a6a70',BL='#a89aa0',PK='#f0a0b0',run=mode==='run'?f:0,eat=mode==='eat';
+  const P=pts=>pts.map(([x,y])=>[X(x),y]);
+  if(mode==='x'){g.shadow(12,12,11,2.4);g.poly(P([[2,11],[8,8],[17,8],[22,11],[17,13],[6,13]]),B,{round:true});g.line(X(2),11,X(0),9,PK);
+    g.px(P([[17,9],[19,11],[19,9],[17,11],[18,10]]),INK);g.px(P([[6,4],[12,2],[20,5]]),'#ffe58a',3);g.px(P([[5,5],[13,3],[19,4]]),'#fff8c4',3);g.finish();return}
+  const bob=run===1||run===3?-1:0,hd=eat?(f?1:2):0;g.shadow(12,14,9,1.8);
+  const tw=[[0,-1],[1,0],[0,1],[1,0]][run]||[0,0];g.line(X(5),10+bob,X(2),8+tw[0]+bob,PK);g.line(X(2),8+tw[0]+bob,X(0),9+tw[1]+bob,PK);   // the tail swishes
+  const lg=[[[7,14],[15,13]],[[6,13],[16,14]],[[8,14],[14,13]],[[9,13],[15,14]]][run];if(!eat)for(const [x,y] of lg)g.px([[X(x),y],[X(x)+(dir>0?1:-1),y]],PK);else g.px(P([[8,14],[9,14],[15,14],[16,14]]),PK);   // feet
+  g.ball(X(11),10+bob,7,3.6,B);g.ball(X(11),11.5+bob,5,1.6,BL);   // body and pale belly
+  g.ball(X(17),9+bob+hd,4,3,B);g.poly(P([[19,8+bob+hd],[23,10+bob+hd],[19,11+bob+hd]]),B,{round:true});g.px([[X(23),10+bob+hd]],PK);   // head, snout, nose
+  g.ball(X(15),6+bob+hd,1.8,1.8,B);g.px([[X(15),6+bob+hd]],PK);g.px([[X(18),8+bob+hd]],INK);g.px([[X(18),7+bob+hd]],'#ffffff',3);   // ear, eye
+  g.px(P([[21,9+bob+hd],[22,8+bob+hd]]),'#d8ccd0',3);   // whiskers
+  if(eat)g.px(f?P([[22,13],[20,14]]):P([[23,12],[21,14]]),'#9be886',3);   // crumbs of leaf
+  g.finish()}
+function beetleFn(g,f,dir,mode){const W=16,X=x=>dir>0?x:W-1-x,SH='#2f5a48',P=pts=>pts.map(([x,y])=>[X(x),y]);
+  if(mode==='x'){g.shadow(8,10,7.5,2);g.ball(X(8),9,7,2.2,SH);g.px(P([[11,8],[13,10],[13,8],[11,10],[12,9]]),INK);g.px(P([[3,4],[9,2],[14,5]]),'#ffe58a',3);g.px(P([[4,5],[8,3]]),'#fff8c4',3);g.finish();return}
+  const run=mode==='run'?f:0,eat=mode==='eat';g.shadow(8,12,6.5,1.6);
+  const legs=run%2?[[4,12],[8,13],[11,12],[4,7],[8,6],[11,7]]:[[5,13],[8,12],[12,13],[5,6],[8,7],[12,6]];g.px(P(legs),'#141020');   // six legs, scuttling
+  g.ball(X(7),9.5,5.4,3.6,SH);g.line(X(7),7,X(7),12,'#16241c',{fx:1});g.px(P([[5,8],[6,7],[9,8]]),'#9ff0c0',3);   // the shiny shell, its seam and a gleam
+  const hx=eat?(f?13:12):12;g.ball(X(hx),9.5+(eat?1:0),2.4,2.2,'#1e2a26');g.px(P([[hx+1,8+(eat?1:0)]]),'#d24a3a');   // head and a red eye
+  g.px(P([[hx+2,7],[hx+3,6],[hx+2,12],[hx+3,13]]),'#141020');   // feelers
+  if(eat)g.px(f?P([[15,12],[14,13]]):P([[15,11],[13,13]]),'#9be886',3);
+  g.finish()}
+for(const [k,fn,w,h] of [['rat',ratFn,24,16],['beetle',beetleFn,16,16]]){
+  def(k,w,(g,f)=>fn(g,f,1,'run'),4,h);def(k+'L',w,(g,f)=>fn(g,f,-1,'run'),4,h);
+  def(k+'_eat',w,(g,f)=>fn(g,f,1,'eat'),2,h);def(k+'_eatL',w,(g,f)=>fn(g,f,-1,'eat'),2,h);
+  def(k+'_x',w,g=>fn(g,0,1,'x'),1,h)}
+// a bite taken out of a crop: a leaf with a round chunk missing (one shows per bite)
+def('bite',12,g=>{g.poly([[1,11],[2,5],[6,1],[11,0],[11,2],[9,3],[8,5],[9,7],[10,8],[6,11]],'#6fc35a',{round:true});g.line(2,10,8,3,'#3f7a3a',{fx:1});
+  g.px([[10,3],[9,6]],'#c9a24a');g.finish({rim:false})});   // a leaf with a round bite out of its edge (and a chewed rim)
+// v45: every growing stage moves a little. Over 4 frames the plant's rows slide one pixel sideways and back (the upper
+// part only; the soil never moves), the same way the tree sways, so every pixel stays square. Seedlings, each seed's
+// in-between picture (crops and rising zombies) and withered stalks all get it; ripe crops already have their own sway.
+function swayRows(draw,base){return (g,f)=>{draw(g,0);if(!g.out)g.finish();const lean=[0,1,0,-1][f]||0;if(!lean)return;
+  const w=g.w,o=g.out,n=o.slice();for(let y=0;y<base;y++){const d=Math.round(lean*Math.min(1,(base-y)/(base*.55)));if(!d)continue;
+    for(let x=0;x<w;x++){const sx=x-d;n[y*w+x]=sx>=0&&sx<w?o[y*w+sx]:null}}g.out=n}}
+for(const k of Object.keys(SP))if((/_g$/.test(k)||k==='sprout'||k==='wilt')&&SP[k].f===1){const sp=SP[k];sp.d=swayRows(sp.d,30);sp.f=4;sp.cls='sway'}
 // Each frame becomes a tiny SVG image of crisp squares ONCE; every copy on screen reuses that image.
 // (Putting every square straight into the page made a full graveyard tens of thousands of elements.)
 const cache={},uris={};

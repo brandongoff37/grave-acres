@@ -775,6 +775,29 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 .u .a>.flame{position:absolute;left:30%;top:34%;width:40%;height:40%;z-index:3;pointer-events:none}
 .u .flame svg{width:100%;height:100%;display:block}
 .u.dead .flame{display:none}
+/* v45: critters scurry over the graveyard in their own layer (#critters), above the graves. Each one is a button you
+   tap to squash, with a bigger invisible target around it for fingers. Bitten crops show a chewed leaf per bite. */
+#critters{position:absolute;inset:0;pointer-events:none;z-index:6;transform:translateZ(40px);overflow:hidden;border-radius:14px}   /* (in front of the graves, which sit a little off the ground) */
+.critter{position:absolute;left:0;top:0;padding:0;margin:0;border:0;border-radius:0;background:none;pointer-events:auto;touch-action:none;cursor:pointer;box-shadow:none;min-height:0;transition:none}
+.critter::before{content:'';position:absolute;inset:-14px -10px}
+.critter .ic{width:100%;height:100%;display:block}
+.critter .ic.f4{--beat4:.32s}.critter .ic.f2{--beat:.42s}
+.critter.gone{pointer-events:none}   /* a squashed critter still catches the end of the tap for a moment, so the tap can't fall through to the grave under it */
+.plot .bites{position:absolute;top:8%;right:4%;display:flex;gap:1px;z-index:2;pointer-events:none}
+.plot .bites svg{width:12px;height:12px;display:block}
+/* v45: every growing stage (.sway) moves a little on a slow 4-frame loop, each grave at its own point in the loop */
+.ic.f4.sway{--beat4:2.4s}
+.ic.f4.sway image:not(.pfa){animation-delay:calc(var(--beat4) * var(--k,0) + var(--off,0s))}
+.ic.f4.sway image.pf1{--k:-.75}.ic.f4.sway image.pf2{--k:-.5}.ic.f4.sway image.pf3{--k:-.25}
+.plot:nth-child(3n+1){--off:-.8s}.plot:nth-child(4n+3){--off:-1.7s}
+/* v45: the countdown and growth bar sit along the bottom edge of the grave, below the crop, instead of over it:
+   the time at the bottom-left corner (half over the grave's frame, half in the gap below), a thin bar beside it.
+   The feed icon moves up to the top-left corner to make room. */
+.plot .tm{left:3%;right:auto;bottom:-7px;text-align:left;line-height:1;font-size:12px;transform:none;z-index:2;pointer-events:none}
+.plot .bar{left:31%;right:7%;bottom:1px;height:3px;border-radius:2px;background:#000a;box-shadow:0 0 0 1px #0006;z-index:2;pointer-events:none}
+.plot .bar>div{border-radius:2px}
+.plot .feed{bottom:auto;top:9%;left:3%}
+@media (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4){.plot .tm{font-size:14px;bottom:-9px}.plot .bar{height:4px;bottom:2px}}
 </style>
 </head>
 <body>
@@ -801,6 +824,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
     <div id="fieldWrap"><div id="zoom"><div id="yard">
       <div class="gy-back" aria-hidden="true"><span class="gy-moon" data-art="moon"></span><span class="gy-tree" data-art="tree"></span><span class="gy-maus" data-art="mausoleum"></span></div>
       <div id="field"></div>
+      <div id="critters" aria-live="off"></div>
       <div class="fog" aria-hidden="true"><i></i></div><span class="wisp" style="left:16%;top:70%" aria-hidden="true"></span><span class="wisp b" style="left:58%;top:86%" aria-hidden="true"></span>
     </div></div></div>
     <div class="toolbar" style="margin-top:12px">
@@ -863,7 +887,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=44"></script>
-<script src="game.js?v=44"></script>
+<script src="art.js?v=45"></script>
+<script src="game.js?v=45"></script>
 </body>
 </html>

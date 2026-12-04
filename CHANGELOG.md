@@ -3,6 +3,15 @@
 
 
 
+## v45 — critters, swaying crops, and the timer below the crop (2026-12-04)
+
+- **The timer and growth bar no longer cover your crops.** The countdown now sits at the bottom-left corner of each grave, half over the grave's edge and half in the gap below, and the growth bar is a thinner line beside it. The soil-feed icon moved up to the top-left corner to make room.
+- **Every crop stage moves a little.** Seedlings, every in-between growing picture (crops and rising zombies) and withered stalks now sway gently, each grave at its own pace, and the dirt over a zombie seed stirs as something moves underneath. Ripe crops still sway as before.
+- **Critters!** From level 2, while you're looking at your graveyard, a Grave Rat or a Rot Beetle sometimes scurries in (sometimes two) and starts nibbling a crop. Tap it to squash it flat (+2 coins). Leave it, and every few seconds it takes a bite: each bite takes 20% off what that crop sells for, up to 3 bites, and the grave shows a chewed leaf per bite. They only come while you're watching the graveyard, so nothing gets eaten while you're on another tab or away from the game.
+- Real-garden tie-ins: rats won't touch a Ghost Pepper (the burn drives off mammals), and a beetle that goes for a Venus Snaptrap gets snapped up.
+- Critter sounds: a rustle when one runs in, a crunch per bite, and a squeaky or crunchy splat when you squash one.
+- How to play explains critters, and the Ghost Pepper and Snaptrap traits mention them.
+
 ## v44 — zombies reach outward (2026-12-04)
 
 - When a zombie reaches for the townsfolk, its arms now go **out, away from its body**, instead of curling in toward its chest or head. From behind (in fights) the arms rise up and out past the shoulders, clear of the head; from the front they reach down and out toward you. They stay at a slant, so arms are still never held straight out to the sides. When it grasps, its hands stretch a little further out.

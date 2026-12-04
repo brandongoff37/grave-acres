@@ -199,6 +199,16 @@ Each town must be overrun before the next unlocks. After each win the town rebui
 - **Burned for good (v40):** defenders who fall to a mob crawl back only `MOB_CRAWL` (1 in 10) of the time, against `CRAWL_HOME` (1 in 5) after a raid. `settleLosses(mine, crawl)` takes the chance.
 - **Win:** coins (10 × level), bones (1 + level ÷ 3), XP. **Lose:** 15% of coins stolen, and the mob **wrecks graves** (v37): `ruinCount` = mob size − 2, between 1 and 4, picked at random from open and planted graves (not Ghost Peppers). Whatever was growing there is lost.
 
+## Critters (v45)
+- While the graveyard is on screen (`critOK()`: Graveyard tab, game started, no pop-up, no walkthrough, the page visible, level `CRIT.lvl` = 2 or higher), a **Grave Rat** or a **Rot Beetle** sometimes scurries in: the first one 6–12 seconds after you open the graveyard, then one every 14–30 seconds (30% of the time two at once), at most 2 at a time (`CRIT` in `game.js`).
+- Each runs in from the left or right edge to a growing or ripe crop (never a zombie grave, a withered crop or one already bitten 3 times) and nibbles it from the side it came from. Rats run 2.4 grave-widths a second, beetles 1.5.
+- **Squash:** tap it (+`CRIT.coins` = 2 coins, +1 XP, `S.stats.squashed`). It flattens (X eyes, little stars) and fades. The squashed critter keeps catching the tap for a moment so it can't fall through to the grave below.
+- **Bites:** every `CRIT.eat` (3.2) seconds it's left alone it takes a bite: `p.bites` goes up by 1 (at most `CRIT.bites` = 3), and the crop sells for `CRIT.bite` (20%) less per bite (`critKeep(p)` in `harvest()`; the harvest float says "Chewed −40%"). After 3 bites, or if the crop is harvested, it runs off. The grave shows a chewed leaf per bite and its label says how much less it sells for. Replanting clears the bites (a new plot object). Old saves have no `bites`, which counts as 0.
+- **Only while you watch:** leaving the graveyard (another tab, a pop-up, the walkthrough, switching apps) removes every critter at once (`critClear()`), and nothing is ever eaten while you're away. Coming back starts the 6–12 second wait again.
+- **Traits:** rats are mammals, so the burn of a Ghost Pepper drives them off (`avoid:'pepper'`); a beetle that reaches a Venus Snaptrap is snapped up (`snap:'trap'`, `S.stats.snapped`, no bite).
+- Critters live in `#critters`, a layer over the graveyard inside `#yard` (so they zoom with it); `#field` still holds only the 20 graves. Positions are worked out every frame from the graves' places on screen, so zooming or turning the phone doesn't lose them. `npm test` turns critters off for every page (`window.NO_CRITTERS`) except the critter test's own.
+- Sounds (`critSfx`): a soft rustle when one runs in, a crunch per bite, a squeak and thump (rat) or a crunch (beetle) when squashed, a snap at a Snaptrap.
+
 ## Wrecked graves (v37)
 - A wrecked grave is `{ruin: 1}` in `S.plots` (old saves never have one, so nothing needs migrating). `plotState()` returns `'ruined'`; it can't be planted, watered or harvested, and Plant all, Mycelium spread and the walkthrough skip it (`isOpen()`).
 - It shows torn-up soil (`bedRuin`), a snapped headstone (`hsBroken`) and its repair price. Tapping it opens the repair pop-up (`repairSheet()`): repair it, or repair all wrecked graves at once.
