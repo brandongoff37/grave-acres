@@ -73,7 +73,7 @@ G.finish=function(o={}){const w=this.w,h=this.h,n=w*h,out=new Array(n).fill(null
     let best=null,side=0;
     for(const [dx,dy,s] of [[1,0,0],[-1,0,1],[0,1,0],[0,-1,1]]){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(this.c[j]===null||(this.fx[j]&2)||(this.fx[j]&8))continue;best=j;side=Math.max(side,s)}
     if(best===null)continue;
-    const base=this.fx[best]&1?this.c[best]:this.c[best];fin[i]=side?mix(ramp(base)[0],INK,.72):mix(ramp(base)[0],INK,.35)}
+    const base=this.c[best];fin[i]=o.solidLine?mix(ramp(base)[0],INK,.8):side?mix(ramp(base)[0],INK,.72):mix(ramp(base)[0],INK,.35)}   // solidLine: one dark outline all round (the logo)
   this.out=fin;return this};
 G.toSVG=function(){const w=this.w,o=this.out||this.c;let s='';
   for(let y=0;y<this.h;y++){let x=0;while(x<w){const c=o[y*w+x];if(c===null){x++;continue}let n=1;while(x+n<w&&o[y*w+x+n]===c)n++;s+=`<rect x="${x}" y="${y}" width="${n}" height="1" fill="${c}"/>`;x+=n}}
@@ -468,13 +468,14 @@ def('spore_g',40,g=>{zm(g);const cap=(x,y,r)=>{g.cyl(x-1,y+1,3,31-y,'#e8dcc4');g
   g.ball(18,30,5,2.4,'#bdbb8e');g.eye(17,29,{size:1});g.px([[5,12],[34,9],[27,5],[9,7]],'#f3d38a',3);g.finish()});
 
 // ================= Title logo and app icon =================
-// The logo in chunky pixel letters (each letter 5×7, every dot drawn 2×2) with a stone-colored 3D edge
+// The logo in chunky pixel letters (each letter 5×7, every dot drawn 2×2): one flat color with a single solid
+// 1-pixel edge under it for depth, and the outline. (v32: no highlight stripe or second shading band; they made it look fuzzy.)
 const FONT={G:'.###.#...##....#.####...##...#.###.',R:'####.#...##...#####.#.#..#..#.#...#',A:'.###.#...##...#######...##...##...#',V:'#...##...##...##...##...#.#.#...#..',
   E:'######....#....####.#....#....#####',C:'.###.#...##....#....#....#...#.###.',S:'.#####....#.....###.....#....#####.'};
 def('logo',64,g=>{
-  const word=(w,y,col,edge)=>{[...w].forEach((ch,k)=>{const x0=2+k*12,m=FONT[ch];for(let i=0;i<35;i++)if(m[i]==='#'){const x=x0+(i%5)*2,yy=y+Math.floor(i/5)*2;g.rect(x,yy+2,2,2,edge,{fx:1});g.rect(x,yy+3,2,1,dk(edge,.25),{fx:1})}});
-    [...w].forEach((ch,k)=>{const x0=2+k*12,m=FONT[ch];for(let i=0;i<35;i++)if(m[i]==='#'){const x=x0+(i%5)*2,yy=y+Math.floor(i/5)*2;g.rect(x,yy,2,2,col,{fx:1});if(i<5||m[i-5]!=='#')g.rect(x,yy,2,1,lt(col,.55),{fx:1})}})};
-  word('GRAVE',1,'#8ee860','#3f8a3a');word('ACRES',20,'#f2ecd9','#6b6590');g.finish({rim:false})},1,39);
+  const dots=(w,y,fn)=>[...w].forEach((ch,k)=>{const x0=2+k*12,m=FONT[ch];for(let i=0;i<35;i++)if(m[i]==='#')fn(x0+(i%5)*2,y+Math.floor(i/5)*2)});
+  const word=(w,y,col,edge)=>{dots(w,y,(x,yy)=>g.rect(x,yy+1,2,2,edge,{fx:1}));dots(w,y,(x,yy)=>g.rect(x,yy,2,2,col,{fx:1}))};
+  word('GRAVE',1,'#8ee860','#2f6a2c');word('ACRES',20,'#f2ecd9','#5a5480');g.finish({rim:false,solidLine:true})},1,39);
 // The home-screen icon: a night sky, the moon, a headstone and a hand rising from a fresh grave
 def('appIcon',32,g=>{['#2e2650','#2a2348','#262040','#221c38','#1e1930','#1a1528'].forEach((c,i)=>g.rect(0,i*4,32,4,c,{fx:1}));
   g.ball(24,7,4.5,4.5,'#ffe27a',{fx:1});g.ball(26,6,3.6,3.6,'#2a2348',{fx:1});g.px([[5,4],[11,2],[17,6],[29,14],[3,11]],'#ffffff');

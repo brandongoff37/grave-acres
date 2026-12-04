@@ -3,6 +3,10 @@
 
 
 
+## v32 — a sharper title logo (2026-12-04)
+
+- **Fewer layers on the GRAVE ACRES logo.** Each letter used to stack a light highlight stripe, a raised edge, a second darker band and a soft shadow, so every bar had four thin stripes and the logo looked fuzzy. Now each letter is one flat color with a single solid 1-pixel edge for depth and one dark outline all the way around. Still pixel art, just sharper.
+
 ## v31 — a more hand-like zombie hand (2026-12-04)
 
 - **Redrawn zombie hand** (title screen, top bar and menus): four separate fingers of different lengths (the middle one longest, the pinky shortest), each with a knuckle crease and a fingernail; a thumb angled out from the side; knuckles across the back of the hand; a stitched scar; and a torn sleeve at the wrist, half buried in the dirt. Each finger is shaded like a small rounded tube. The second animation frame curls the fingertips in, like it's grabbing at the air.

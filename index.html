@@ -625,7 +625,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 .t-logo{animation:logoIn .5s both,logoBob 2.4s .5s infinite}
 @keyframes logoIn{0%{transform:translateY(-36px);opacity:0}60%{transform:translateY(4px);opacity:1}100%{transform:none}}
 @keyframes logoBob{0%,49%{transform:none}50%,100%{transform:translateY(-3px)}}
-.t-logo-px{filter:drop-shadow(0 6px 0 #0006)}   /* a hard pixel shadow under the logo instead of a blurry one */
+.t-logo-px{filter:none}   /* no shadow layer under the logo: the letters' own outline and edge keep it sharp */
 .t-hand{width:120px;height:120px;margin-left:-60px;animation:clawOut 4.2s 1.2s infinite}
 @keyframes clawOut{0%,82%{transform:none}84%{transform:translate(-2px,-2px)}87%{transform:translate(2px,-3px)}90%{transform:translate(-2px,-1px)}93%,100%{transform:none}}
 /* the ground: a strip of pixel grass the width of the scene, with a lit top edge */
@@ -739,7 +739,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=31"></script>
-<script src="game.js?v=31"></script>
+<script src="art.js?v=32"></script>
+<script src="game.js?v=32"></script>
 </body>
 </html>
