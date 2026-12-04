@@ -3,6 +3,26 @@
 
 
 
+## v26 — a full How to play guide, and a walkthrough (2026-12-03)
+**How to play** is now a full guide with 9 sections you open with a tap:
+- planting and harvesting
+- water, soil feeds and the moon
+- every crop's garden trait
+- zombies and your horde
+- raiding towns
+- torch mobs
+- the Market and every day
+- levels and goals
+- saving and playing anywhere
+
+Its numbers come straight from the game's own settings, so they stay accurate when the rules change. It opens from the start screen and from the gear menu (**Help → How to play**).
+
+**Walkthrough:** new games now offer a one-minute guided tour. It dims the screen and lights up one important part at a time with a short explanation: planting, growing and harvesting, Harvest all, zoom and the watering can, goals, level/coins/bones, then the Horde, Raid and Market tabs and the menu.
+- **Skip** is on the welcome and on every step (Esc works too). Back and Next move between steps, or use the arrow keys on a computer.
+- It works on phones (either way up), tablets and computers, and moves itself if you turn the phone.
+- Replay it any time from the gear menu (**Help → Walkthrough**) or the start screen's How to play.
+- Torch mobs wait until it's finished.
+
 ## v25 — the sideways layout on computers, and New game (2026-12-03)
 **Computers and tablets** now get the same layout as a phone turned sideways: tabs down the left, the graveyard 5 across in the middle, and Harvest all, the goal and tips on the right. Before, a computer showed the tall phone layout and the graveyard ran off the bottom of the screen.
 - Everything is sized up for a big screen: wider tabs and side column, deeper graves so the yard fills the screen, a bigger fight with bigger fighters, and a bigger title screen on tall monitors.

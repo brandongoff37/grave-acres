@@ -280,7 +280,7 @@ let lvlT; function levelCard(lines){const el=$('lvlUp');el.innerHTML='<div class
 let sheetLock=false,sheetAt=0;
 const TAP_GUARD=500;   // a pop-up ignores taps for this many thousandths of a second after it opens, so a fast double-tap can't press a button that just appeared under the finger
 function openSheet(html,lock=false){$('sheetBody').innerHTML=html;if(!$('sheet').classList.contains('show'))sheetAt=performance.now();$('sheet').classList.add('show');sheetLock=lock}
-function closeSheet(){$('sheet').classList.remove('show');sheetLock=false}
+function closeSheet(){$('sheet').classList.remove('show');sheetLock=false;if(typeof tourQueued!=='undefined'&&tourQueued){tourQueued=false;setTimeout(startTour,350)}}   // a walkthrough asked for on the title screen waits for any welcome message
 $('sheet').addEventListener('click',e=>{if(performance.now()-sheetAt<TAP_GUARD){e.stopImmediatePropagation();e.preventDefault()}},true);
 $('sheet').onclick=e=>{if(e.target.id==='sheet'&&!sheetLock)closeSheet()};
 
@@ -1133,7 +1133,7 @@ function mobTick(){
   if(left>0||!started)return;
   // The mob waits while a battle, a result card or a pop-up is on screen. If it turned up while you were
   // playing and had to wait, it is still fought on screen, not handed over as an "away" report.
-  if(fighting||battleOpen||$('sheet').classList.contains('show')){if(left>-10)mobWaited=true;return}
+  if(fighting||battleOpen||tourOn()||$('sheet').classList.contains('show')){if(left>-10)mobWaited=true;return}
   const away=left<-10&&!mobWaited;mobWaited=false;resolveMob(away);
 }
 let mobWaited=false;
@@ -1182,12 +1182,15 @@ $('menuBtn').onclick=()=>{
     '<h4>Sound</h4>'+soundUI()+
     '<h4>Move your farm to another device</h4><p style="margin:4px 0">Copy your save code, then paste it into the game on your other phone.</p>'+
     '<div class="toolbar" style="margin-top:4px"><button id="exportBtn">Copy save code</button><button id="importBtn">Load a save code</button></div><div id="saveArea"></div>'+
+    '<h4>Help</h4><div class="toolbar" style="margin-top:4px"><button id="howBtn">How to play</button><button id="tourBtn">Walkthrough</button></div>'+
     '<h4>Install on your phone</h4><p><b style="color:var(--ink)">iPhone:</b> open in Safari → Share → Add to Home Screen.<br><b style="color:var(--ink)">Android:</b> open in Chrome → ⋮ menu → Install app.</p>'+
     '<button style="width:100%;margin-bottom:8px" id="titleBtn">Back to the title screen</button>'+
     '<button class="danger" style="width:100%" id="resetBtn">Start a new farm</button>'+
     '<button style="width:100%;margin-top:8px" onclick="closeSheet()">Close</button>');
   bindSound($('sheetBody'));
   $('titleBtn').onclick=()=>{closeSheet();showTitle()};
+  $('howBtn').onclick=()=>{openSheet('<h3>'+mi('hand')+'How to play</h3>'+howtoHTML()+'<div class="toolbar"><button onclick="startTour()">Show me the walkthrough</button><button class="gold" onclick="closeSheet()">Got it</button></div>');const sb=$('sheetBody');sb.scrollTo({top:0,behavior:'instant'});requestAnimationFrame(()=>sb.scrollTo({top:0,behavior:'instant'}))};   // start the guide at the top, not where the menu was scrolled to
+  $('tourBtn').onclick=startTour;
   $('exportBtn').onclick=()=>copySaveCode($('saveArea'));
   $('importBtn').onclick=()=>{
     $('saveArea').innerHTML='<textarea id="loadCode" placeholder="Paste your save code here"></textarea><button class="gold" style="width:100%;margin-top:6px" id="loadGo">Load this farm (replaces this one)</button>';
@@ -1212,7 +1215,122 @@ setInterval(()=>{if(!document.hidden&&view==='raid'&&!fighting&&!battleOpen&&!$(
 setInterval(()=>{if(!document.hidden&&newDay()){hud();if(view==='market'&&!$('sheet').classList.contains('show'))renderMarket();toast('A new day: fresh jobs and your next streak reward are in the Market')}},30000);
 
 // ================= Title screen, welcome, daily bonus, away summary =================
-const HOWTO='<p>Grow spooky crops to earn coins — but harvest them before they wither. Plant zombie seeds to raise a horde, pick your best squad, and raid nearby towns for coins, bones and XP.</p><p>Careful: towns you raid will send torch mobs back at your graveyard. Keep a strong horde at home!</p>';
+// ================= How to play, and the walkthrough =================
+const INTRO='<p>Grow spooky crops to earn coins — but harvest them before they wither. Plant zombie seeds to raise a horde, pick your best squad, and raid nearby towns for coins, bones and XP.</p><p>Careful: towns you raid will send torch mobs back at your graveyard. Keep a strong horde at home!</p>';
+const pct = x => Math.round((x-1)*100)+'%';
+// The full guide: tap a heading to open it. Numbers come from the game's own settings, so they stay right when the rules change.
+function howtoHTML(){
+  const sec=(icon,title,body,open)=>'<details class="howto"'+(open?' open':'')+'><summary>'+mi(icon)+title+'</summary>'+body+'</details>';
+  const crops=SEEDS.filter(s=>s.type==='crop'),zoms=SEEDS.filter(s=>s.type==='zom');
+  return '<div class="howtos">'+INTRO+
+  sec('sprout','Planting and harvesting',
+    '<p>Tap an open grave (<b>+</b>) to plant. <b>Crops</b> sell for coins; <b>zombie seeds</b> rise as zombies for your horde. The seed list shows how long each one takes, what it costs and what it earns. New seeds unlock as you level up.</p>'+
+    '<p>A bar and timer show how each grave is coming along. When a crop is ripe, tap it (or tap <b>Harvest all</b>) before it withers. Ripe crops flash red when time is almost up, and a withered crop earns nothing.</p>'+
+    '<p>You start with 8 graves. Tap the grave with the lock to buy the next one. To see your crops up close, pinch, roll the mouse wheel or tap the magnifiers, then drag to look around.</p>',true)+
+  sec('drop','Water, soil feeds and the moon',
+    '<p><b>Water:</b> tap a growing grave once to water it, and it grows '+pct(WATER)+' faster. The watering-can button tends every grave at once.</p>'+
+    '<p><b>Soil feeds</b> (from level 2) are bought in the Market and used from the same Tend sheet, one per planting:</p><ul>'+
+    FEEDS.map(f=>'<li><b>'+f.name+'</b> (level '+f.lvl+'): '+f.fx+'</li>').join('')+'</ul>'+
+    '<p><b>Well tended:</b> a grave that is watered <i>and</i> fed gives '+pct(COMBO_XP)+' more XP. <b>Compost:</b> every '+COMPOST_PER_BAG+' withered crops you clear make a free bag of Worm Castings. <b>Full moon:</b> on real full-moon nights a moon shows at the top, and anything planted then grows '+pct(MOON_SPEED)+' faster.</p>')+
+  sec('corn','Every crop has a garden trait',
+    '<p>Each crop works like the real plant it is based on:</p><ul>'+crops.map(s=>'<li><b>'+s.name+'</b> (level '+s.lvl+') · <i>'+s.trait+':</i> '+s.traitTxt+'</li>').join('')+'</ul>')+
+  sec('shamb','Zombies and your horde',
+    '<p>Harvest a zombie seed and a zombie rises with its own name. Your horde holds 6 + your level ('+hordeCap()+' right now). 1 in '+Math.round(1/MUTANT)+' rises as a <b>mutant</b> with 50% more attack and health. Bone Meal, Worm Castings, Moonlit Mulch and Bat Guano change how zombies rise too.</p>'+
+    '<p>Every zombie still standing after a won fight earns a <b>star</b> (+'+Math.round(STAR_BOOST*100)+'% attack and health, up to '+STAR_MAX+'). In the Horde tab, <b>Mutation Serum</b> ('+SERUM_COST+' bones) turns a random zombie into a mutant, and you can <b>release</b> a zombie for coins to make room.</p><ul>'+
+    zoms.map(s=>'<li><b>'+s.name+'</b> (level '+s.lvl+') · <i>'+s.abName+':</i> '+s.abTxt+'</li>').join('')+'</ul>')+
+  sec('swords','Raiding towns',
+    '<p>In the Raid tab, choose a town, pick a squad (up to 3 + half your level: '+squadCap()+' right now) and check the odds: <b>Easy</b>, <b>Fair</b>, <b>Risky</b> or <b>Deadly</b>. Win for coins, bones, XP and a loot chest.</p>'+
+    '<p>Zombies who fall in a raid are lost, though 1 in '+Math.round(1/CRAWL_HOME)+' crawls home. Overrunning a town unlocks the next one. Beaten towns rebuild a little stronger each time and pay a bit less. During a fight you can speed it up or skip to the result.</p>')+
+  sec('torch','Torch mobs',
+    '<p>Once you overrun your first town, angry townsfolk come for your graveyard every 7 to 12 minutes, even while the game is closed. A warning shows when one is on the way. Your strongest zombies defend automatically.</p>'+
+    '<p><b>Win:</b> coins, bones and XP. <b>Lose:</b> they trample 2 graves and steal 15% of your coins. Ghost Peppers are too hot to trample, and a big, healthy horde is the best defense.</p>')+
+  sec('stall','The Market and every day',
+    '<p>Buy soil feeds one at a time or in packs of '+PACK+' ('+Math.round((1-PACK_OFF)*100)+'% off). One feed is on sale each day ('+Math.round((1-DEAL_OFF)*100)+'% off). <b>Crop upgrades</b> make a crop sell for more (Yield) or grow faster (Speed), up to 3 times each.</p>'+
+    '<p><b>Every day:</b> open the game to collect a streak reward that grows over 7 days (miss a day and it starts over), plus three daily jobs with rewards and a bonus for doing all three. A dot on the Market tab means something is ready to claim.</p>')+
+  sec('star','Levels and goals',
+    '<p>Harvests, raised zombies, raids and beaten mobs all give XP, which fills the bar under the top row. Each level gives bonus coins, a bigger horde and squad, and unlocks new seeds, towns and feeds.</p>'+
+    '<p>The <b>goal</b> on the Harvest screen is your next step, and each one pays a reward. Follow them and you will learn the game as you go.</p>')+
+  sec('gear','Saving and playing anywhere',
+    '<p>The game saves by itself on this device. To move your farm to another phone or computer, open the gear menu, tap <b>Copy save code</b>, then paste it into <b>Load a save code</b> on the other device.</p>'+
+    '<p>Install it like an app: on iPhone, open it in Safari → Share → Add to Home Screen; on Android, Chrome → ⋮ → Install app. Once installed it works offline.</p>')+
+  '</div>';
+}
+// The walkthrough: dims the screen and spotlights one important part at a time, with Back, Next and Skip.
+// Each step can switch tabs (v) and points at an element (el returns one or more elements; none = a message in the middle).
+const firstOpenGrave = () => {const f=$('field');const i=S.plots.findIndex(p=>p&&!p.seed);return f.children[i>=0?i:0]};
+const TOUR=[
+  {v:'farm', el:firstOpenGrave, t:'Plant a seed', x:'This is your graveyard. Tap an open grave (<b>+</b>) to plant. <b>Crops</b> sell for coins; <b>zombie seeds</b> grow zombies for your horde.'},
+  {v:'farm', el:firstOpenGrave, t:'Grow and harvest', x:'A bar and timer show how each grave is growing. Tap a growing grave to <b>water</b> it so it grows faster. Tap a ripe crop to <b>harvest</b> it before it withers: red flashing means hurry!'},
+  {v:'farm', el:()=>$('harvestAll'), t:'Harvest all', x:'Picks every ripe grave in one tap. On a busy graveyard it saves a lot of tapping.'},
+  {v:'farm', el:()=>document.querySelector('.zoomctl'), t:'Zoom and tend', x:'Zoom in to see your crops up close (pinch or the mouse wheel work too). The <b>watering can</b> waters every growing grave at once.'},
+  {v:'farm', el:()=>$('goal'), t:'Goals', x:'Your next step and its reward. Follow the goals and you will learn the game as you go.'},
+  {v:'farm', el:()=>[$('lvl').parentNode,$('coins').parentNode,$('bones').parentNode], t:'Level, coins and bones', x:'XP from harvests and raids fills the thin bar under the top row; each level unlocks new seeds and towns and a bigger horde. <b>Bones</b> come from raids and buy Bone Meal and Mutation Serum.'},
+  {v:'horde', el:()=>document.querySelector('nav button[data-v=horde]'), t:'Your horde', x:'Every zombie you raise lives here, with a name and a special ability. Mutants are extra strong, and survivors earn stars. Release extras for coins.'},
+  {v:'raid', el:()=>document.querySelector('nav button[data-v=raid]'), t:'Raid towns', x:'Pick a squad and attack a town for coins, bones, XP and a loot chest. Check the odds first: fallen zombies are usually lost. After your first win, towns send <b>torch mobs</b> back at your graveyard, so keep a strong horde at home.'},
+  {v:'market', el:()=>document.querySelector('nav button[data-v=market]'), t:'The Market', x:'Buy soil feeds and crop upgrades here. Come back every day for a streak reward and three daily jobs.'},
+  {v:'farm', el:()=>$('menuBtn'), t:'Menu', x:'Sound, your save code (to move your farm to another device), the full <b>How to play</b> guide, and this walkthrough again.'},
+  {v:'farm', el:null, t:"You're all set!", x:'Start by planting a seed in an open grave. Have fun, and keep those crops from withering!'},
+];
+let tourI=-1,tourQueued=false;
+const tourOn = () => tourI>=0;
+function startTour(){
+  if(fighting)return toast('Finish the fight first');
+  tourQueued=false;closeSheet();closeBattle();if(Z.s>1)zoomAt(1,0,0,0,0);tourI=0;   // zoomed out, so every spotlight is on screen
+  const t=$('tour');t.hidden=false;document.body.classList.add('touring');tourShow();
+}
+function endTour(skipped){
+  if(!tourOn())return;
+  tourI=-1;$('tour').hidden=true;document.body.classList.remove('touring');
+  view='farm';setView();refresh();
+  if(skipped)toast('Walkthrough skipped. You can replay it from the gear menu.');
+}
+function tourGo(d){const n=tourI+d;if(n<0)return;if(n>=TOUR.length)return endTour(false);tourI=n;sfx.tap&&sfx.tap();tourShow()}
+function tourShow(){
+  const st=TOUR[tourI];
+  if(st.v&&view!==st.v){view=st.v;setView();refresh()}
+  const els=st.el?[].concat(st.el()).filter(e=>e&&e.getClientRects().length):[];
+  if(els[0])els[0].scrollIntoView({block:'center',inline:'nearest'});
+  $('tourStep').textContent='Step '+(tourI+1)+' of '+TOUR.length;
+  $('tourTitle').textContent=st.t;$('tourText').innerHTML=st.x;
+  $('tourBack').hidden=tourI===0;
+  $('tourSkip').hidden=tourI===TOUR.length-1;
+  $('tourNext').textContent=tourI===TOUR.length-1?'Start farming':'Next';
+  requestAnimationFrame(()=>{tourPlace(els);$('tourNext').focus({preventScroll:true})});
+}
+// Puts the spotlight around the step's element(s) and the message box where it fits best: below, above, right, then left
+function tourPlace(els){
+  const hole=$('tourHole'),tip=$('tourTip'),W=innerWidth,H=innerHeight,m=12;
+  if(!els.length){hole.hidden=true;$('tour').classList.add('dim');tip.style.left=Math.max(m,(W-tip.offsetWidth)/2)+'px';tip.style.top=Math.max(m,(H-tip.offsetHeight)/2)+'px';return}
+  $('tour').classList.remove('dim');hole.hidden=false;
+  let l=1e9,t=1e9,r=-1e9,b=-1e9;
+  els.forEach(e=>{const q=e.getBoundingClientRect();l=Math.min(l,q.left);t=Math.min(t,q.top);r=Math.max(r,q.right);b=Math.max(b,q.bottom)});
+  const pad=6;l=Math.max(2,l-pad);t=Math.max(2,t-pad);r=Math.min(W-2,r+pad);b=Math.min(H-2,b+pad);
+  Object.assign(hole.style,{left:l+'px',top:t+'px',width:(r-l)+'px',height:(b-t)+'px'});
+  const tw=tip.offsetWidth,th=tip.offsetHeight,cx=(l+r)/2,cy=(t+b)/2;
+  const clampX=x=>Math.min(Math.max(m,x),W-tw-m),clampY=y=>Math.min(Math.max(m,y),H-th-m);
+  let x,y;
+  if(H-b>=th+m*2){x=clampX(cx-tw/2);y=b+m}
+  else if(t>=th+m*2){x=clampX(cx-tw/2);y=t-th-m}
+  else if(W-r>=tw+m*2){x=r+m;y=clampY(cy-th/2)}
+  else if(l>=tw+m*2){x=l-tw-m;y=clampY(cy-th/2)}
+  else{x=clampX(cx-tw/2);y=H-th-m}   // nowhere free: sit at the bottom of the screen
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}
+$('tourNext').onclick=()=>tourGo(1);
+$('tourBack').onclick=()=>tourGo(-1);
+$('tourSkip').onclick=()=>endTour(true);
+addEventListener('keydown',e=>{
+  if(!tourOn())return;
+  if(e.key==='Escape'){e.preventDefault();endTour(true)}
+  else if(e.key==='ArrowRight'){e.preventDefault();tourGo(1)}
+  else if(e.key==='ArrowLeft'){e.preventDefault();tourGo(-1)}
+});
+addEventListener('resize',()=>{if(tourOn())tourShow()});
+// From the title screen's How to play: start the game, then the walkthrough once any welcome message is out of the way
+function playThenTour(){
+  const g=greeted;tourQueued=true;$('playBtn').onclick();
+  if(g||S.seen)setTimeout(()=>{if(tourQueued&&!$('sheet').classList.contains('show'))startTour()},650);
+}
 function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
 let started=false,greeted=false;
 // The title screen shows every time the game opens. Tapping Play is also what lets the phone start the music.
@@ -1235,7 +1353,7 @@ function showTitle(){
 }
 function titlePanel(kind){
   const el=$('titlePanel');if(el.dataset.k===kind&&el.innerHTML){el.innerHTML='';return}
-  el.dataset.k=kind;el.innerHTML=kind==='sound'?soundUI():kind==='new'?newGameHTML():HOWTO;if(kind==='sound')bindSound(el);
+  el.dataset.k=kind;el.innerHTML=kind==='sound'?soundUI():kind==='new'?newGameHTML():howtoHTML()+'<button class="gold" style="width:100%;margin-top:8px" onclick="playThenTour()">Play with the walkthrough</button>';if(kind==='sound')bindSound(el);
   if(kind==='new'){bindNewGame(el);el.scrollIntoView({block:'nearest',behavior:motionOK()?'smooth':'auto'})}
 }
 // New game: the title screen asks first, says exactly what will be lost, and offers a backup save code
@@ -1269,7 +1387,12 @@ function greet(){
   const readyN=S.plots.filter(p=>plotState(p)==='ready').length, wiltN=S.plots.filter(p=>plotState(p)==='withered').length;
   if(!S.seen){
     S.seen=1;S.lastDay=today();save();
-    setTimeout(()=>openSheet('<h3>'+mi('hand')+'Welcome to Grave Acres</h3>'+HOWTO+'<p>Follow the goals at the top of the Harvest screen to get started.</p><button class="gold" style="width:100%" onclick="closeSheet()">Start farming</button>'),300);
+    if(tourQueued){setTimeout(startTour,500);return}   // they asked for the walkthrough on the title screen
+    // A new game offers the walkthrough; skipping it is one tap, and it can be replayed from the gear menu
+    setTimeout(()=>openSheet('<h3>'+mi('hand')+'Welcome to Grave Acres</h3>'+
+      '<p>Grow spooky crops for coins, raise a zombie horde, and raid nearby towns. New here? Take a one-minute walkthrough of the important parts. You can skip it at any step, and replay it any time from the gear menu.</p>'+
+      '<div class="toolbar"><button id="tourNo" onclick="closeSheet();toast(\'Follow the goals at the top to get started. The walkthrough is in the gear menu.\')">Skip the walkthrough</button>'+
+      '<button class="gold" id="tourYes" onclick="startTour()">Show me around</button></div>',true),300);
   }else if(streakReady()){
     S.lastDay=today();save();hud();
     // Welcome back: today's streak reward and jobs, right away

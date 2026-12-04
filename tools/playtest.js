@@ -204,6 +204,42 @@ const { launch, GAME, OUT } = require('./browser');
     const welcome = await np.evaluate(() => /Welcome/.test(document.getElementById('sheet').innerText));
     ok(hiddenFirst && panel && backup && kept && after && welcome, 'New game: asks first with what will be lost, backs up the save code, Keep cancels, Erase starts fresh and keeps the sound settings (' + [hiddenFirst, panel, backup, kept, after, welcome] + ')');
     await np.close(); }
+  // Walkthrough (v26): offered on a new game, every step spotlights something on screen, Skip works at the welcome and at any step
+  for (const [w, h] of [[844, 390], [390, 844], [1366, 768]]) {
+    const phone = w < 900;
+    const tp = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone })).newPage();
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(GAME); await tp.waitForTimeout(300);
+    await tp.click('#playBtn'); await tp.waitForTimeout(1000);
+    const offered = await tp.evaluate(() => !!document.getElementById('tourYes') && !!document.getElementById('tourNo'));
+    await tp.click('#tourYes'); await tp.waitForTimeout(400);
+    const bad = [];
+    for (let i = 0; i < 30 && await tp.evaluate(() => tourOn()); i++) {
+      await tp.waitForTimeout(380);
+      const st = await tp.evaluate(() => { const t = document.getElementById('tourTip').getBoundingClientRect(), hl = document.getElementById('tourHole'), hr = hl.hidden ? null : hl.getBoundingClientRect();
+        const ov = hr ? Math.max(0, Math.min(hr.right, t.right) - Math.max(hr.left, t.left)) * Math.max(0, Math.min(hr.bottom, t.bottom) - Math.max(hr.top, t.top)) : 0;
+        return { i: tourI, ok: t.left >= 0 && t.top >= 0 && t.right <= innerWidth && t.bottom <= innerHeight && (!hr || (hr.width > 8 && hr.top >= 0 && hr.bottom <= innerHeight)) && ov === 0 && (TOUR[tourI].el === null || !!hr) }; });
+      if (!st.ok) bad.push(st.i + 1);
+      await tp.click('#tourNext');
+    }
+    const finished = await tp.evaluate(() => !tourOn() && view === 'farm' && document.getElementById('tour').hidden);
+    ok(offered && !bad.length && finished, 'walkthrough ' + w + 'x' + h + ': offered on a new game, all ' + await tp.evaluate(() => TOUR.length) + ' steps spotlight something on screen with the message beside it' + (bad.length ? ' (bad steps: ' + bad + ')' : ''));
+    if (w === 844) {
+      // Skip mid-way, replay from the gear menu, then Escape
+      await tp.evaluate(() => startTour()); await tp.click('#tourNext'); await tp.waitForTimeout(300); await tp.click('#tourSkip'); await tp.waitForTimeout(300);
+      const skipped = await tp.evaluate(() => !tourOn() && view === 'farm');
+      await tp.click('#menuBtn'); await tp.waitForTimeout(700); await tp.click('#tourBtn'); await tp.waitForTimeout(400);
+      const replay = await tp.evaluate(() => tourOn() && tourI === 0);
+      await tp.keyboard.press('Escape'); await tp.waitForTimeout(200);
+      const esc = await tp.evaluate(() => !tourOn());
+      ok(skipped && replay && esc, 'walkthrough: Skip at any step, replay from the gear menu, Esc closes it');
+      // How to play: from the gear menu, opens at the top, all sections, numbers filled in
+      await tp.click('#menuBtn'); await tp.waitForTimeout(700); await tp.click('#howBtn'); await tp.waitForTimeout(400);
+      ok(await tp.evaluate(() => { const sb = document.getElementById('sheetBody'), t = sb.innerText; return sb.querySelectorAll('details.howto').length === 9 && sb.scrollTop === 0 && !/undefined|NaN/.test(t) && /35% faster/.test(sb.textContent) && /Torch mobs/.test(t) && SEEDS.every(s => sb.textContent.includes(s.name)); }), 'How to play: 9 sections, real numbers, opens at the top');
+      await tp.evaluate(() => closeSheet());
+    }
+    await tp.close();
+  }
   // The version numbers in index.html and sw.js must agree, or phones keep serving the old files
   const html = fs.readFileSync(__dirname + '/../index.html', 'utf8'), sw = fs.readFileSync(__dirname + '/../sw.js', 'utf8');
   const vs = [...html.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/\?v=(\d+)/g), ...sw.matchAll(/grave-acres-v(\d+)/g)].map(m => m[1]);
