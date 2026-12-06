@@ -3,6 +3,23 @@
 
 
 
+## v47 — a real economy: slower growing, a living market, special orders, buildings, training and endless conquest (2026-12-06)
+
+The big one. Coins used to pour in far faster than there was anything to buy (a bot playing the game beat The Capital 26 minutes in and sat on hundreds of thousands of useless coins), so the economy has been rebuilt from the ground up.
+
+- **Crops and zombies take real time now.** Ghost Carrots still pop up in 20 seconds and Moon Corn in a minute (they pay the most per minute while you're playing), but bigger crops take minutes to hours: Grin Gourds 8 minutes, Ghost Peppers 20, Gloom Plums 45, Spook Caps 2 hours, Corpse Lilies 4 hours. They pay far more per harvest and stay ripe 3 times as long as they took to grow, so plant them before you put the phone down. Zombies take 1 minute (Shambler) to 2 hours (Sporeling). Timers show hours. Graves you already had growing keep the same share of the way done.
+- **Levels take longer** and matter more: each one opens new seeds, towns, soil feeds and building upgrades, and the level-up card says which. The Capital takes about 10 days of regular play instead of half an hour.
+- **A living market.** Every crop you sell knocks its price down a little for a couple of hours, so a mix of crops pays better than 20 of the same one. One crop a day is in hot demand at 1.5 times the price. The Market shows today's prices, and so does the seed list.
+- **Special orders.** From level 2, townsfolk post orders for a bundle of crops and pay 2.4 times the normal price, plus XP and sometimes bones. Your harvests fill them automatically. A small row on the graveyard screen shows the next one due; the Market shows them all.
+- **Six graveyard buildings**, each with 5 levels, standing behind the back fence where you can watch your graveyard grow: the **Rain Barrel** (new plantings start watered, then grow faster), the **Scarecrow** (fewer, slower critters), the **Training Yard** (train your zombies), the **Crypt** (the old crypt, restored: room for more zombies), the **Market Stall** (more and better orders, prices recover faster) and the **Bell Tower** (defenders fight harder against torch mobs). Each has its own pixel art and a grand look at level 5. The top two levels cost bones too.
+- **Zombie training.** With a Training Yard, tap a zombie to train it: +7% attack and health per level, up to level 20. Each level costs more than the last (bones too, from level 6), so there's always something worth buying. Trained zombies crawl home after a fall far more often.
+- **Endless conquest.** Past The Capital the map keeps going: region after region of new towns, each tougher and richer, with a lord's keep at the end of each region. A town you overrun takes time to rebuild before you can raid it again, and repeat raids pay less each time.
+- **Know the cost before you raid.** The squad sheet now says how many zombies will likely fall, even on an easy win.
+- **Torch mobs, retuned.** Their strength now follows your level from a tuned table instead of growing with every raid, so a fresh horde has a fair chance, while a trained horde with a Bell Tower holds the line. A mob that wins goes home to celebrate, so the next one comes later. They steal 10% of your coins, at most 60 per level (half with a level-5 Bell Tower).
+- **Rewards that keep up.** Daily streak, job and level-up rewards grow with your level, goal rewards were resized, and there are 24 goals (was 14), including building, training, orders and conquering new regions. New daily jobs: fill an order, squash critters, train zombies.
+- Fixes: a Corpse Lily that blooms is sold for 5× instead of going to an order; time labels drop empty parts ("1m", not "1m 0s").
+- Tools: `npm run economy` plays three kinds of player (a 3-hour binge, 10 minutes six times a day, 5 minutes three times a day) on a fast clock with the real game code and checks the pacing targets in `docs/DESIGN.md`. It runs as part of `npm run check`. The balance report checks torch mobs against untrained and trained squads. The playtest checks every new system and that old saves carry over.
+
 ## v46 — one bite eats the crop (2026-12-04)
 
 - **Critters are deadlier.** A Grave Rat or Rot Beetle that reaches a crop now eats the whole thing in one bite, about 3 seconds after it starts nibbling. The crop is gone, the grave is left empty for replanting, a spray of leaf bits flies up ("Ghost Carrot eaten!"), and the critter runs off, full. Squash them fast!

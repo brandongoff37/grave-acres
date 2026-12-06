@@ -728,6 +728,64 @@ for(const [k,fn,w,h] of [['rat',ratFn,24,16],['beetle',beetleFn,16,16]]){
   def(k,w,(g,f)=>fn(g,f,1,'run'),4,h);def(k+'L',w,(g,f)=>fn(g,f,-1,'run'),4,h);
   def(k+'_eat',w,(g,f)=>fn(g,f,1,'eat'),2,h);def(k+'_eatL',w,(g,f)=>fn(g,f,-1,'eat'),2,h);
   def(k+'_x',w,g=>fn(g,0,1,'x'),1,h)}
+// ---------- Graveyard buildings (v47): they stand behind the back fence, a regular look for levels 1 to 4 and a grand
+// one at level 5. 48×48, drawn small enough to share the back strip with the tree and the old crypt. ----------
+const BW='#7a5a3a',BS='#9a97b0',ROOF='#4a3a5a',IRON='#5b5680',GOLD='#ffcf4a';   // building wood, stone, roof, iron, gold
+// Rain Barrel: an oak barrel under a little roof, with a downspout; grand: two barrels, a copper gutter and a full trough
+function barrelFn(g,f,grand){g.shadow(24,45,18,3,.35);const B=BW;
+  const one=(x,w,h)=>{g.cyl(x,45-h,w,h,B);for(const y of [45-h+3,45-Math.round(h/2),42])g.rect(x,y,w,1,grand?'#c9a24a':'#3f3a4a',{L:.6});g.ball(x+w/2,45-h,w/2,1.8,'#3f7fa8',{fx:1});g.px([[Math.round(x+w/2)-1,45-h]],'#8fd0ff')};
+  if(grand){one(8,14,18);one(26,14,18);g.rect(5,20,38,2,'#b87a3a',{L:.8});g.cyl(22,20,3,10,'#b87a3a');g.rect(4,40,40,5,BS,{L:.6})}
+  else{one(16,16,20);g.cyl(30,14,3,16,IRON);g.rect(18,13,15,2,IRON,{L:.7})}
+  g.poly(grand?[[2,20],[24,8],[46,20]]:[[12,16],[24,8],[36,16]],ROOF,{L:.75});   // a little roof to catch the rain
+  g.px([[24+(f?1:0),31],[24,34+(f?2:0)]],'#8fd0ff',3);g.finish()}
+// Scarecrow: a sack-headed scarecrow in a patched coat on a post (its arms are sleeves stuffed with straw); grand: a hat, a lantern and a crow
+function scareFn(g,f,grand){g.shadow(24,45,10,2.4,.35);const C=grand?'#6a3a8a':'#7a5a3a';
+  g.cyl(23,24,3,22,BW);
+  g.poly([[17,19],[31,19],[33,34],[15,34]],C,{round:true});g.rect(21,26,4,4,'#c9a24a',{L:.6});g.px([[19,30],[29,24]],dk(C,.4));   // the coat and a patch
+  g.limb(17,21,8,23+(f?1:0),3.4,C);g.limb(31,21,40,23-(f?1:0),3.4,C);   // sleeves
+  g.px([[6,23+(f?1:0)],[5,24+(f?1:0)],[7,25+(f?1:0)],[41,23-(f?1:0)],[42,22-(f?1:0)],[40,25-(f?1:0)]],'#e8c15a',3);   // straw hands
+  g.ball(24,13,6,5.6,'#d8c89a');g.px([[21,12],[27,12]],INK);g.line(21,16,27,16,'#5a3a20',{fx:1});g.px([[22,17],[24,17],[26,17]],'#5a3a20');   // stitched sack face
+  if(grand){g.ball(24,8,9,2.2,'#3a2a20');g.poly([[19,8],[21,1],[27,1],[29,8]],'#3a2a20',{L:.7});g.ball(39,19-(f?1:0),2.6,2.2,'#1d1a2b');g.px([[41,19-(f?1:0)]],'#ffcf4a');g.cyl(9,25,2,5,'#ffcf4a')}
+  else g.px([[19,8],[20,7],[24,6],[28,7],[29,8]],'#e8c15a',3);
+  g.finish()}
+// Training Yard: a straw dummy on a post with a target on its chest, and a rack of old tools; grand: two dummies and a banner
+function yardFn(g,f,grand,small){g.shadow(24,45,18,3,.35);
+  const dummy=(x,lean)=>{g.cyl(x-1,26,3,20,BW);g.ball(x,24+lean,6.5,7,'#d8b86a');g.ball(x,24+lean,3.6,3.8,'#e05a5a');g.ball(x,24+lean,1.6,1.6,'#f3ecd8');g.ball(x,13+lean,4,3.6,'#d8b86a');g.line(x-7,20+lean,x+7,20+lean,BW);g.px([[x-2,12+lean],[x+2,12+lean]],INK)};
+  if(small){dummy(24,f?1:0);g.finish();return}
+  g.rect(4,26,12,2,BW,{L:.8});g.cyl(5,24,2,21,BW);g.cyl(14,24,2,21,BW);g.line(7,27,8,43,'#8d93ab');g.line(11,27,12,43,'#8d93ab');g.ball(8,43,1.6,1,'#8d93ab');   // the tool rack
+  dummy(30,f?1:0);if(grand){dummy(42,f?0:1);g.cyl(20,8,2,38,BW);g.poly([[22,8],[34,10],[22,16]],'#7a2a6a',{L:.85});g.px([[25,11],[27,12]],GOLD)}
+  g.finish()}
+// Crypt: the old crypt rebuilt in dark stone with pillars and a glowing door; grand: taller, gargoyles, lit windows
+function cryptFn(g,f,grand){const S2=grand?'#a8a5c0':BS,top=grand?10:16;g.shadow(24,46,22,3.4,.4);
+  g.rect(4,42,40,4,S2,{L:.4});g.rect(4,40,40,2,S2,{L:.9});g.rect(7,top+8,34,32-top,S2,{L:.55});
+  g.poly([[4,top+8],[24,top-4],[44,top+8]],S2,{L:.62});g.poly([[4,top+8],[24,top-4],[44,top+8],[44,top+5],[24,top-7],[4,top+5]],lt(S2,.1),{L:.95});
+  for(const x of [9,35])g.cyl(x,top+9,4,31-top,'#c4c1d8');
+  g.poly([[18,40],[18,30],[24,26],[30,30],[30,40]],'#141020',{fx:1});g.rect(23,33,2,2,f?'#b6ff7a':'#8cff5a',{fx:1});
+  if(grand){for(const x of [3,41])g.ball(x+2,top+5,2.6,2.4,'#6f6b8a');g.px([[14,top+12],[33,top+12]],f?'#b6ff7a':'#8cff5a');g.px([[24,top-6]],GOLD)}
+  g.finish()}
+// Market Stall: a wooden stall under a striped awning, crates of produce in front; grand: lanterns and a painted sign
+function stallFn(g,f,grand){g.shadow(24,45,20,3,.35);
+  g.cyl(6,14,3,31,BW);g.cyl(39,14,3,31,BW);g.rect(6,30,36,12,'#8a6a4a',{L:.55});g.rect(6,29,36,2,'#a8875a',{L:.9});
+  for(let x=4;x<44;x+=6){g.poly([[x,10],[x+6,10],[x+6,16],[x+3,18],[x,16]],((x-4)/6)%2?'#7a2a6a':'#5f9a5a',{L:.8})}   // the striped awning
+  g.ball(14,29,3,2,'#e8803a');g.ball(20,29,2.6,1.8,'#9be886');g.ball(28,29,3,2,'#c06ad8');g.ball(34,29,2.4,1.6,'#f3ecd8');   // produce on the counter
+  g.rect(9,36,9,6,'#6b4a2e',{L:.6});g.rect(30,36,9,6,'#6b4a2e',{L:.6});
+  if(grand){g.rect(14,3,20,6,'#3a2a20',{L:.6});g.px([[17,6],[20,6],[23,6],[26,6],[29,6]],GOLD);for(const x of [4,43])g.ball(x,20,2,2.4,f?'#ffe58a':GOLD,{bias:.2})}
+  g.finish()}
+// Bell Tower: a narrow stone tower with a bell in an open arch; grand: taller, a golden bell and a banner
+function bellFn(g,f,grand){const S2=BS,top=grand?4:12;g.shadow(24,46,12,3,.4);
+  g.rect(15,top+16,18,44-top-16,S2,{L:.55});g.rect(14,44,20,2,S2,{L:.9});
+  g.rect(15,top+4,18,12,S2,{L:.6});g.poly([[17,top+16],[17,top+8],[24,top+5],[31,top+8],[31,top+16]],'#141020',{fx:1});   // the open arch
+  g.ball(24+(f?1:0),top+11,3.6,3.4,grand?GOLD:'#b87a3a');g.px([[24+(f?1:0),top+14]],'#3a2414');
+  g.poly([[13,top+4],[24,top-6],[35,top+4]],ROOF,{L:.75});
+  g.rect(22,top+22,4,5,'#1d1a2b',{fx:1});g.rect(21,40,6,4,'#2a1e18',{fx:1});
+  if(grand){g.line(34,top+2,34,top-6,BW);g.poly([[35,top-6],[44,top-4],[35,top-1]],'#7a2a6a',{L:.85})}
+  g.finish()}
+// an empty lot waiting for a building: stakes, a string line and a little wooden sign with a hammer on it
+function lotFn(g){g.shadow(24,45,14,2,.25);for(const [x,y] of [[8,40],[40,40],[12,34],[36,34]])g.cyl(x,y,2,6,'#a8875a');g.line(9,40,13,34,'#e8e0c8',{fx:1});g.line(39,40,35,34,'#e8e0c8',{fx:1});g.line(13,34,35,34,'#e8e0c8',{fx:1});
+  g.cyl(23,26,2,18,BW);g.rect(16,20,16,10,'#a8875a',{L:.7});g.line(19,27,27,22,'#5b5680',{w:2});g.rect(25,21,5,3,'#8d93ab',{L:.8});g.finish()}
+for(const [k,fn] of [['bBarrel',barrelFn],['bScare',scareFn],['bYard',yardFn],['bCrypt',cryptFn],['bStall',stallFn],['bBell',bellFn]]){def(k,48,(g,f)=>fn(g,f,false),2);def(k+'2',48,(g,f)=>fn(g,f,true),2)}
+def('bLot',48,g=>lotFn(g));
+def('dummy',48,(g,f)=>yardFn(g,f,false,true),2);   // the little training dummy used as an icon
 // v45: every growing stage moves a little. Over 4 frames the plant's rows slide one pixel sideways and back (the upper
 // part only; the soil never moves), the same way the tree sways, so every pixel stays square. Seedlings, each seed's
 // in-between picture (crops and rising zombies) and withered stalks all get it; ripe crops already have their own sway.

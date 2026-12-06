@@ -7,7 +7,7 @@ const { launch, GAME, OUT } = require('./browser');
   const b = await launch();
   // v45: critters would wander in and nibble crops in the middle of other tests, so every page starts with them off;
   // the critter test turns them back on for its own page
-  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript(() => { window.NO_CRITTERS = 1; }); return c; }; }
+  { const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); await c.addInitScript(() => { window.NO_CRITTERS = 1; window.NO_MARKET = 1; }); return c; }; }   // critters and moving prices stay out of the way unless a test turns them on
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
   const shot = n => p.screenshot({ path: OUT + '/' + n + '.png' });
@@ -68,7 +68,7 @@ const { launch, GAME, OUT } = require('./browser');
   // Fast repeated taps on a ripe crop harvest it once and never press a button in the seed list that pops up
   await p.evaluate(() => { view = 'farm'; setView(); S.coins = 100; S.plots[0] = { seed: 'radish', t: Date.now() - 21000 }; for (let i = 1; i < 8; i++) S.plots[i] = {}; refresh(); }); await p.waitForTimeout(300);
   { const bx = await (await p.$('#field .plot')).boundingBox(); for (let i = 0; i < 3; i++) { await p.touchscreen.tap(bx.x + bx.width / 2, bx.y + bx.height / 2); await p.waitForTimeout(150); } await p.waitForTimeout(300); }
-  ok(await p.evaluate(() => S.coins === 112 && S.plots.every(x => !x || !x.seed)), 'triple-tap on a ripe crop: harvested once, nothing bought by accident');
+  ok(await p.evaluate(() => S.coins === 100 + sellOf(seed('radish')) && S.plots.every(x => !x || !x.seed)), 'triple-tap on a ripe crop: harvested once, nothing bought by accident');
   await p.evaluate(() => closeSheet());
   // Zoom: pinch in on a grave, drag around, tap a grave while zoomed, pinch back out. Drags and pinches never tap a grave.
   { await p.evaluate(() => { S.plots[3] = { seed: 'corn', t: Date.now() - 10000 }; refresh(); window.scrollTo(0, 0); }); await p.waitForTimeout(200);
@@ -99,7 +99,7 @@ const { launch, GAME, OUT } = require('./browser');
     // progress keeps growing in real time while the test taps (about 0.01); a reset or jump would be 0.25 or more
     ok(await p.evaluate(p0 => S.plots[2].f === 'blood' && S.coins === 500 && S.bags.blood === 0 && Math.abs(progress(S.plots[2]) - p0) < .02 && Math.abs(rate(S.plots[2]) - 2.16) < .001 && !!document.querySelector('#field .plot:nth-child(3) .feed svg'), pr0), 'blood meal: a bag used up, progress kept, grows faster, sack shown on the grave');
     ok(await p.evaluate(() => { feedGrave(2, 'worm'); return S.plots[2].f === 'blood' && S.bags.worm === 1; }), 'only one soil feed per grave');
-    ok(await p.evaluate(() => { S.plots[4] = { seed: 'mush', t: Date.now() - 400e3, f: 'bonemeal' }; const c = S.coins; harvest(4, null, true); return S.coins - c === 345; }), 'bone meal: crop sells for 50% more');
+    ok(await p.evaluate(() => { S.plots[4] = { seed: 'mush', t: Date.now() - (seed('mush').time + 5) * 1000, f: 'bonemeal' }; const c = S.coins; harvest(4, null, true); return S.coins - c === Math.round(sellOf(seed('mush')) * BONE_SELL); }), 'bone meal: crop sells for 50% more');
     ok(await p.evaluate(() => { S.plots[4] = { seed: 'corn', t: Date.now() - 645e3, f: 'worm' }; const a = plotState(S.plots[4]); S.plots[4].f = undefined; const b = plotState(S.plots[4]); S.plots[4] = {}; return a === 'ready' && b === 'withered'; }), 'worm castings: ripe crop lasts longer before withering');
     ok(await p.evaluate(() => { const z = { id: 99, s: 'brute', f: 'bonemeal' }, w = { id: 98, s: 'brute', f: 'worm' }; return zStats(z).atk === 5.5 && zStats(w).hp === 33; }), 'fed zombies: bone meal +10% attack, worm castings +10% health');
     ok(await p.evaluate(() => { const r = S.stats.raised, x = S.xp + S.level * 1e4, m = S.stats.mutants; S.plots[4] = { seed: 'shamb', t: Date.now() - 60e3, f: 'guano' }; harvest(4, null, true); const z = S.horde[S.horde.length - 1]; const ok = S.stats.raised === r + 1 && S.xp + S.level * 1e4 > x && S.stats.mutants === m + (z.mut ? 1 : 0); S.horde.pop(); return ok; }), 'raising a fed zombie still gives XP and counts toward goals');
@@ -109,7 +109,7 @@ const { launch, GAME, OUT } = require('./browser');
       S.bags = {}; S.compost = 0; for (let i = 0; i < 3; i++) S.plots[i] = { seed: 'radish', t: T - 9e6 }; refresh(); document.getElementById('harvestAll').click(); o.compost = S.bags.worm === 1;
       S.plots[0] = { seed: 'corn', t: T - 5e3 }; S.plots[1] = { seed: 'corn', t: T - 5e3 }; waterAll(); o.water = S.plots[0].w === 1 && S.plots[1].w === 1;
       S.bags.worm = 2; const c = S.coins; feedAll('worm'); o.feed = S.plots[0].f === 'worm' && S.plots[1].f === 'worm' && S.bags.worm === 0 && S.coins === c;   // Feed all only uses bags you own
-      S.plots[2] = { seed: 'mush', t: T - 9e5, w: 1, f: 'blood' }; const x = S.xp + S.level * 1e5; harvest(2, null, true); o.combo = S.xp + S.level * 1e5 - x === 25;
+      S.plots[2] = { seed: 'mush', t: T - seed('mush').time * 1000, w: 1, f: 'blood' }; const x = S.xp + S.level * 1e5; harvest(2, null, true); o.combo = S.xp + S.level * 1e5 - x === Math.round(seed('mush').xp * COMBO_XP);
       window.fullMoon = () => true; S.plots[3] = {}; plant(3, 'radish'); o.moon = S.plots[3].m === 1 && rate(S.plots[3]) === 1.25 && inSeason(feed('mulch')); window.fullMoon = () => false; o.mulchOff = !inSeason(feed('mulch'));
       S.plots[4] = { seed: 'shamb', t: T - 60e3 }; harvest(4, null, true); const z = S.horde[S.horde.length - 1]; o.name = typeof z.n === 'string' && z.n.length > 2 && !z.v; S.horde.pop();
       o.star = zStats({ id: 990, s: 'brute', v: 3 }).hp === Math.round(30 * 1.15);
@@ -124,7 +124,7 @@ const { launch, GAME, OUT } = require('./browser');
     const r = await p.evaluate(() => { const o = {}; o.shown = /Deal of the day|Soil feeds/.test(document.getElementById('marketBody').innerText) && /Crop upgrades/.test(document.getElementById('marketBody').innerText);
       const each = dealFeed() === feed('blood') ? 9 : 15; let c = S.coins; buyFeed('blood', 1); o.one = c - S.coins === each; c = S.coins; buyFeed('blood', 5); o.pack = c - S.coins === Math.round(each * 5 * .9) && S.bags.blood === 6;
       const b = S.bones; buyFeed('bonemeal', 1); o.bone = S.bones === b - 1 && S.bags.bonemeal === 1;
-      c = S.coins; buyUp('corn', 'y'); o.up = c - S.coins === 90 && sellOf(seed('corn')) === 35;
+      c = S.coins; const upc = upCost(seed('corn'), 'y', 0); buyUp('corn', 'y'); o.up = c - S.coins === upc && sellOf(seed('corn')) === Math.round(seed('corn').sell * (1 + UP_YIELD));
       S.plots[5] = { seed: 'corn', t: Date.now() - 20e3 }; const pr = progress(S.plots[5]); buyUp('corn', 's'); o.speed = Math.abs(progress(S.plots[5]) - pr) < .01 && cropSpeed('corn') > 1.1; S.plots[5] = {};
       S.claimedDay = ''; o.dot = !document.getElementById('nbMarket').hidden || (hud(), !document.getElementById('nbMarket').hidden); const cc = S.coins; claimStreak(); o.streak = S.claimedDay === today() && (S.coins > cc || Object.values(S.bags).some(n => n > 0)); claimStreak();
       o.jobs = !!S.quests && S.quests.list.length === 3 && S.quests.day === today();
@@ -154,14 +154,14 @@ const { launch, GAME, OUT } = require('./browser');
   ok(await p.evaluate(new Function(ripe + `for(let i=0;i<5;i++)ripe(i,'corn');const c0=S.coins;harvest(0,null,true);const one=S.coins-c0;
     const c1=S.coins;S.plots=Array.from({length:20},()=>({}));for(let i=0;i<10;i++)ripe(i,'corn');refresh();$('harvestAll').onclick();const all=S.coins-c1;
     S.plots=Array.from({length:20},()=>({}));ripe(0,'corn');const c2=S.coins;harvest(0,null,true);const alone=S.coins-c2;
-    return {ok:one===Math.round(30*1.2)&&all===10*Math.round(30*1.4)&&alone===30,one,all,alone}`)).then(r => r.ok ? true : (console.log(r), false)), 'Moon Corn: +5% per other corn (capped at +40%), and Harvest all pays every ear the same');
+    const v=seed('corn').sell;return {ok:one===Math.round(v*1.2)&&all===10*Math.round(v*1.4)&&alone===v,one,all,alone}`)).then(r => r.ok ? true : (console.log(r), false)), 'Moon Corn: +5% per other corn (capped at +40%), and Harvest all pays every ear the same');
   ok(await p.evaluate(new Function(ripe + `const real=Date.prototype.getHours;let out={};
     try{for(const h of [23,14]){Date.prototype.getHours=()=>h;S.plots=Array.from({length:20},()=>({}));ripe(0,'moonfl');const c=S.coins;harvest(0,null,true);out[h]=S.coins-c}}finally{Date.prototype.getHours=real}
-    return out[23]===63&&out[14]===42`)), 'Moonflower: sells 50% more when picked at night');
+    const v=seed('moonfl').sell;return out[23]===Math.round(v*1.5)&&out[14]===v`)), 'Moonflower: sells 50% more when picked at night');
   ok(await p.evaluate(() => { S.plots = Array.from({ length: 20 }, () => ({})); plant(0, 'pump'); const lone = S.plots[0].sis; plant(1, 'corn'); plant(2, 'pump');
     const a = S.plots[0], b = S.plots[2]; return !lone && b.sis === 1 && Math.abs(rate(b) / rate(a) - 1.25) < 1e-9; }), 'Grin Gourd: planted beside Moon Corn grows 25% faster (Three Sisters)');
   ok(await p.evaluate(new Function(ripe + `S.plots=Array.from({length:20},()=>({}));ripe(0,'egg');let c=S.coins;harvest(0,null,true);const plain=S.coins-c;
-    ripe(0,'egg');S.plots[5]={seed:'moonfl',t:Date.now()};c=S.coins;harvest(0,null,true);const moth=S.coins-c;return plain===125&&moth===Math.round(125*1.25)`)), 'Gloom Plum: +25% while a Moonflower grows in the graveyard');
+    ripe(0,'egg');S.plots[5]={seed:'moonfl',t:Date.now()};c=S.coins;harvest(0,null,true);const moth=S.coins-c;const v=seed('egg').sell;return plain===v&&moth===Math.round(v*1.25)`)), 'Gloom Plum: +25% while a Moonflower grows in the graveyard');
   ok(await p.evaluate(() => { S.plots = Array.from({ length: 20 }, () => ({})); plant(0, 'trap'); delete S.plots[0].m; S.bags = { blood: 3, worm: 3 }; const t = S.plots[0], speed = rate(t);
     feedGrave(0, 'blood'); feedAll('blood'); feedAll('worm'); tendSheet(0); const sheet = document.getElementById('sheet').innerText; closeSheet();
     return !t.f && S.bags.blood === 3 && S.bags.worm === 3 && Math.abs(speed / cropSpeed('trap') - BLOOD_SPEED) < 1e-9 && /Carnivorous/.test(sheet) && !/Worm Castings|Blood Meal \(/.test(sheet) && !/Soil feeds ·|<h4>Soil/.test(document.getElementById('sheetBody').innerHTML); }), 'Venus Snaptrap: always grows as if fed Blood Meal, and no bags are wasted on it');
@@ -172,7 +172,7 @@ const { launch, GAME, OUT } = require('./browser');
   ok(await p.evaluate(new Function(ripe + `const real=Math.random;let bloom,plain;
     try{S.plots=Array.from({length:20},()=>({}));Math.random=()=>0;ripe(0,'lily');let c=S.coins;harvest(0,null,true);bloom=S.coins-c;
       Math.random=()=>.99;ripe(0,'lily');c=S.coins;harvest(0,null,true);plain=S.coins-c}finally{Math.random=real}
-    return bloom===420*5&&plain===420`)), 'Corpse Lily: a rare bloom sells for 5×');
+    const v=seed('lily').sell;return bloom===v*5&&plain===v`)), 'Corpse Lily: a rare bloom sells for 5×');
   // (every other grave holds corn, so the mobs must wreck some corn: the old version left most graves empty and passed only by luck)
   ok(await p.evaluate(() => { S.horde = []; S.plots = Array.from({ length: 20 }, (q, i) => ({ seed: i < 4 ? 'pepper' : 'corn', t: Date.now() }));
     for (let k = 0; k < 3; k++) resolveMob(true); closeSheet(); return S.plots.filter(q => q.seed === 'pepper').length === 4 && S.plots.filter(q => q.ruin).length >= 3 && S.plots.every(q => q.seed === 'pepper' || q.seed === 'corn' || q.ruin); }), 'Ghost Pepper: torch mobs never trample it (they still wreck the corn around it)');
@@ -239,7 +239,7 @@ const { launch, GAME, OUT } = require('./browser');
       ok(skipped && replay && esc, 'walkthrough: Skip at any step, replay from the gear menu, Esc closes it');
       // How to play: from the gear menu, opens at the top, all sections, numbers filled in
       await tp.click('#menuBtn'); await tp.waitForTimeout(700); await tp.click('#howBtn'); await tp.waitForTimeout(400);
-      ok(await tp.evaluate(() => { const sb = document.getElementById('sheetBody'), t = sb.innerText; return sb.querySelectorAll('details.howto').length === 9 && sb.scrollTop === 0 && !/undefined|NaN/.test(t) && /35% faster/.test(sb.textContent) && /Torch mobs/.test(t) && SEEDS.every(s => sb.textContent.includes(s.name)); }), 'How to play: 9 sections, real numbers, opens at the top');
+      ok(await tp.evaluate(() => { const sb = document.getElementById('sheetBody'), t = sb.innerText; return sb.querySelectorAll('details.howto').length === 12 && sb.scrollTop === 0 && !/undefined|NaN/.test(t) && /35% faster/.test(sb.textContent) && /Torch mobs/.test(t) && SEEDS.every(s => sb.textContent.includes(s.name)); }), 'How to play: 12 sections, real numbers, opens at the top');
       await tp.evaluate(() => closeSheet());
     }
     await tp.close();
@@ -279,7 +279,7 @@ const { launch, GAME, OUT } = require('./browser');
     let sawAtk = false; for (let i = 0; i < 60 && !sawAtk; i++) { sawAtk = await vp.evaluate(() => [...document.querySelectorAll('.u.atk')].some(u => getComputedStyle(u.querySelector('.pfa')).visibility === 'visible')); await vp.waitForTimeout(100); }
     ok(backs && sawAtk, 'fights: zombies show their backs to the camera, and a fighter switches to its attack pose to strike');
     await vp.evaluate(() => { if (battleSkip) battleSkip(); }); await vp.waitForTimeout(500); await vp.evaluate(() => { const d = document.getElementById('battleDone'); if (d) d.click(); closeSheet(); view = 'farm'; setView(); refresh(); });
-    ok(await vp.evaluate(() => !document.querySelector('.gy-gate') && !!document.querySelector('.gy-maus image') && !!document.querySelector('.gy-tree image')), 'the graveyard has a mausoleum by the tree and no gate');
+    ok(await vp.evaluate(() => !document.querySelector('.gy-gate') && !!document.querySelector('#builds .b-crypt image') && !!document.querySelector('.gy-tree image')), 'the graveyard has the old crypt by the tree and no gate');
     ok(await vp.evaluate(() => document.getElementsByTagName('*').length < 3000), 'pixel sprites stay light (each picture is one cached image, not hundreds of squares)');
     // no "farm" in anything the player reads (townsfolk names like Farmer are fine)
     const words = await vp.evaluate(() => { const out = []; const scan = t => { const m = t.match(/\bfarm(s|ing|ed)?\b/gi); if (m) out.push(...m) };
@@ -584,11 +584,102 @@ const { launch, GAME, OUT } = require('./browser');
     ok(zb.onScreen && !zb.covers, 'landscape ' + w + 'x' + h + ': zoom buttons on screen and clear of the graves and gate');
     if (w === 844) await lp.screenshot({ path: OUT + '/10-landscape.png' });
     // The mob warning must not push Harvest all, the goal or its Claim button off the screen (that column can't scroll)
-    await lp.evaluate(() => { S.beaten = { 0: 1 }; S.horde = [{ id: 1, s: 'shamb' }]; S.stats.planted = 3; S.goal = 0; S.nextMob = Date.now() + 100e3; closeSheet(); refresh(); }); await lp.waitForTimeout(200);
+    await lp.evaluate(() => { S.beaten = { 0: 1 }; S.horde = [{ id: 1, s: 'shamb' }]; S.stats.planted = 3; S.goal = 0; S.nextMob = Date.now() + 100e3; S.level = Math.max(S.level, 3); S.orders = [newOrder(), newOrder()]; closeSheet(); refresh(); }); await lp.waitForTimeout(200);
     const col = await lp.evaluate(() => { const R = id => document.querySelector(id).getBoundingClientRect(), floor = Math.min(R('#v-farm').bottom, innerHeight);
-      return { floor, mobShown: R('#mobBanner').height > 0, hb: R('#harvestAll').bottom, mob: R('#mobBanner').bottom, claim: R('#goal button').bottom }; });
-    ok(col.mobShown && col.hb <= col.floor && col.mob <= col.floor && col.claim <= col.floor, 'landscape ' + w + 'x' + h + ': with a mob warning showing, Harvest all, the warning and Claim are all on screen (' + JSON.stringify(col) + ')');
+      return { floor, mobShown: R('#mobBanner').height > 0, hb: R('#harvestAll').bottom, mob: R('#mobBanner').bottom, claim: R('#goal button').bottom, order: document.querySelector('#orders .order') ? R('#orders').bottom : 0, orderShown: !!document.querySelector('#orders .order') }; });
+    ok(col.mobShown && col.hb <= col.floor && col.mob <= col.floor && col.claim <= col.floor && col.order <= col.floor && (col.orderShown || h < 360), 'landscape ' + w + 'x' + h + ': with a mob warning and special orders, Harvest all, the warning, Claim and the order row are all on screen (the shortest phones hide the order row until the mob is dealt with) (' + JSON.stringify(col) + ')');
     await lp.close();
+  }
+  // ---- v47: the new economy (pacing, the living market, special orders, buildings, training, endless conquest) ----
+  { const ep = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+    ep.on('pageerror', e => errs.push(e.message));
+    await ep.goto(GAME); await ep.waitForTimeout(300); await ep.click('#playBtn'); await ep.waitForTimeout(800);
+    await ep.evaluate(() => { closeSheet(); if (typeof tourQueued !== 'undefined') tourQueued = false; S.nextMob = Date.now() + 1e9; S.level = 5; S.coins = 5000; S.bones = 0; S.plots = Array.from({ length: 20 }, () => ({})); save(); refresh(); });
+    const r = await ep.evaluate(() => { const o = {}, T = Date.now(), ripe = (i, id, x = {}) => { S.plots[i] = Object.assign({ seed: id, t: Date.now() - (seed(id).time + 2) * 1000 }, x); };
+      // pacing
+      o.times = ['radish', 'corn', 'lily', 'spore'].map(k => seed(k).time).join(',');
+      o.keep = witherWindow(seed('radish')) === 300 && witherWindow(seed('lily')) === 43200;
+      o.clock = fmt(3900) === '1h 5m' && fmt(3600) === '1h' && fmt(60) === '1m' && fmt(150) === '2m 30s' && clock(3930) === '1:05:30' && clock(45) === '0:45';
+      // the living market: each sale knocks 5% off, half the dip comes back each half-life, never below the floor; one crop is hot today
+      window.NO_MARKET = 0; S.mkt = {}; const hot = hotCrop(), cold = SEEDS.find(q => q.type === 'crop' && S.level >= q.lvl && q.id !== hot && q.id !== 'corn').id;
+      o.hot = !!hot && demand(hot) === MKT.hot && demand(cold) === 1;
+      ripe(0, cold); ripe(1, cold); let c = S.coins; harvest(0, null, true); const first = S.coins - c; c = S.coins; harvest(1, null, true); const second = S.coins - c;
+      o.dip = first === Math.round(sellOf(seed(cold))) && Math.abs(mktMult(cold) - .95 * .95) < 1e-6 && second === Math.round(sellOf(seed(cold)) * .95);
+      S.mkt[cold].t -= MKT.half * 1000; o.recover = Math.abs(mktMult(cold) - (1 - (1 - .9025) * .5)) < 1e-6;
+      mktSold(cold, 200); o.floor = Math.abs(mktMult(cold) - MKT.floor) < 1e-9;
+      seedPicker(2); o.picker = document.getElementById('sheetBody').innerHTML.includes('sells for ' + priceNow(seed(cold))); closeSheet();
+      // special orders: harvests go to an order first, a filled order pays well, a late one pays the normal price for what was sent
+      S.mkt = {}; S.orders = []; S.nextOrder = Date.now() - 1; orderTick(); o.spawn = S.orders.length === 1 && S.orders[0].items.length >= 1 && S.orders[0].until > Date.now();
+      S.orders = [{ id: 1, face: 'farmer', who: 'Tester', items: [['corn', 2, 0]], coins: 100, bones: 1, xp: 10, until: Date.now() + 3600e3 }];
+      ripe(0, 'corn'); ripe(1, 'corn'); const b0 = S.bones, n0 = S.stats.orders; c = S.coins; harvest(0, null, true); o.toOrder = S.coins === c && S.orders[0].items[0][2] === 1;
+      harvest(1, null, true); o.filled = S.orders.length === 0 && S.coins === c + 100 && S.bones === b0 + 1 && S.stats.orders === n0 + 1;
+      S.orders = [{ id: 2, face: 'farmer', who: 'Late', items: [['pump', 3, 1]], coins: 999, bones: 0, xp: 5, until: Date.now() - 1 }]; c = S.coins; orderTick(); o.late = S.orders.length === 0 && S.coins === c + sellOf(seed('pump'));
+      S.orders = [newOrder(), newOrder()]; S.nextOrder = Date.now() + 1e9; view = 'farm'; setView(); refresh(); o.card = document.querySelectorAll('#orders .row.order').length === 1 && /\+1 more/.test(document.getElementById('orders').textContent);
+      view = 'market'; setView(); refresh(); const mt = document.getElementById('marketBody').innerText; o.board = /Special orders/.test(mt) && /Crop prices right now/.test(mt) && /Graveyard buildings/.test(mt) && document.querySelectorAll('#marketBody .row.order').length === 2;
+      view = 'farm'; setView(); S.orders = []; window.NO_MARKET = 1; refresh();
+      return o; });
+    ok(r.times === '20,60,14400,7200' && r.keep && r.clock, 'pacing: quick crops take seconds and big ones hours, ripe crops wait 3× as long as they grew (at least 5 minutes), timers show hours');
+    ok(r.hot && r.dip && r.recover && r.floor && r.picker, 'living market: one crop is hot today (×1.5), each sale knocks 5% off, half the dip comes back every 2 hours, prices never fall below 35%, and the seed list shows today\'s price');
+    ok(r.spawn && r.toOrder && r.filled && r.late, 'special orders: one arrives on time, harvests fill it before being sold, a filled order pays its coins, bones and XP, and a late one pays the normal price for what was sent');
+    ok(r.card && r.board, 'special orders show as one small row on the graveyard screen (the one running out first, and how many more) and in full in the Market, with today\'s prices and the buildings');
+    // buildings
+    const bl = await ep.evaluate(() => { const o = {}; S.level = 1; S.coins = 1000; S.bones = 0; S.build = {}; refresh();
+      o.lots = document.querySelectorAll('#builds .bld').length === 6 && document.getElementById('field').children.length === 20 && !!document.querySelector('#builds .b-crypt.lot image');
+      buildSheet('barrel'); o.locked = /Needs level 2/.test(document.getElementById('sheetBody').innerText) && document.querySelector('#sheetBody .toolbar .gold').disabled; closeSheet();
+      S.level = 2; buyBuilding('barrel'); o.built = bLvl('barrel') === 1 && S.coins === 850 && S.stats.built >= 1;
+      plant(5, 'corn'); o.watered = S.plots[5].w === 1;
+      S.level = 15; S.coins = 1e6; S.plots[6] = { seed: 'lily', t: Date.now() - 3600e3, w: 1 }; const p0 = progress(S.plots[6]), r0 = rate(S.plots[6]); buyBuilding('barrel');
+      o.keeps = bLvl('barrel') === 2 && Math.abs(progress(S.plots[6]) - p0) < .01 && Math.abs(rate(S.plots[6]) / r0 - (WATER * 1.05) / WATER) < 1e-9;
+      S.build.barrel = 3; S.bones = 0; buyBuilding('barrel'); o.needBones = bLvl('barrel') === 3; S.bones = BUILD_BONES[3]; buyBuilding('barrel'); o.paidBones = bLvl('barrel') === 4 && S.bones === 0;
+      const h0 = hordeCap(); S.build.crypt = 3; o.crypt = hordeCap() === h0 + 6;
+      S.build.stall = 0; const om0 = orderMax(); S.build.stall = 5; o.stall = om0 === 2 && orderMax() === 5;
+      S.build.yard = 5; refresh(); o.art = !!document.querySelector('#builds .b-yard.built image') && !!document.querySelector('#builds .b-barrel.built image');
+      S.build = {}; S.plots = Array.from({ length: 20 }, () => ({})); refresh(); return o; });
+    ok(bl.lots && bl.locked && bl.built && bl.watered && bl.art, 'buildings: six lots stand behind the fence (the 20 graves stay the only things in #field), each needs a level, and a Rain Barrel waters every new planting');
+    ok(bl.keeps && bl.needBones && bl.paidBones, 'buildings: a Rain Barrel upgrade speeds up watered graves without losing their progress, and levels 4 and 5 take bones too');
+    ok(bl.crypt && bl.stall, 'buildings: each Crypt level makes room for 2 more zombies, and the Market Stall raises how many orders you can hold');
+    // training
+    const tr = await ep.evaluate(() => { const o = {}, z = { id: 500, s: 'brute', n: 'Tess' }; S.horde = [z]; S.build = {}; S.coins = 1e6; S.bones = 0;
+      trainZ(500); o.needYard = !z.t;
+      S.build.yard = 1; for (let i = 0; i < 6; i++) trainZ(500); o.cap = z.t === TRAIN.per;
+      S.build.yard = 2; trainZ(500); o.free = z.t === 5; trainZ(500); o.needBone = z.t === 5; S.bones = 10; trainZ(500); o.bone = z.t === 6 && S.bones === 9;
+      const a = zStats({ id: 1, s: 'brute' }), t6 = zStats({ id: 1, s: 'brute', t: 6 }); o.boost = Math.abs(t6.atk / a.atk - 1.42) < 1e-9;
+      releaseZ(500); o.sheet = /Training · level 6 of 20/.test(document.getElementById('sheetBody').textContent); closeSheet();
+      const real = Math.random; try { Math.random = () => .84; const u = [{ zid: 500, hp: 0 }]; z.t = 15; o.crawlT = settleLosses(u).crawled === 1;
+        S.horde.push({ id: 501, s: 'brute', n: 'Raw' }); o.crawl0 = settleLosses([{ zid: 501, hp: 0 }]).crawled === 0; } finally { Math.random = real; }
+      return o; });
+    ok(tr.needYard && tr.cap && tr.free && tr.needBone && tr.bone && tr.boost && tr.sheet, 'training: needs a Training Yard (4 levels per Yard level), +7% attack and health a level, bones from level 6, shown in the zombie\'s sheet');
+    ok(tr.crawlT && tr.crawl0, 'training: a trained zombie that falls crawls home far more often (up to 85%)');
+    // endless conquest and rebuilding
+    const cq = await ep.evaluate(() => { const o = {}; S.level = 15; S.beaten = {}; for (let i = 0; i < 7; i++) S.beaten[i] = 1; S.rebuild = {};
+      S.horde = Array.from({ length: 8 }, (_, i) => ({ id: 600 + i, s: 'vamp', n: 'V' + i }));
+      o.front = frontier() === 7 && townsShown() === 9 && town(7).lvl === 11 && town(8).lvl === 12 && town(8).name !== town(7).name;
+      o.harder = foePower(town(8), 8) > foePower(town(7), 7) && town(8).coins > town(7).coins;
+      o.keep = [7, 8, 9, 10, 11].filter(i => town(i).keep).length === 1 && town(11).keep && town(11).name === KEEPS[0];
+      view = 'raid'; setView(); renderRaid(); o.region = [...document.querySelectorAll('#raidPick h4')].some(h => /The Saltmarsh/.test(h.textContent));
+      S.rebuild[3] = Date.now() + 600e3; renderRaid(); o.rebuildShown = rebuilding(3) > 0 && /rebuild/i.test(document.getElementById('raidPick').innerText);
+      const before = S.stats.raids; raid(3); o.blocked = S.stats.raids === before && !fighting;
+      S.horde = [{ id: 700, s: 'shamb', n: 'A' }, { id: 701, s: 'shamb', n: 'B' }, { id: 702, s: 'shamb', n: 'C' }]; squadSel = [700, 701, 702]; drawSquad(6); o.warn = /expect about \d+ of 3 to fall/i.test(document.getElementById('sheetBody').innerText); closeSheet();
+      view = 'farm'; setView(); refresh(); return o; });
+    ok(cq.front && cq.harder && cq.keep && cq.region, 'endless conquest: past The Capital new towns keep coming, region by region, each tougher and richer, with a lord\'s keep closing every region');
+    ok(cq.rebuildShown && cq.blocked, 'a town you overrun takes time to rebuild, and can\'t be raided until it has');
+    ok(cq.warn, 'the squad sheet warns how many zombies will likely fall before you send them');
+    // torch mobs: a level table, and a mob that wins goes home to celebrate before the next one
+    const mb = await ep.evaluate(() => { const o = {}; S.level = 10; o.table = mobForce()[0][3] === MOB_POWER[10]; S.level = 30; o.carry = mobForce()[0][3] === MOB_POWER[MOB_POWER.length - 1];
+      S.level = 10; S.horde = []; S.nextMob = Date.now() - 1; resolveMob(true); closeSheet(); o.rest = S.nextMob - Date.now() >= (MOB_REST + 7) * 60e3 - 2000; return o; });
+    ok(mb.table && mb.carry && mb.rest, 'torch mobs: strength comes from a level table (the last number carries on), and after a mob wins the next one takes '+15+' minutes longer');
+    await ep.close();
+  }
+  // v47: a save from before the new economy keeps each growing grave the same share of the way done, and its goal
+  { const mc = await b.newContext({ viewport: { width: 844, height: 390 } }); const mp = await mc.newPage(); mp.on('pageerror', e => errs.push(e.message));
+    await mp.goto(GAME); await mp.waitForTimeout(300);
+    await mp.evaluate(() => { const old = fresh(); delete old.econ; delete old.mkt; delete old.orders; delete old.build; delete old.rebuild; old.goal = 10; old.level = 6;
+      old.plots = Array.from({ length: 20 }, (_, i) => i === 0 ? { seed: 'corn', t: Date.now() - 13500 } : i === 1 ? { seed: 'lily', t: Date.now() - 90e3 } : i < 8 ? {} : null);
+      localStorage.setItem('graveacres.v1', JSON.stringify(old)); });
+    await mp.reload(); await mp.waitForTimeout(500);
+    const mg = await mp.evaluate(() => ({ econ: S.econ, goal: GOALS[S.goal].txt, corn: progress(S.plots[0]), lily: progress(S.plots[1]), fields: Array.isArray(S.orders) && typeof S.mkt === 'object' && typeof S.build === 'object' && typeof S.rebuild === 'object' }));
+    ok(mg.econ === 2 && mg.goal === 'Harvest 500 crops' && Math.abs(mg.corn - .5) < .05 && Math.abs(mg.lily - .25) < .05 && mg.fields, 'old save: growing graves keep the same share of the way done under the new timers, the goal carries over, new fields filled in (' + JSON.stringify(mg) + ')');
+    await mc.close();
   }
   ok(errs.length === 0, 'no page errors ' + (errs.length ? JSON.stringify(errs) : ''));
   await b.close();

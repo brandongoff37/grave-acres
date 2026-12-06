@@ -58,7 +58,8 @@ Option flags on any call: `{fx:1}` exact color (no lighting), `{fx:2}` no outlin
 
 ## The flat 3/4 scenes
 The graveyard and the battlefield are flat pictures: nothing leans back, so every pixel stays square. Things lower on the screen are nearer and overlap what is behind them.
-- **Graveyard:** a grass texture (`tileGrass`); along the back, the dead oak and the mausoleum behind the iron fence (no gate). Each grave is a bed of tilled soil (`bed`, or `bedOpen` when it's empty) with its headstone standing at its head.
+- **Graveyard:** a grass texture (`tileGrass`); along the back, the dead oak and the six graveyard buildings behind the iron fence (no gate). Each grave is a bed of tilled soil (`bed`, or `bedOpen` when it's empty) with its headstone standing at its head.
+- **Graveyard buildings (v47):** 48×48 sprites with 2 frames, drawn by one function each in `art.js` (`barrelFn`, `scareFn`, `yardFn`, `cryptFn`, `stallFn`, `bellFn`) with a `grand` switch: `bBarrel` … `bBell` is the regular look (levels 1–4) and `bBarrel2` … `bBell2` the grand one (level 5). The frames only move small things (a drip, a sleeve, the bell, a glow), never the whole building. `bLot` is an empty lot (stakes, string and a sign with a hammer); the Crypt's empty lot is the old `mausoleum`. `dummy` (the yard's straw dummy alone) is the training icon. They share colors `BW` (wood), `BS` (stone), `ROOF`, `IRON` and `GOLD`, set just above them. Keep each building readable at about 40 px tall: big shapes, a dark outline, one or two details.
 - **Battlefield:** grass with a dirt road (`tilePath`) between the town's side (top) and yours (bottom), and the town's cottages along the top.
 - In code, any old "toward the camera" move (`translate3d` with a depth) is turned into a move up the screen automatically, so the fight moves still work.
 

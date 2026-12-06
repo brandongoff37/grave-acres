@@ -3,24 +3,28 @@
 
 // ================= Data =================
 // Every crop has a trait based on a real garden fact (shown in the seed list); the rules for each are in the Farm section.
+// Pacing (v47, "hybrid"): starter crops grow in seconds, so a short session always has something to do; bigger crops
+// and zombies take minutes to hours and stay ripe for a long while (witherWindow), so you can plant them before you put
+// the phone down and harvest when you come back. Quick crops earn more per minute if you keep tapping; slow ones earn
+// far more per harvest. time is in seconds. See "Economy" in docs/DESIGN.md.
 const SEEDS = [
-  {id:'radish', type:'crop', name:'Ghost Carrot', cost:5,  time:12,  sell:12,  xp:2,  lvl:1, trait:'Cold-hardy root', traitTxt:'Carrots keep for weeks in cool ground: ripe Ghost Carrots last twice as long before they wither.'},
-  {id:'corn',   type:'crop', name:'Moon Corn',    cost:12, time:27,  sell:30,  xp:4,  lvl:1, trait:'Wind-pollinated', traitTxt:'Corn pollen rides the wind, so corn does best in a crowd: +5% for every other Moon Corn in your graveyard (up to +40%).'},
-  {id:'moonfl', type:'crop', name:'Moonflower',   cost:18, time:40,  sell:42,  xp:5,  lvl:2, trait:'Night bloomer', traitTxt:'Moonflowers open at dusk and close by morning: harvested between 8 pm and 6 am, they sell for 50% more.'},
-  {id:'pump',   type:'crop', name:'Grin Gourd',   cost:25, time:54,  sell:65,  xp:7,  lvl:3, trait:'Three Sisters', traitTxt:'Squash has been grown alongside corn for centuries: planted while Moon Corn is in your graveyard, it grows 25% faster.'},
-  {id:'pepper', type:'crop', name:'Ghost Pepper', cost:35, time:75,  sell:95,  xp:9,  lvl:4, trait:'Capsaicin', traitTxt:'The burn in hot peppers drives off mammals (birds can\'t taste it and spread the seeds): torch mobs won\'t touch a Ghost Pepper or wreck its grave, and Grave Rats won\'t nibble it.'},
-  {id:'egg',    type:'crop', name:'Gloom Plum',   cost:45, time:108, sell:125, xp:12, lvl:5, trait:'Pollinator buddy', traitTxt:'Fruit sets better when pollinators are around, and Moonflowers draw big night-flying sphinx moths: +25% while a Moonflower is in your graveyard.'},
-  {id:'trap',   type:'crop', name:'Venus Snaptrap',cost:60,time:190, sell:160, xp:15, lvl:6, trait:'Carnivorous', traitTxt:'Grows in poor bog soil and catches bugs for its nitrogen (real fertilizer burns its roots): always grows as if fed Blood Meal, and soil feeds can\'t be used on it. A Rot Beetle that goes for one gets snapped up.'},
-  {id:'mush',   type:'crop', name:'Spook Cap',    cost:80, time:180, sell:230, xp:20, lvl:7, trait:'Mycelium', traitTxt:'A mushroom is just the fruit of a fungus spreading underground: 1 in 4 Spook Caps sends up a free Spook Cap in an empty grave when harvested.'},
-  {id:'lily',   type:'crop', name:'Corpse Lily',  cost:150,time:360, sell:420, xp:35, lvl:9, trait:'Rare bloom', traitTxt:'Corpse flowers bloom only once every few years, smelling of rot to lure carrion beetles: 1 in 10 harvests blooms and sells for 5×.'},
-  {id:'shamb',  type:'zom', name:'Shambler',    cost:20,  time:40,  atk:3,  hp:13, xp:5,  lvl:1, sell:8,  ab:null,          abName:'Steady', abTxt:'Cheap and reliable'},
-  {id:'sprint', type:'zom', name:'Dasher',      cost:45,  time:75,  atk:5,  hp:9,  xp:8,  lvl:2, sell:18, ab:{quick:.35},   abName:'Quick',  abTxt:'35% chance to strike twice'},
-  {id:'brute',  type:'zom', name:'Lugnut',      cost:90,  time:150, atk:5,  hp:30, xp:14, lvl:4, sell:35, ab:{wallbreak:.07}, abName:'Wallbreaker', abTxt:'Slams the town wall every turn while it stands, and hurts himself each time. One Lugnut can\'t break it alone; two or more in the same round can'},
-  {id:'moss',   type:'zom', name:'Mossback',    cost:110, time:180, atk:5,  hp:34, xp:16, lvl:5, sell:45, ab:{regen:3},     abName:'Photosynthesis', abTxt:'The moss on its back turns light into food: heals 3 health at the start of each turn'},
-  {id:'mummy',  type:'zom', name:'Wrapster',    cost:140, time:220, atk:7,  hp:24, xp:20, lvl:6, sell:55, ab:{stun:.3},     abName:'Wrap',   abTxt:'30% chance to wrap up its target so it loses a turn'},
-  {id:'bog',    type:'zom', name:'Bogsoak',     cost:170, time:260, atk:6,  hp:36, xp:24, lvl:7, sell:70, ab:{fireproof:1,douse:1}, abName:'Waterlogged', abTxt:'Soaked through with bog water, and wet things can\'t burn until the water boils away: torches can\'t set it on fire, and each turn it sloshes water on a burning squadmate to put the fire out'},
-  {id:'vamp',   type:'zom', name:'Night Count', cost:220, time:320, atk:11, hp:28, xp:30, lvl:8, sell:90, ab:{drain:.5},    abName:'Drain',  abTxt:'Heals half the damage it deals'},
-  {id:'spore',  type:'zom', name:'Sporeling',   cost:240, time:340, atk:12, hp:28, xp:34, lvl:9, sell:100,ab:{splash:.5},   abName:'Spores', abTxt:'Like a real body-snatching fungus, its spores drift: each hit also lands half damage on a second townsperson'},
+  {id:'radish', type:'crop', name:'Ghost Carrot', cost:4,  time:20,   sell:8,   xp:1,  lvl:1, trait:'Cold-hardy root', traitTxt:'Carrots keep for weeks in cool ground: ripe Ghost Carrots last twice as long before they wither.'},
+  {id:'corn',   type:'crop', name:'Moon Corn',    cost:10, time:60,   sell:22,  xp:2,  lvl:1, trait:'Wind-pollinated', traitTxt:'Corn pollen rides the wind, so corn does best in a crowd: +5% for every other Moon Corn in your graveyard (up to +40%).'},
+  {id:'moonfl', type:'crop', name:'Moonflower',   cost:18, time:180,  sell:44,  xp:4,  lvl:2, trait:'Night bloomer', traitTxt:'Moonflowers open at dusk and close by morning: harvested between 8 pm and 6 am, they sell for 50% more.'},
+  {id:'pump',   type:'crop', name:'Grin Gourd',   cost:30, time:480,  sell:80,  xp:8,  lvl:3, trait:'Three Sisters', traitTxt:'Squash has been grown alongside corn for centuries: planted while Moon Corn is in your graveyard, it grows 25% faster.'},
+  {id:'pepper', type:'crop', name:'Ghost Pepper', cost:45, time:1200, sell:125, xp:14, lvl:4, trait:'Capsaicin', traitTxt:'The burn in hot peppers drives off mammals (birds can\'t taste it and spread the seeds): torch mobs won\'t touch a Ghost Pepper or wreck its grave, and Grave Rats won\'t nibble it.'},
+  {id:'egg',    type:'crop', name:'Gloom Plum',   cost:60, time:2700, sell:180, xp:22, lvl:5, trait:'Pollinator buddy', traitTxt:'Fruit sets better when pollinators are around, and Moonflowers draw big night-flying sphinx moths: +25% while a Moonflower is in your graveyard.'},
+  {id:'trap',   type:'crop', name:'Venus Snaptrap',cost:80, time:5400, sell:250, xp:30, lvl:6, trait:'Carnivorous', traitTxt:'Grows in poor bog soil and catches bugs for its nitrogen (real fertilizer burns its roots): always grows as if fed Blood Meal, and soil feeds can\'t be used on it. A Rot Beetle that goes for one gets snapped up.'},
+  {id:'mush',   type:'crop', name:'Spook Cap',    cost:110,time:7200, sell:350, xp:42, lvl:7, trait:'Mycelium', traitTxt:'A mushroom is just the fruit of a fungus spreading underground: 1 in 4 Spook Caps sends up a free Spook Cap in an empty grave when harvested.'},
+  {id:'lily',   type:'crop', name:'Corpse Lily',  cost:200,time:14400,sell:660, xp:75, lvl:9, trait:'Rare bloom', traitTxt:'Corpse flowers bloom only once every few years, smelling of rot to lure carrion beetles: 1 in 10 harvests blooms and sells for 5×.'},
+  {id:'shamb',  type:'zom', name:'Shambler',    cost:25,  time:60,   atk:3,  hp:13, xp:3,  lvl:1, sell:10,  ab:null,          abName:'Steady', abTxt:'Cheap and reliable'},
+  {id:'sprint', type:'zom', name:'Dasher',      cost:60,  time:180,  atk:5,  hp:9,  xp:6,  lvl:2, sell:24, ab:{quick:.35},   abName:'Quick',  abTxt:'35% chance to strike twice'},
+  {id:'brute',  type:'zom', name:'Lugnut',      cost:140, time:600,  atk:5,  hp:30, xp:12, lvl:4, sell:55, ab:{wallbreak:.07}, abName:'Wallbreaker', abTxt:'Slams the town wall every turn while it stands, and hurts himself each time. One Lugnut can\'t break it alone; two or more in the same round can'},
+  {id:'moss',   type:'zom', name:'Mossback',    cost:180, time:1200, atk:5,  hp:34, xp:18, lvl:5, sell:70, ab:{regen:3},     abName:'Photosynthesis', abTxt:'The moss on its back turns light into food: heals 3 health at the start of each turn'},
+  {id:'mummy',  type:'zom', name:'Wrapster',    cost:240, time:1800, atk:7,  hp:24, xp:24, lvl:6, sell:95, ab:{stun:.3},     abName:'Wrap',   abTxt:'30% chance to wrap up its target so it loses a turn'},
+  {id:'bog',    type:'zom', name:'Bogsoak',     cost:300, time:2400, atk:6,  hp:36, xp:30, lvl:7, sell:120, ab:{fireproof:1,douse:1}, abName:'Waterlogged', abTxt:'Soaked through with bog water, and wet things can\'t burn until the water boils away: torches can\'t set it on fire, and each turn it sloshes water on a burning squadmate to put the fire out'},
+  {id:'vamp',   type:'zom', name:'Night Count', cost:450, time:5400, atk:11, hp:28, xp:50, lvl:8, sell:180, ab:{drain:.5},    abName:'Drain',  abTxt:'Heals half the damage it deals'},
+  {id:'spore',  type:'zom', name:'Sporeling',   cost:520, time:7200, atk:12, hp:28, xp:60, lvl:9, sell:210,ab:{splash:.5},   abName:'Spores', abTxt:'Like a real body-snatching fungus, its spores drift: each hit also lands half damage on a second townsperson'},
 ];
 const FOES = {
   farmer:   {name:'Farmer',        ab:{rally:1},             abName:'Rally',        abTxt:'When knocked down, the other townsfolk get +1 attack'},
@@ -44,19 +48,22 @@ const TOWNS = [
 ];
 // Each town's own building (v34), shown in the town list and along the skyline when you raid it
 const TOWN_ART = ['tPickle','tHay','tMud','tCobble','tFort','tCastle','tCapital'];
-const townArt = i => TOWN_ART[i] || 'house';
+const townArt = i => i<TOWNS.length?TOWN_ART[i]:town(i).keep?(regionOf(i)%2?'tCapital':'tCastle'):['tPickle','tHay','tMud','tCobble','tFort'][i%5];   // conquest towns reuse the buildings
 // ---- Town walls, tougher townsfolk and ruined graves (v37) ----
 const FOE_HP = 1.5;                            // townsfolk have 50% more health than before v37
 const WALL_CUT = .5;                           // while a town's wall stands, zombies' hits on townsfolk do half damage
 const WALL_BASE = [20,28,36,40,56,66,80];      // how much smashing each town's wall takes (it rebuilds stronger, like the town)
-const townWall = i => Math.round((WALL_BASE[i]||30)*townMult(i));
+const townWall = i => Math.round(wallBase(i)*townMult(i));
 const TOWN_ATK = [1.07,.52,.37,.21,.27,.28,.44];           // how hard each town's townsfolk hit, tuned so raids are harder but winnable (see DESIGN.md)
+// v47: how tough each torch mob is at each player level (index = level; the last number carries on). Tuned with
+// tools/balance.js so an untrained squad of the zombies you'd have by then wins about 65–80%; training and a Bell Tower make it safe.
+const MOB_POWER = [1.6, 1.6,1.6,1.4,1.2,1.3, 1.45,1.75,1.95,1.9,1.85, 1.8,1.75,1.7];
 const MOB_ATK = .7;                             // the same for torch mobs (a little softer since v40: their fire does the rest)
 // Torch mobs (v40) are deadlier to the horde: every hit from a torch sets the zombie on fire, and it burns for BURN of
 // its health at the start of each of its next BURN_TURNS turns (another hit relights it). Defenders who fall to a
 // torch mob are burned, so only MOB_CRAWL of them crawl back (raids: CRAWL_HOME).
 const BURN = .08, BURN_TURNS = 2, MOB_CRAWL = .1;
-const townFoes = ti => TOWNS[ti].foes.map((f,i)=>makeFoe([f[0],f[1]*TOWN_ATK[ti],f[2]],i,townMult(ti)));
+const townFoes = ti => town(ti).foes.map((f,i)=>makeFoe([f[0],f[1]*townAtk(ti),f[2]],i,townMult(ti)));
 // Critters (v45): while the graveyard is on screen, a Grave Rat or a Rot Beetle sometimes scurries in to nibble a crop.
 // Tap it to squash it. If it's left alone for `eat` seconds once it reaches the crop, one bite eats the whole crop (v46)
 // and the grave is left empty. They only come while you're looking at the graveyard, from level `lvl`, at most `max`
@@ -64,6 +71,71 @@ const townFoes = ti => TOWNS[ti].foes.map((f,i)=>makeFoe([f[0],f[1]*TOWN_ATK[ti]
 const CRIT = {lvl:2, max:2, first:[6,12], gap:[14,30], pair:.3, eat:3.2, coins:2,
   kinds:{rat:{name:'Grave Rat',w:24,h:16,speed:2.4,avoid:'pepper'},       // a mammal: the burn in a Ghost Pepper drives it off
          beetle:{name:'Rot Beetle',w:16,h:16,speed:1.5,snap:'trap'}}};    // a bug: a Venus Snaptrap snaps it up
+// ---- The economy (v47): see "Economy" in docs/DESIGN.md for the numbers and the reasons behind them ----
+// Living market: each crop's price sags a little every time you sell one and recovers by itself (half of any dip comes
+// back every `half` seconds), so flooding the market with one crop pays less and a mix pays more. One crop a day is
+// in hot demand. Never below `floor` of the normal price.
+const MKT = {drop:.05, floor:.35, half:2*3600, hot:1.5};
+// Special orders: townsfolk ask for a bundle of crops by a deadline and pay `pay` times the normal price (plus XP, and
+// sometimes bones). Crops you harvest go to an open order that wants them before they're sold. From level `lvl`.
+const ORDER = {lvl:2, base:2, every:[20*60,50*60], last:[3*3600,8*3600], pay:2.4};
+const ORDER_FOLK = [['farmer','Old Mabel'],['farmhand','Jem'],['constable','Constable Pike'],['sheriff','Sheriff Hollis'],['wizard','Mother Gorse'],['guard','Sergeant Brick'],['knight','Sir Parsnip'],['farmer','Widow Agnes'],['farmhand','Tobias'],['wizard','Old Wendell']];
+// Graveyard buildings: each one is built and then upgraded with coins (5 levels), needs a player level for each step,
+// changes how the game plays, and stands behind the back fence so the graveyard visibly grows.
+const BUILDINGS = [
+  {id:'barrel', name:'Rain Barrel',   lvl:[2,4,6,8,11], cost:[150,800,3500,12000,35000],  tip:'Catches the rain for your graves',
+   fx:l=>l<1?'Every new planting starts watered.':l===1?'Every new planting starts watered.':'New plantings start watered, and watered graves grow '+5*(l-1)+'% faster.'},
+  {id:'scare',  name:'Scarecrow',     lvl:[2,4,6,9,12], cost:[120,600,2800,9500,28000],  tip:'Keeps critters away from your crops',
+   fx:l=>l<1?'Critters come less often and run slower.':'Critters come '+Math.round(100-100/(1+.25*l))+'% less often and run '+8*l+'% slower.'},
+  {id:'yard',   name:'Training Yard', lvl:[3,4,6,8,10], cost:[300,1500,6000,18000,50000],tip:'A straw dummy and a rack of rusty tools',
+   fx:l=>l<1?'Lets you train zombies ('+TRAIN.per+' levels per Yard level).':'Train zombies up to level '+Math.min(TRAIN.max,TRAIN.per*l)+'.'},
+  {id:'crypt',  name:'Crypt',         lvl:[4,5,7,10,13],cost:[500,2200,8000,24000,65000],tip:'More room under the ground',
+   fx:l=>l<1?'Room for 2 more zombies per level.':'Room for '+2*l+' more zombies in your horde.'},
+  {id:'stall',  name:'Market Stall',  lvl:[3,5,7,10,13],cost:[400,1800,7000,20000,55000],tip:'Where the townsfolk leave their orders',
+   fx:l=>l<1?'More special orders, and they pay more.':'Up to '+orderMax(l)+' special orders, they pay '+8*l+'% more, and market prices recover '+15*l+'% faster.'},
+  {id:'bell',   name:'Bell Tower',    lvl:[5,6,8,11,14],cost:[700,2800,10000,28000,75000],tip:'Rings when a torch mob is on the road',
+   fx:l=>l<1?'Your defenders fight harder against torch mobs.':'Defenders get +'+6*l+'% attack and health against torch mobs'+(l>=5?', and a mob that wins steals half as much':'')+'.'},
+];
+const building = id => BUILDINGS.find(b=>b.id===id);
+const bLvl = id => Math.max(0,Math.min(5,(S&&S.build&&S.build[id])||0));
+const orderMax = (l=bLvl('stall')) => ORDER.base+(l>=1)+(l>=3)+(l>=5);
+// Zombie training: coins (and bones from training level 5 up) for +7% attack and health per level, for good. The
+// Training Yard sets how far (2 levels per Yard level, up to 10). Each level costs 55% more than the one before.
+const TRAIN = {max:20, boost:.07, grow:1.55, base:.8, per:4};   // per: training levels each Yard level allows
+const trainCap = () => Math.min(TRAIN.max, TRAIN.per*bLvl('yard'));
+const trainCost = z => {const t=z.t||0,s=SEEDS.find(q=>q.id===z.s);return {coins:Math.round(s.cost*TRAIN.base*Math.pow(TRAIN.grow,t)),bones:t>=5?t-4:0}};   // from level 6 on, each level costs bones too (1, 2, 3 ...)
+// Towns rebuild after you overrun them: you can raid the same town again once it has rebuilt (REBUILD minutes).
+const REBUILD = i => 20+15*Math.min(i,12);
+// Endless conquest: past The Capital, region after region of tougher towns, 5 to a region, the fifth a lord's keep.
+const REGIONS = ['The Saltmarsh','The Iron Hills','Frostholm Reach','The Gilded Coast','The Sunken Moors','The Ember Wastes','The Bramble Kingdom','The Last Shore'];
+const TOWN_A = ['Brine','Gull','Tarry','Wick','Mire','Cinder','Holm','Thorn','Ash','Copper','Salt','Frost','Gold','Fen','Ember','Bramble','Rook','Marrow'];
+const TOWN_B = ['haven','port','stead','ford','wick','bury','ton','gate','hollow','mouth','reach','cross'];
+const LORDS = ['the Duke','the Baroness','the Margrave','the Countess','the High Reeve','the Old King','the Iron Queen','the Last Lord'];
+const CONQ = {grow:1.1, per:5};   // each new town is 10% tougher than the last
+const regionOf = i => Math.floor((i-TOWNS.length)/CONQ.per);
+const KEEPS = ["The Duke's Keep","The Baroness's Hall","The Margrave's Fort","The Countess's Castle","The High Reeve's Tower","The Old King's Seat","The Iron Queen's Citadel","The Last Lord's Keep"];
+const FOE_BASE = {farmer:[5,16],farmhand:[5,16],dog:[6,14],constable:[6,20],sheriff:[9,28],guard:[8,30],knight:[9,40],wizard:[9,26],robot:[12,58]};
+// the same town every time for the same number, on every phone (a small seeded random)
+const seeded = i => {let h=(2166136261^(i*2654435761))>>>0;return ()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return (h>>>0)/4294967296}};
+const genTowns = {};
+// Town number i: one of the 7 hand-made towns, or a conquest town made from i (n = how far past The Capital it is)
+function town(i){
+  if(i<TOWNS.length)return TOWNS[i];
+  if(genTowns[i])return genTowns[i];
+  const n=i-TOWNS.length+1,r=regionOf(i),k=(i-TOWNS.length)%CONQ.per,keep=k===CONQ.per-1,rnd=seeded(i),g=Math.pow(CONQ.grow,n);
+  const lap=r>=REGIONS.length?' '+['II','III','IV','V','VI','VII','VIII','IX','X'][Math.min(8,Math.floor(r/REGIONS.length)-1)]:'';
+  const name=keep?KEEPS[r%KEEPS.length]:TOWN_A[Math.floor(rnd()*TOWN_A.length)]+TOWN_B[Math.floor(rnd()*TOWN_B.length)];
+  const pool=keep?['robot','robot','knight','knight','wizard','guard']:n<=3?['guard','guard','sheriff','constable','knight','wizard']:n<=8?['knight','guard','sheriff','wizard','robot','constable']:['robot','knight','knight','wizard','guard','sheriff'];
+  const order=pool.map(k=>[k,rnd()]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
+  const foes=order.map(k=>[k,Math.round(FOE_BASE[k][0]*g*(keep?1.15:1)*10)/10,Math.round(FOE_BASE[k][1]*g*(keep?1.15:1))]);
+  return genTowns[i]={name,region:REGIONS[r%REGIONS.length]+lap,lvl:10+n,foes,keep,coins:Math.round(1100*Math.pow(1.2,n)*(keep?1.6:1)),bones:Math.round((20+3*n)*(keep?1.5:1)),xp:Math.round(300*Math.pow(1.15,n)*(keep?1.5:1))};
+}
+const townAtk = i => i<TOWNS.length?TOWN_ATK[i]:.44;
+const wallBase = i => i<TOWNS.length?WALL_BASE[i]:Math.round(80*Math.pow(1.08,i-TOWNS.length+1));
+const frontier = () => {let i=0;while(wins(i))i++;return i};   // the first town you have never overrun
+const townsShown = () => Math.max(TOWNS.length, frontier()+2);   // every town you've reached, plus the next one
+// seconds until an overrun town can be raided again: never more than its full rebuild time, even if the phone's clock was turned back
+const rebuilding = i => {const end=(S.rebuild&&+S.rebuild[i])||0,max=REBUILD(i)*60e3,now=Date.now();if(end-now>max)S.rebuild[i]=now+max;return Math.max(0,Math.min(max,end-now))/1000};
 const RUIN_COST = () => 20+10*S.level;         // coins to repair one grave a torch mob ruined
 const ruinCount = mobSize => Math.max(1,Math.min(4,mobSize-2));   // a small mob ruins 1 grave, the biggest ruin 4
 const isOpen = p => !!p && !p.seed && !p.ruin; // an open grave you can plant in
@@ -71,28 +143,45 @@ const GOALS = [
   {txt:'Plant 3 crops',                 have:()=>S.stats.planted,  need:3,  coins:20},
   {txt:'Raise your first zombie',       have:()=>S.stats.raised,   need:1,  coins:25},
   {txt:'Overrun Pickleton',             have:()=>wins(0),          need:1,  coins:40},
-  {txt:'Reach level 3',                 have:()=>S.level,          need:3,  coins:50},
-  {txt:'Raise 8 zombies',               have:()=>S.stats.raised,   need:8,  coins:60},
-  {txt:'Fight off a torch mob',         have:()=>S.stats.mobWins,  need:1,  coins:80, bones:2},
-  {txt:'Overrun Mudbury',               have:()=>wins(2),          need:1,  coins:100},
+  {txt:'Build a Rain Barrel',           have:()=>bLvl('barrel'),   need:1,  coins:50},
+  {txt:'Reach level 3',                 have:()=>S.level,          need:3,  coins:60},
+  {txt:'Fill a special order',          have:()=>S.stats.orders,   need:1,  coins:60},
+  {txt:'Raise 8 zombies',               have:()=>S.stats.raised,   need:8,  coins:80},
+  {txt:'Fight off a torch mob',         have:()=>S.stats.mobWins,  need:1,  coins:150, bones:2},
+  {txt:'Overrun Mudbury',               have:()=>wins(2),          need:1,  coins:250},
+  {txt:'Build a Training Yard',         have:()=>bLvl('yard'),     need:1,  coins:300},
+  {txt:'Train a zombie to level 2',     have:()=>Math.max(0,...S.horde.map(z=>z.t||0)), need:2, coins:300, bones:1},
   {txt:'Get a mutant zombie',           have:()=>S.stats.mutants,  need:1,  bones:3},
-  {txt:'Reach level 6',                 have:()=>S.level,          need:6,  coins:150},
-  {txt:'Overrun Fort Turnip',           have:()=>wins(4),          need:1,  coins:200},
-  {txt:'Harvest 150 crops',             have:()=>S.stats.harvests, need:150, coins:250},
-  {txt:'Overrun Castle Kale',           have:()=>wins(5),          need:1,  coins:350, bones:5},
-  {txt:'Overrun The Capital',           have:()=>wins(6),          need:1,  coins:800, bones:10},
-  {txt:'Overrun The Capital 3 times',   have:()=>wins(6),          need:3,  coins:1500, bones:20},
+  {txt:'Reach level 6',                 have:()=>S.level,          need:6,  coins:1500},
+  {txt:'Fill 10 special orders',        have:()=>S.stats.orders,   need:10, coins:1000, bones:2},
+  {txt:'Overrun Fort Turnip',           have:()=>wins(4),          need:1,  coins:2000},
+  {txt:'Build all six buildings',       have:()=>BUILDINGS.filter(b=>bLvl(b.id)).length, need:6, coins:1000, bones:3},
+  {txt:'Harvest 500 crops',             have:()=>S.stats.harvests, need:500, coins:1000},
+  {txt:'Overrun Castle Kale',           have:()=>wins(5),          need:1,  coins:5000, bones:5},
+  {txt:'Train a zombie to level 6',     have:()=>Math.max(0,...S.horde.map(z=>z.t||0)), need:6, coins:1500, bones:4},
+  {txt:'Overrun The Capital',           have:()=>wins(6),          need:1,  coins:10000, bones:10},
+  {txt:'Overrun The Capital 3 times',   have:()=>wins(6),          need:3,  coins:15000, bones:15},
+  {txt:'Max out a building',            have:()=>Math.max(...BUILDINGS.map(b=>bLvl(b.id))), need:5, coins:20000, bones:10},
+  {txt:'Conquer The Saltmarsh',         have:()=>wins(11),         need:1,  coins:40000, bones:20},
+  {txt:'Conquer The Iron Hills',        have:()=>wins(16),         need:1,  coins:100000, bones:30},
 ];
-const xpNeed = l => 40 + (l-1)*50 + (l-1)*(l-1)*10;
-const hordeCap = () => 6 + S.level;
-const squadCap = () => 3 + Math.floor(S.level/2);
-const PLOT_COST = [0,0,0,0,0,0,0,0, 60,90,130,180, 250,330,420,520, 650,800,1000,1250];
+// Saves from before v47 had a shorter goal list: carry the player to the same goal in the new one (by its wording)
+function goalFromOld(i){
+  const OLD=['Plant 3 crops','Raise your first zombie','Overrun Pickleton','Reach level 3','Raise 8 zombies','Fight off a torch mob','Overrun Mudbury','Get a mutant zombie','Reach level 6','Overrun Fort Turnip','Harvest 150 crops','Overrun Castle Kale','Overrun The Capital','Overrun The Capital 3 times'];
+  i=Math.max(0,Math.floor(+i||0));if(i>=OLD.length)return GOALS.findIndex(g=>g.txt==='Max out a building');
+  const t=OLD[i]==='Harvest 150 crops'?'Harvest 500 crops':OLD[i];const j=GOALS.findIndex(g=>g.txt===t);return j<0?0:j}
+const xpNeed = l => l===1?60:l===2?350:Math.round(120*Math.pow(l,2.45));   // v47: 60, 350 (a quick start), then 1771, 3583 ... 26,126 XP for level 9→10 (see DESIGN.md)
+const hordeCap = () => 6 + Math.min(S.level,14) + 2*bLvl('crypt');   // the Crypt makes room for 2 more per level
+const squadCap = () => Math.min(8, 3 + Math.floor(S.level/2));   // at most 8 zombies fit on the battlefield
+const PLOT_COST = [0,0,0,0,0,0,0,0, 120,200,300,450, 650,900,1200,1600, 2100,2800,3600,4600];   // v47: 18,520 in all (it was 5,680)
 const WATER = 1.35;        // growth speed once watered
 const CRAWL_HOME = 0.2;    // chance a fallen zombie survives
+const CRAWL_TRAIN = .05, CRAWL_MAX = .85;   // v47: each training level adds 5% to that, up to 85%
+const MOB_REST = 15;       // v47: minutes a mob that won spends celebrating before the next one sets out
 const MUTANT = 0.1;        // chance a harvested zombie is a mutant
 const SERUM_COST = 6;
-// Seconds a ripe crop lasts before it withers. Crops grow 40% faster since v23; the ×20/3 keeps every window as long as it was before that.
-const witherWindow = s => Math.max(300, Math.round(s.time*20/3));
+// Seconds a ripe crop lasts before it withers.
+const witherWindow = s => Math.max(300, Math.round(s.time*3));   // v47: a ripe crop lasts 3 times as long as it took to grow (at least 5 minutes)
 // Soil feeds: one per grave per planting, on top of water. Each one does a different job, like the real thing.
 // Unlocked by level; paid in coins (or a bone, for bone meal). `id` doubles as the art key. Keep ids stable: saves store them.
 const FEEDS = [
@@ -128,10 +217,12 @@ const NAME_B=['do','elda','bert','ina','ox','ly','rick','ette','us','agh','wick'
 const zName = () => NAME_A[Math.floor(Math.random()*NAME_A.length)]+NAME_B[Math.floor(Math.random()*NAME_B.length)];
 const STAR_MAX=3, STAR_BOOST=.05;   // veteran stars: earned by surviving a won fight, +5% attack and health each
 function fresh(){return {coins:50,bones:0,level:1,xp:0,plots:Array.from({length:20},(_,i)=>i<8?{}:null),horde:[],beaten:{},zid:1,goal:0,sound:true,musicVol:.6,sfxVol:.8,fast:false,speed:1,skipFights:false,
-  bags:{},compost:0,up:{},streak:0,streakDay:'',claimedDay:'',quests:null,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0,blooms:0,spread:0,squashed:0,eaten:0,snapped:0}}}
+  bags:{},compost:0,up:{},streak:0,streakDay:'',claimedDay:'',quests:null,stats:{harvests:0,raised:0,raids:0,wins:0,planted:0,mutants:0,mobWins:0,mobLosses:0,withered:0,fed:0,doubles:0,chests:0,stars:0,blooms:0,spread:0,squashed:0,eaten:0,snapped:0,orders:0,trained:0,built:0},econ:2,mkt:{},orders:[],nextOrder:0,build:{},rebuild:{}}}
 let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.plots))S=fresh();
+var econWasOld=false;   // a save from before the v47 economy: its growing graves are re-timed at start-up (migrateEconomy)
 (function migrate(){
+  econWasOld=S.econ!==2;
   const hadSpeed=[1,2,4].includes(S.speed);   // checked before the defaults below fill it in
   const f=fresh();
   for(const k of Object.keys(f)) if(S[k]===undefined) S[k]=f[k];
@@ -152,6 +243,17 @@ if(!S||!Array.isArray(S.plots))S=fresh();
   if(!S.quests||typeof S.quests!=='object'||!Array.isArray(S.quests.list))S.quests=null;
   for(const k in S.beaten) S.beaten[k]=+S.beaten[k]||1;   // old saves stored true/1
   if(S.goal===undefined) S.goal=0;
+  // v47 economy: market prices, orders, buildings, training and rebuild timers, all checked so a damaged save can't break them
+  if(!S.mkt||typeof S.mkt!=='object'||Array.isArray(S.mkt))S.mkt={};
+  for(const k of Object.keys(S.mkt)){const m=S.mkt[k];if(!SEEDS.some(q=>q.id===k&&q.type==='crop')||!m||!Number.isFinite(+m.m)||!Number.isFinite(+m.t))delete S.mkt[k];else S.mkt[k]={m:Math.min(1,Math.max(MKT.floor,+m.m)),t:+m.t}}
+  if(!S.build||typeof S.build!=='object'||Array.isArray(S.build))S.build={};
+  for(const k of Object.keys(S.build)){if(!BUILDINGS.some(b=>b.id===k))delete S.build[k];else S.build[k]=Math.min(5,Math.max(0,Math.floor(+S.build[k]||0)))}
+  if(!S.rebuild||typeof S.rebuild!=='object'||Array.isArray(S.rebuild))S.rebuild={};
+  for(const k of Object.keys(S.rebuild))if(!Number.isFinite(+S.rebuild[k]))delete S.rebuild[k];
+  const okOrder=o=>o&&typeof o==='object'&&Array.isArray(o.items)&&o.items.length&&o.items.every(it=>Array.isArray(it)&&SEEDS.some(q=>q.id===it[0]&&q.type==='crop')&&it[1]>0&&it[2]>=0)&&Number.isFinite(+o.until)&&Number.isFinite(+o.coins);
+  S.orders=Array.isArray(S.orders)?S.orders.filter(okOrder).slice(0,5):[];if(!Number.isFinite(+S.nextOrder))S.nextOrder=0;
+  S.horde.forEach(z=>{z.t=Math.min(TRAIN.max,Math.max(0,Math.floor(+z.t||0)))});
+  if(econWasOld){S.econ=2;S.goal=goalFromOld(S.goal)}
 })();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 // A brand-new farm that keeps the player's settings (sound, volumes, fast fights)
@@ -165,7 +267,7 @@ const seed = id => SEEDS.find(s=>s.id===id);
 const wins = i => S.beaten[i]||0;
 const $ = id => document.getElementById(id);
 const mi = k => '<span class="mi">'+art(k)+'</span>';
-const fmtN = n => n>=100000?Math.round(n/1000)+'k':n>=10000?(n/1000).toFixed(1)+'k':String(n);
+const fmtN = n => n>=1e10?Math.round(n/1e9)+'B':n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e7?Math.round(n/1e6)+'M':n>=1e6?(n/1e6).toFixed(1)+'M':n>=100000?Math.round(n/1000)+'k':n>=10000?(n/1000).toFixed(1)+'k':String(n);   // 9999, 48.2k, 482k, 4.8M, 48M, 4.8B
 const buzz = ms => {try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const shuffle = a => {for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const pick = a => a[Math.floor(Math.random()*a.length)];
@@ -351,8 +453,8 @@ const sfx = {
 // ================= UI helpers =================
 let tt; function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),2200)}
 function floatAt(el,html){const r=el.getBoundingClientRect();const f=document.createElement('div');f.className='float';f.innerHTML=html;f.style.left=(r.left+r.width/2-24)+'px';f.style.top=(r.top)+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),900)}
-function fmt(s){s=Math.max(0,Math.ceil(s));return s>=60?Math.floor(s/60)+'m '+(s%60)+'s':s+'s'}
-const clock = s => {s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function fmt(s){s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+'h'+(m?' '+m+'m':''):m?m+'m'+(x?' '+x+'s':''):x+'s'}   // 45s, 1m, 2m 30s, 1h, 1h 5m
+const clock = s => {s=Math.max(0,Math.ceil(s));return s>=3600?Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};   // 0:45, 12:05, 1:05:30
 // --- 3D effects. Each one is skipped if the phone asks for reduced motion or can't animate this way.
 // The sideways layout: phones on their side, and computers or tablets with a wide window (matches the CSS in index.html)
 const SIDEWAYS='(orientation:landscape) and (max-height:600px), (orientation:landscape) and (min-width:900px) and (min-height:601px) and (min-aspect-ratio:5/4)';
@@ -409,16 +511,17 @@ $('sheet').onclick=e=>{if(e.target.id==='sheet'&&!sheetLock)closeSheet()};
 
 function gainXP(n){
   S.xp+=n;
-  while(S.xp>=xpNeed(S.level)){S.xp-=xpNeed(S.level);S.level++;const bonus=25*S.level;S.coins+=bonus;
-    const un=SEEDS.filter(s=>s.lvl===S.level).map(s=>s.name);const towns=TOWNS.filter(t=>t.lvl===S.level).map(t=>t.name),feeds=FEEDS.filter(f=>f.lvl===S.level).map(f=>f.name);
-    levelCard(['+'+bonus+' coins · squad size '+squadCap()].concat(un.length?['New seed: '+un.join(', ')]:[],feeds.length?['New soil feed in the Market: '+feeds.join(', ')]:[],towns.length?['New town: '+towns.join(', ')]:[]));
+  while(S.xp>=xpNeed(S.level)){S.xp-=xpNeed(S.level);S.level++;const bonus=Math.round(25*S.level*payScale());S.coins+=bonus;   // v47: grows with level like the daily rewards
+    const un=SEEDS.filter(s=>s.lvl===S.level).map(s=>s.name);const towns=Array.from({length:townsShown()+2},(_,i)=>town(i)).filter(t=>t.lvl===S.level).map(t=>t.name),feeds=FEEDS.filter(f=>f.lvl===S.level).map(f=>f.name);
+    const builds=BUILDINGS.map(b=>{const k=b.lvl.indexOf(S.level);return k<0?'':b.name+(k?' level '+(k+1):'')}).filter(Boolean);   // buildings and upgrades this level opens
+    levelCard(['+'+fmtN(bonus)+' coins · squad size '+squadCap()].concat(un.length?['New seed: '+un.join(', ')]:[],feeds.length?['New soil feed in the Market: '+feeds.join(', ')]:[],towns.length?['New town: '+towns.join(', ')]:[],builds.length?['Now you can build: '+builds.join(', ')]:[]));
     sfx.win();buzz([30,40,30]);}
 }
 function hud(){
   $('lvl').textContent=S.level;$('coins').textContent=fmtN(S.coins);$('bones').textContent=fmtN(S.bones);
   $('xp').style.width=(100*S.xp/xpNeed(S.level))+'%';
   const moon=fullMoon();document.body.classList.toggle('fullmoon',moon);$('moonChip').hidden=!moon;
-  $('nbMarket').hidden=!(streakReady()||jobsReady());   // a dot on the Market tab when there's something to claim
+  $('nbMarket').hidden=!(streakReady()||jobsReady()||BUILDINGS.some(canBuild));   // a dot on the Market tab when there's something to claim or build
   [['coins',S.coins],['bones',S.bones],['lvl',S.level]].forEach(([id,v])=>{if(hudSeen[id]!==undefined&&hudSeen[id]!==v)bump($(id).parentNode);hudSeen[id]=v});
 }
 const hudSeen={};
@@ -439,9 +542,66 @@ function traitSell(p,i){
   if(p.seed==='egg')return yardCount('moonfl',i)?MOTH_SELL:1;
   return 1;
 }
+// ---- Living market (v47) ----
+// A crop's price right now, as a share of its normal price: it sags with each sale and recovers by itself
+function mktMult(id,t=Date.now()){const m=S.mkt[id];if(!m)return 1;const half=MKT.half/(1+.15*bLvl('stall'));return 1-(1-m.m)*Math.pow(.5,Math.abs(t-m.t)/1000/half)}   // (a clock turned back counts as time passing, so prices never get stuck)
+function mktSold(id,n=1){let m=mktMult(id);for(let k=0;k<n;k++)m=Math.max(MKT.floor,m*(1-MKT.drop));S.mkt[id]={m,t:Date.now()}}
+// one crop a day is in hot demand (+50%), picked from the crops you can grow
+const hotCrop = () => {const pool=SEEDS.filter(q=>q.type==='crop'&&S.level>=q.lvl);return pool.length?pool[Math.floor(dayRand('hot')()*pool.length)].id:null};
+const demand = id => window.NO_MARKET?1:mktMult(id)*(hotCrop()===id?MKT.hot:1);   // (tests switch the market off with NO_MARKET)
+const priceNow = s => Math.max(1,Math.round(sellOf(s)*demand(s.id)));   // what one sells for right now, before traits and feeds
+const trendTxt = id => {const m=mktMult(id),hot=hotCrop()===id;return (hot?'<span class="hotc">'+mi('star')+'Hot today ×'+MKT.hot+'</span> ':'')+(m<.97?'<span class="dip">▼ '+Math.round(m*100)+'% (recovering)</span>':'')};
+// ---- Special orders (v47) ----
+const orderOpen = () => S.level>=ORDER.lvl;
+const orderPay = () => ORDER.pay*(1+.08*bLvl('stall'));
+function newOrder(){
+  const crops=SEEDS.filter(q=>q.type==='crop'&&S.level>=q.lvl);if(!crops.length)return null;
+  const kinds=shuffle([...crops]).slice(0,Math.min(crops.length,1+Math.floor(Math.random()*Math.min(3,1+S.level/3))));
+  const items=kinds.map(q=>{const quick=q.time<=200,mid=q.time<=1500,n=quick?4+Math.floor(Math.random()*7):mid?2+Math.floor(Math.random()*4):1+Math.floor(Math.random()*3);return [q.id,n,0]});
+  const val=items.reduce((a,[k,n])=>a+n*sellOf(seed(k)),0),xp=items.reduce((a,[k,n])=>a+n*seed(k).xp,0);
+  const who=pick(ORDER_FOLK),now=Date.now();
+  return {id:now+Math.floor(Math.random()*1e3),face:who[0],who:who[1],items,coins:Math.round(val*orderPay()),bones:val>=400||Math.random()<.25?1+Math.floor(val/1500):0,xp:Math.round(xp*1.5),until:now+Math.round((ORDER.last[0]+Math.random()*(ORDER.last[1]-ORDER.last[0]))*1000)};
+}
+// called on load and twice a second: new orders arrive, old ones run out (the townsperson pays for whatever you'd sent)
+function orderTick(){
+  if(!orderOpen()||window.NO_MARKET)return false;let changed=false;const now=Date.now();
+  for(const o of [...S.orders])if(now>o.until){const part=o.items.reduce((a,[k,,h])=>a+h*sellOf(seed(k)),0);S.orders=S.orders.filter(x=>x!==o);if(part){S.coins+=part;toast(o.who+"'s order ran out of time. They paid "+part+' coins for what you sent.')}changed=true}
+  if(!S.nextOrder)S.nextOrder=now+60e3;   // the first order comes a minute after orders open
+  // a phone clock turned back must not freeze the board: nothing waits longer than its longest normal wait
+  S.nextOrder=Math.min(S.nextOrder,now+ORDER.every[1]*1000);S.orders.forEach(o=>{o.until=Math.min(o.until,now+ORDER.last[1]*1000)});
+  while(S.orders.length<orderMax()&&now>=S.nextOrder){const o=newOrder();if(!o)break;S.orders.push(o);S.nextOrder=Math.max(S.nextOrder,now-3600e3)+Math.round((ORDER.every[0]+Math.random()*(ORDER.every[1]-ORDER.every[0]))*1000);changed=true}
+  if(S.orders.length>=orderMax()&&S.nextOrder<now)S.nextOrder=now+ORDER.every[0]*1000;   // the board is full: the next one waits
+  return changed;
+}
+// a harvested crop goes to the first open order that still wants it; returns {o: that order, used: how many it took}
+// (or null if it's all sold instead). A double harvest can fill the last slot and sell the other one.
+function deliver(id,n){
+  const o=S.orders.find(o=>o.items.some(([k,need,have])=>k===id&&have<need));if(!o)return null;
+  const it=o.items.find(([k,need,have])=>k===id&&have<need),used=Math.min(n,it[1]-it[2]);it[2]+=used;
+  if(o.items.every(([,need,have])=>have>=need)){S.orders=S.orders.filter(x=>x!==o);S.coins+=o.coins;S.bones+=o.bones;gainXP(o.xp);S.stats.orders++;o.done=true;
+    toast(o.who+"'s order is filled! +"+o.coins+' coins'+(o.bones?', +'+o.bones+' bone'+(o.bones>1?'s':''):'')+', +'+o.xp+' XP');sfx.win();buzz([20,30,20]);if(S.nextOrder>Date.now()+5*60e3)S.nextOrder=Date.now()+5*60e3}
+  return {o,used};
+}
+const orderLeft = o => o.items.map(([k,need,have])=>Math.max(0,need-have));
+function ordersHTML(compact){
+  if(!orderOpen())return compact?'':'<div class="row lock"><div class="em">'+art('farmer')+'</div><div class="info"><b>Special orders</b>Unlock at level '+ORDER.lvl+'. Townsfolk will ask for crops and pay well over the market price.</div></div>';
+  const now=Date.now();
+  if(!S.orders.length)return compact?'':'<p class="sub">No orders right now. The next one comes in about '+fmt((S.nextOrder-now)/1000)+'.</p>';
+  // on the graveyard screen: one small row for the order that runs out first, and how many more are waiting
+  if(compact){const o=[...S.orders].sort((a,b)=>a.until-b.until)[0],left=(o.until-now)/1000,more=S.orders.length-1;
+    return '<div class="row order compact" title="Special orders: tap to see them all" role="button"><div class="em">'+art(o.face)+'</div><div class="info">'+
+      o.items.map(([k,need,have])=>'<span class="oit'+(have>=need?' done':'')+'">'+mi(k)+have+'/'+need+'</span>').join(' ')+
+      '<small style="color:'+(left<1800?'var(--red)':'var(--muted)')+'">'+fmt(left)+' left'+(more?' · +'+more+' more':'')+'</small></div></div>'}
+  return S.orders.map(o=>{const left=(o.until-now)/1000,urgent=left<1800;
+    return '<div class="row order'+(compact?' compact':'')+'"'+(compact?' title="'+o.who+'\'s order: tap for details" role="button"':'')+'><div class="em">'+art(o.face)+'</div><div class="info">'+(compact?'':'<b>'+o.who+' wants</b>')+
+      o.items.map(([k,need,have])=>'<span class="oit'+(have>=need?' done':'')+'">'+mi(k)+have+'/'+need+(compact?'':' '+seed(k).name)+'</span>').join(' ')+
+      (compact?'':'<br>Pays <b style="color:var(--gold);display:inline">'+o.coins+' coins</b>'+(o.bones?' + '+o.bones+' bone'+(o.bones>1?'s':''):'')+' + '+o.xp+' XP')+
+      '<br><small style="color:'+(urgent?'var(--red)':'var(--muted)')+'">'+fmt(left)+' left</small></div></div>'}).join('')+
+    (compact||S.orders.length>=orderMax()?'':'<p class="sub">Another order comes in about '+fmt((S.nextOrder-now)/1000)+'. Crops you harvest go to an order that wants them before they are sold.</p>');
+}
 // Facts decided when something is planted (they stay with that planting)
-function plantFlags(id,i){const f={};if(fullMoon())f.m=1;if(id==='pump'&&inYard('corn',i))f.sis=1;return f}
-const rate = p => (p.seed==='trap'?BLOOD_SPEED:1)*(p.sis?SISTERS_SPEED:1)*cropSpeed(p.seed)*(p.w?WATER:1)*(p.f==='blood'?BLOOD_SPEED:p.f==='mulch'?MULCH_SPEED:1)*(p.m?MOON_SPEED:1);   // p.m: planted under a full moon
+function plantFlags(id,i){const f={};if(fullMoon())f.m=1;if(id==='pump'&&inYard('corn',i))f.sis=1;if(bLvl('barrel'))f.w=1;return f}   // the Rain Barrel waters every new planting
+const rate = p => (p.seed==='trap'?BLOOD_SPEED:1)*(p.sis?SISTERS_SPEED:1)*cropSpeed(p.seed)*(p.w?WATER*(1+.05*Math.max(0,bLvl('barrel')-1)):1)*(p.f==='blood'?BLOOD_SPEED:p.f==='mulch'?MULCH_SPEED:1)*(p.m?MOON_SPEED:1);   // p.m: planted under a full moon
 const keepFor = p => witherWindow(seed(p.seed))*(p.f==='worm'?WORM_KEEP:1)*(p.seed==='radish'?CARROT_KEEP:1);   // how long a ripe crop in this grave lasts
 const elapsed = p => (Date.now()-p.t)/1000*rate(p);
 const readyAt = p => p.t + seed(p.seed).time/rate(p)*1000;
@@ -531,7 +691,7 @@ function critTick(){const ok=critOK(),now=Date.now();
   if(!ok){if(crits.length)critClear();critWasOK=false;return}
   if(!critWasOK){critWasOK=true;critNext=now+rndIn(CRIT.first)*1000;return}   // just opened the graveyard: give the player a moment
   if(now<critNext||crits.length>=CRIT.max)return;
-  critNext=now+rndIn(CRIT.gap)*1000;
+  critNext=now+rndIn(CRIT.gap)*1000*(1+.25*bLvl('scare'));   // the Scarecrow keeps them away
   const n=crits.length===0&&Math.random()<CRIT.pair?2:1;
   for(let j=0;j<n&&crits.length<CRIT.max;j++){const kind=Math.random()<.55?'rat':'beetle',t=critTargets(kind);if(t.length)critSpawn(kind,pick(t),j)}}
 function critSpawn(kind,i,j=0){const L=$('critters'),F=$('field');if(!L||!F)return;const k=CRIT.kinds[kind];
@@ -549,7 +709,7 @@ function critLoop(){critRaf=0;if(!crits.length)return;if(!critOK()){critClear();
     if(!c.side)c.side=c.x<(pr.left-lr.left)/sc+pw/2?-1:1;   // it eats from the side it came from, so the crop stays in view
     const tx=(pr.left-lr.left)/sc+pw*(.5+c.side*.26),ty=(pr.top-lr.top)/sc+(pr.height/sc)*.84;
     const dt=Math.min(.05,(now-(c.last||now))/1000);c.last=now;
-    if(c.state==='run'||c.state==='flee'){const gx=c.state==='flee'?c.fx:tx,gy=c.state==='flee'?c.fy:ty,dx=gx-c.x,dy=gy-c.y,d=Math.hypot(dx,dy),step=k.speed*pw*dt;
+    if(c.state==='run'||c.state==='flee'){const gx=c.state==='flee'?c.fx:tx,gy=c.state==='flee'?c.fy:ty,dx=gx-c.x,dy=gy-c.y,d=Math.hypot(dx,dy),step=k.speed*pw*dt*(1-.08*bLvl('scare'));
       if(Math.abs(dx)>1)c.dir=dx<0?-1:1;
       if(d<=step){c.x=gx;c.y=gy;if(c.state==='flee'){critRemove(c);continue}critArrive(c,now)}else{c.x+=dx/d*step;c.y+=dy/d*step}}
     else{c.x=tx;c.y=ty;const p=S.plots[c.i];   // nibbling: stays on its crop even if you zoom or turn the phone
@@ -720,12 +880,16 @@ function harvest(i,el,quiet){
   const p=S.plots[i];const s=seed(p.seed);
   if(s.type==='crop'){
     const bloom=p.seed==='lily'&&Math.random()<BLOOM_CHANCE;
-    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1,coins=Math.round(sellOf(s)*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1)*traitSell(p,i)*(bloom?BLOOM_SELL:1))*n;
+    const dbl=p.f==='guano'&&Math.random()<GUANO_DOUBLE,n=dbl?2:1;
+    // a special order takes the crop first (it pays when the whole order is filled); otherwise it sells at today's market price
+    const dv=bloom?null:deliver(s.id,n),ord=dv&&dv.o,sold=n-(dv?dv.used:0),coins=sold?Math.round(sellOf(s)*demand(s.id)*(p.f==='bonemeal'?BONE_SELL:p.f==='mulch'?MULCH_SELL:1)*traitSell(p,i)*(bloom?BLOOM_SELL:1))*sold:0;
+    if(sold)mktSold(s.id,sold);
     if(bloom){S.stats.blooms=(S.stats.blooms||0)+1;if(Date.now()-bloomToastAt>2000){bloomToastAt=Date.now();toast('A Corpse Lily bloomed! What a smell… +'+coins+' coins')}}   // one message, even during Harvest all
     S.coins+=coins;gainXP(Math.round(s.xp*n*combo(p)));S.stats.harvests++;if(dbl)S.stats.doubles++;
-    const tb=traitSell(p,i),why=bloom?'In bloom! ×5':tb>1?s.trait+' +'+Math.round((tb-1)*100)+'%':'';   // tell the player when a trait paid off
-    if(el){floatAt(el,(dbl?'×2 ':'')+'+'+coins+mi('coin')+(why?'<small>'+why+'</small>':''));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(5,n+Math.floor(coins/60)))}
-    if(!quiet){sfx.coin();if(dbl)toast('Double harvest! The bat guano paid off: +'+coins+' coins')}
+    const tb=traitSell(p,i),hot=hotCrop()===s.id,why=bloom?'In bloom! ×5':tb>1?s.trait+' +'+Math.round((tb-1)*100)+'%':hot?'Hot today ×'+MKT.hot:'';   // tell the player when a trait paid off
+    if(el&&ord){const it=ord.items.find(([k])=>k===s.id);floatAt(el,mi(ord.face)+(ord.done?'Order filled! +'+ord.coins+mi('coin'):'<small>'+ord.who+' '+it[2]+'/'+it[1]+'</small>')+(coins?' +'+coins+mi('coin'):''));popArt(s.id,el);if(ord.done)coinsFrom(el,5)}
+    else if(el){floatAt(el,(dbl?'×2 ':'')+'+'+coins+mi('coin')+(why?'<small>'+why+'</small>':''));popArt(s.id,el);coinsFrom(el,quiet?1:Math.min(5,n+Math.floor(coins/60)))}
+    if(!quiet){sfx.coin();if(dbl&&!ord)toast('Double harvest! The bat guano paid off: +'+coins+' coins')}
     // Mycelium: the fungus spreads to an empty grave
     if(p.seed==='mush'&&Math.random()<MYCELIUM){const empty=S.plots.map((q,j)=>isOpen(q)&&j!==i?j:-1).filter(j=>j>=0);
       if(empty.length){const j=pick(empty);S.plots[j]=Object.assign({seed:'mush',t:Date.now()},plantFlags('mush',j));S.stats.spread=(S.stats.spread||0)+1;if(!quiet)toast('Mycelium spread! A free Spook Cap popped up in another grave');const fl=$('field');if(fl&&fl.children[j])floatAt(fl.children[j],mi('mush'))}}
@@ -815,7 +979,7 @@ function seedPicker(i){
     SEEDS.filter(s=>s.type===t).map(s=>{
       const lock=S.level<s.lvl;const afford=S.coins>=s.cost;
       return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(s.id)+'</div><div class="info"><b>'+s.name+'</b>'+
-        (lock?'Unlocks at level '+s.lvl:fmt(Math.round(s.time/cropSpeed(s.id)))+(s.type==='crop'?' · sells for '+sellOf(s)+' · profit +'+(sellOf(s)-s.cost)+(upOf(s.id).y||upOf(s.id).s?' '+mi('star')+'upgraded':'')+(s.trait?'<br><span class="ab trait">'+s.trait+'</span> '+s.traitTxt:'')+'<br>Withers '+fmt(keepFor({seed:s.id}))+' after ripening':' · attack '+s.atk+' · health '+s.hp+'<br><span class="ab">'+s.abName+'</span> '+s.abTxt))+
+        (lock?'Unlocks at level '+s.lvl:fmt(Math.round(s.time/cropSpeed(s.id)))+(s.type==='crop'?' · sells for '+priceNow(s)+' · profit '+(priceNow(s)>=s.cost?'+':'')+(priceNow(s)-s.cost)+' '+trendTxt(s.id)+(upOf(s.id).y||upOf(s.id).s?' '+mi('star')+'upgraded':'')+(s.trait?'<br><span class="ab trait">'+s.trait+'</span> '+s.traitTxt:'')+'<br>Withers '+fmt(keepFor({seed:s.id}))+' after ripening':' · attack '+s.atk+' · health '+s.hp+'<br><span class="ab">'+s.abName+'</span> '+s.abTxt))+
         (!lock&&empties>1&&S.coins>=s.cost*2?'<br><button class="mini" onclick="plantAll(\''+s.id+'\')">Plant '+Math.min(empties,Math.floor(S.coins/s.cost))+' at once · '+Math.min(empties,Math.floor(S.coins/s.cost))*s.cost+' coins</button>':'')+
         '</div><button '+(lock||!afford?'disabled':'')+' onclick="plant('+i+',\''+s.id+'\')">'+mi('coin')+' '+s.cost+'</button></div>'}).join('')).join('');
   openSheet('<h3>'+mi('sprout')+'Plant in this grave</h3>'+rows);
@@ -869,7 +1033,11 @@ function renderMarket(){
     return '<div class="row up'+(lock?' lock':'')+'"><div class="em">'+art(s.id)+'</div><div class="info"><b>'+s.name+'</b>'+(lock?'Unlocks at level '+s.lvl:
       '<div class="track"><span>Bigger harvest '+pips(u.y)+'</span><small>sells for '+sellOf(s)+(u.y<UP_MAX?' → '+Math.round(s.sell*(1+UP_YIELD*(u.y+1))):'')+'</small>'+btn('y')+'</div>'+
       '<div class="track"><span>Faster growth '+pips(u.s)+'</span><small>'+fmt(Math.round(s.time/cropSpeed(s.id)))+(u.s<UP_MAX?' → '+fmt(Math.round(s.time*(1-UP_SPEED*(u.s+1)))):'')+'</small>'+btn('s')+'</div>')+'</div></div>'};
-  $('marketBody').innerHTML=dailyHTML()+
+  $('marketBody').innerHTML='<h4>'+mi('farmer')+' Special orders · up to '+orderMax()+' at a time</h4>'+ordersHTML(false)+
+    '<h4>'+mi('coin')+' Crop prices right now</h4><div class="prices">'+SEEDS.filter(q=>q.type==='crop'&&S.level>=q.lvl).map(q=>'<div class="pr'+(hotCrop()===q.id?' hot':'')+(mktMult(q.id)<.97?' dip':'')+'">'+mi(q.id)+'<b>'+priceNow(q)+'</b><small>'+(hotCrop()===q.id?'hot ×'+MKT.hot:mktMult(q.id)<.97?Math.round(mktMult(q.id)*100)+'%':'normal')+'</small></div>').join('')+'</div>'+
+    '<p class="sub">Every sale lowers a crop\'s price a little; it recovers on its own (half the dip comes back every '+fmt(MKT.half/(1+.15*bLvl('stall')))+'). Plant a mix to keep prices up. One crop a day is in hot demand.</p>'+
+    '<h4>'+mi('hammer')+' Graveyard buildings</h4>'+buildsHTML()+
+    dailyHTML()+
     (d?'<h4>'+mi('star')+' Deal of the day</h4><div class="deal">'+feedRow(d)+'</div>':'')+
     '<h4>Soil feeds · '+PACK+'-packs are 10% off</h4>'+FEEDS.map(feedRow).join('')+
     '<h4>Crop upgrades · permanent</h4>'+SEEDS.filter(s=>s.type==='crop').map(upRow).join('');
@@ -877,6 +1045,9 @@ function renderMarket(){
 
 // ================= Every day: a reward streak and three jobs =================
 // Seven days of rewards; open the game on back-to-back days to climb, miss a day and it starts again at day 1.
+// v47: coin rewards from the streak and daily jobs grow with your level (×1.4 a level, up to level 15), so they still matter later on
+const payScale = () => Math.pow(1.4, Math.min(S.level,15)-1);
+const scaledPay = r => r.coins?Object.assign({},r,{coins:Math.round(r.coins*payScale())}):r;
 const STREAK=[{coins:30},{bag:'worm',n:2},{coins:60},{bag:'blood',n:2},{coins:90,bones:1},{bag:'bonemeal',n:2},{gold:true,coins:200,bones:3}];
 const rewardTxt = r => [r.coins?'+'+r.coins+' coins':'',r.bones?'+'+r.bones+' bone'+(r.bones>1?'s':''):'',r.bag?r.n+' '+feed(r.bag).name:''].filter(Boolean).join(', ');
 const rewardIcon = r => r.gold?'chest':r.bag?r.bag:r.coins?'coin':'bone';
@@ -896,14 +1067,14 @@ function newDay(){
 const streakIdx = () => (Math.max(1,S.streak)-1)%STREAK.length;
 const streakReady = () => S.claimedDay!==today();
 function claimStreak(){
-  if(!streakReady())return;const r=STREAK[streakIdx()];giveReward(r);S.claimedDay=today();
+  if(!streakReady())return;const r=scaledPay(STREAK[streakIdx()]);giveReward(r);S.claimedDay=today();
   sfx.win();buzz([20,30,40]);toast('Day '+S.streak+' reward: '+rewardTxt(r));save();refresh();
   const b=document.querySelector('.streak .now');if(b&&r.coins)coinsFrom(b,r.gold?6:3);
 }
 function streakHTML(){
   const idx=streakIdx(),ready=streakReady();
   return '<div class="streak">'+STREAK.map((r,i)=>'<div class="day'+(i<idx||(i===idx&&!ready)?' got':'')+(i===idx?' now':'')+(r.gold?' gold':'')+'"><small>Day '+(i+1)+'</small><span class="mi">'+art(rewardIcon(r))+'</span></div>').join('')+'</div>'+
-    '<p class="sub">'+(ready?'Day '+S.streak+': <b>'+rewardTxt(STREAK[idx])+'</b>':'Come back tomorrow for day '+(S.streak+1)+(STREAK[(idx+1)%STREAK.length].gold?' · the golden chest!':'')+'. Miss a day and the streak starts over.')+'</p>'+
+    '<p class="sub">'+(ready?'Day '+S.streak+': <b>'+rewardTxt(scaledPay(STREAK[idx]))+'</b>':'Come back tomorrow for day '+(S.streak+1)+(STREAK[(idx+1)%STREAK.length].gold?' · the golden chest!':'')+'. Miss a day and the streak starts over.')+'</p>'+
     (ready?'<button class="gold wide" onclick="claimStreak()">Claim day '+S.streak+'</button>':'');
 }
 // Daily jobs: three small tasks picked fresh each day, sized to your level
@@ -915,12 +1086,15 @@ const JOBS=[
   {id:'raid',   stat:'wins',    need:()=>1,txt:()=>'Win a raid'},
   {id:'star',   stat:'stars',   need:()=>2,lvl:2,txt:n=>'Earn '+n+' veteran stars'},
   {id:'buy',    stat:'bought',  need:()=>3,lvl:2,txt:n=>'Buy '+n+' bags at the Market'},
+  {id:'order',  stat:'orders',  need:()=>1,lvl:3,txt:()=>'Fill a special order'},
+  {id:'squash', stat:'squashed',need:()=>3,lvl:2,txt:n=>'Squash '+n+' critters'},
+  {id:'train',  stat:'trained', need:()=>2,lvl:4,txt:n=>'Train zombies '+n+' times'},
 ];
 function rollJobs(){
   const r=dayRand('jobs'),pool=JOBS.filter(j=>S.level>=(j.lvl||1)),out=[];
   while(out.length<3&&pool.length){const j=pool.splice(Math.floor(r()*pool.length),1)[0];
     const open=FEEDS.filter(f=>S.level>=f.lvl&&!f.season);   // the third job pays in feed once you have any unlocked
-    const reward=out.length===2&&open.length?{bag:open[Math.floor(r()*open.length)].id,n:2}:{coins:25+10*S.level};
+    const reward=out.length===2&&open.length?{bag:open[Math.floor(r()*open.length)].id,n:2}:{coins:Math.round(35*payScale())};
     out.push({id:j.id,need:j.need(S.level),base:S.stats[j.stat]||0,done:false,reward})}
   return out;
 }
@@ -928,14 +1102,14 @@ const jobDef = q => JOBS.find(j=>j.id===q.id);
 const jobHave = q => {const j=jobDef(q);return j?Math.min(q.need,Math.max(0,(S.stats[j.stat]||0)-q.base)):0};
 const jobsReady = () => !!S.quests&&(S.quests.list.some(q=>!q.done&&jobHave(q)>=q.need)||(!S.quests.bonus&&S.quests.list.every(q=>q.done)));
 function claimJob(i){const q=S.quests&&S.quests.list[i];if(!q||q.done||jobHave(q)<q.need)return;q.done=true;giveReward(q.reward);S.stats.jobs=(S.stats.jobs||0)+1;sfx.win();buzz([20,30,20]);toast('Job done! '+rewardTxt(q.reward));save();refresh()}
-const JOB_BONUS={bones:2,coins:50};
-function claimBonus(){if(!S.quests||S.quests.bonus||!S.quests.list.every(q=>q.done))return;S.quests.bonus=true;giveReward(JOB_BONUS);sfx.win();toast('All three jobs done! '+rewardTxt(JOB_BONUS));save();refresh()}
+const JOB_BONUS={bones:2,coins:50};   // coins scaled by level when paid
+function claimBonus(){if(!S.quests||S.quests.bonus||!S.quests.list.every(q=>q.done))return;S.quests.bonus=true;giveReward(scaledPay(JOB_BONUS));sfx.win();toast('All three jobs done! '+rewardTxt(scaledPay(JOB_BONUS)));save();refresh()}
 function jobsHTML(){
   if(!S.quests)return '';
   return S.quests.list.map((q,i)=>{const j=jobDef(q);if(!j)return '';const have=jobHave(q),ok=have>=q.need;
     return '<div class="row job'+(q.done?' done':'')+'"><div class="em">'+art(rewardIcon(q.reward))+'</div><div class="info"><b>'+j.txt(q.need)+'</b>Reward: '+rewardTxt(q.reward)+
       '<div class="gbar"><div style="width:'+(100*have/q.need)+'%"></div></div></div>'+(q.done?'<button disabled>Done</button>':'<button class="gold" '+(ok?'':'disabled')+' onclick="claimJob('+i+')">'+(ok?'Claim':have+' / '+q.need)+'</button>')+'</div>'}).join('')+
-    '<div class="row job'+(S.quests.bonus?' done':'')+'"><div class="em">'+art('chest')+'</div><div class="info"><b>Finish all three</b>Bonus: '+rewardTxt(JOB_BONUS)+'</div>'+(S.quests.bonus?'<button disabled>Done</button>':'<button class="gold" '+(S.quests.list.every(q=>q.done)?'':'disabled')+' onclick="claimBonus()">Claim</button>')+'</div>'+
+    '<div class="row job'+(S.quests.bonus?' done':'')+'"><div class="em">'+art('chest')+'</div><div class="info"><b>Finish all three</b>Bonus: '+rewardTxt(scaledPay(JOB_BONUS))+'</div>'+(S.quests.bonus?'<button disabled>Done</button>':'<button class="gold" '+(S.quests.list.every(q=>q.done)?'':'disabled')+' onclick="claimBonus()">Claim</button>')+'</div>'+
     '<p class="sub">New jobs every day at midnight.</p>';
 }
 const dailyHTML = () => '<h4>'+mi('gift')+' Daily reward · '+S.streak+'-day streak</h4>'+streakHTML()+'<h4>'+mi('trophy')+" Today's jobs</h4>"+jobsHTML();
@@ -955,11 +1129,60 @@ function claimGoal(){
   toast('Goal complete! +'+[g.coins?g.coins+' coins':'',g.bones?g.bones+' bones':''].filter(Boolean).join(' + '));save();refresh();
 }
 
+function renderOrdersCard(){
+  // on the shortest sideways phones the side column has no room for it while a mob warning is up (the warning matters more)
+  const tight=window.matchMedia&&matchMedia(SIDEWAYS).matches&&innerHeight<360&&$('mobBanner').style.display==='flex';
+  const el=$('orders');if(!el)return;const html=orderOpen()&&S.orders.length&&!tight?ordersHTML(true):'';
+  if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=html;el.onclick=html?()=>goMarket():null}
+}
+// ================= Graveyard buildings (v47) =================
+// Each building has a spot along the back fence (% across the graveyard), kept clear of the zoom buttons on the right.
+// Unbuilt ones show an empty lot with a sign (the Crypt shows the old crypt waiting to be restored). Tap one to build or upgrade it.
+const BUILD_SPOT = {crypt:9, barrel:21, scare:31, yard:41, stall:51, bell:61};
+const BUILD_ART = {barrel:'bBarrel',scare:'bScare',yard:'bYard',crypt:'bCrypt',stall:'bStall',bell:'bBell'};
+const bArt = (id,l=bLvl(id)) => !l?(id==='crypt'?'mausoleum':'bLot'):BUILD_ART[id]+(l>=5?'2':'');
+// v47: the top two levels of every building also take bones (bones from raids and mobs: the builders work for bones)
+const BUILD_BONES = [0,0,0,30,80];
+const canBuild = b => {const l=bLvl(b.id);return l<5&&S.level>=b.lvl[l]&&S.coins>=b.cost[l]&&S.bones>=BUILD_BONES[l]};
+function renderBuilds(){
+  const el=$('builds');if(!el)return;
+  const key=BUILDINGS.map(b=>b.id+bLvl(b.id)+(canBuild(b)?'!':'')).join(',');
+  if(el.dataset.key===key)return;el.dataset.key=key;
+  el.innerHTML=BUILDINGS.map(b=>{const l=bLvl(b.id);
+    return '<button class="bld'+(l?' built':' lot')+' b-'+b.id+'" style="left:'+BUILD_SPOT[b.id]+'%" onclick="buildSheet(\''+b.id+'\')" aria-label="'+b.name+(l?', level '+l+' of 5':', not built yet')+'">'+art(bArt(b.id))+(canBuild(b)?'<span class="bnew" aria-hidden="true">'+(l?'▲':'+')+'</span>':'')+'</button>'}).join('');
+}
+function buildSheet(id){
+  const b=building(id),l=bLvl(id),max=l>=5,need=max?0:b.lvl[l],c=max?0:b.cost[l],bo=max?0:BUILD_BONES[l],short=max?0:c-S.coins,shortB=max?0:bo-S.bones,locked=!max&&S.level<need;
+  const pips='<span class="pips">'+Array.from({length:5},(_,i)=>'<i class="'+(i<l?'on':'')+'"></i>').join('')+'</span>';
+  openSheet('<h3>'+mi(bArt(id,Math.max(1,l)))+b.name+' '+pips+'</h3>'+
+    '<div class="bshow">'+art(bArt(id,max?5:Math.max(1,l+1)))+'</div>'+
+    '<p style="margin:4px 0">'+b.tip+'. '+(id==='crypt'&&!l?'The old crypt stands empty, its door hanging open. ':'')+'</p>'+
+    '<p style="margin:4px 0"><b style="color:var(--ink)">Now:</b> '+(l?b.fx(l):'Not built yet.')+'</p>'+
+    (max?'<p style="margin:4px 0;color:var(--gold)">Fully upgraded!</p>':'<p style="margin:4px 0"><b style="color:var(--ink)">'+(l?'Level '+(l+1):id==='crypt'?'Restore it':'Build it')+':</b> '+b.fx(l+1)+'</p>'+
+      (locked?'<p style="color:var(--red);margin:4px 0">Needs level '+need+'.</p>':short>0||shortB>0?'<p style="color:var(--red);margin:4px 0">You need '+[short>0?fmtN(short)+' more coins':'',shortB>0?shortB+' more bones':''].filter(Boolean).join(' and ')+'.</p>':''))+
+    '<div class="toolbar"><button onclick="closeSheet()">'+(max?'Close':'Not now')+'</button>'+(max?'':'<button class="gold" '+(locked||short>0||shortB>0?'disabled':'')+' onclick="buyBuilding(\''+id+'\')">'+(l?'Upgrade':id==='crypt'?'Restore':'Build')+' · '+mi('coin')+fmtN(c)+(bo?' + '+mi('bone')+bo:'')+'</button>')+'</div>');
+}
+function buyBuilding(id){
+  const b=building(id);if(!b)return;const l=bLvl(id);if(l>=5||S.level<b.lvl[l])return;const c=b.cost[l],bo=BUILD_BONES[l];if(S.coins<c||S.bones<bo)return toast('Not enough '+(S.coins<c?'coins':'bones'));
+  // a Rain Barrel upgrade speeds up watered graves from now on: keep the progress they've made
+  const growingNow=id==='barrel'?S.plots.filter(p=>p&&p.seed&&p.w&&plotState(p)==='grow').map(p=>[p,elapsed(p)]):[];
+  S.coins-=c;S.bones-=bo;S.build[id]=l+1;S.stats.built++;
+  growingNow.forEach(([p,done])=>{p.t=Date.now()-done/rate(p)*1000});
+  sfx.win();buzz([20,30,40]);toast(b.name+(l?' upgraded to level '+(l+1):id==='crypt'?' restored':' built')+'! '+b.fx(l+1));closeSheet();save();refresh();
+  const el=document.querySelector('#builds .b-'+id);if(el){bump(el);floatAt(el,'-'+fmtN(c)+mi('coin'))}
+}
+function buildsHTML(){
+  return BUILDINGS.map(b=>{const l=bLvl(b.id),max=l>=5,locked=!max&&S.level<b.lvl[l],c=max?0:b.cost[l],bo=max?0:BUILD_BONES[l];
+    return '<div class="row'+(locked&&!l?' lock':'')+'"><div class="em">'+art(bArt(b.id,Math.max(1,l)))+'</div><div class="info"><b>'+b.name+' <span class="pips">'+Array.from({length:5},(_,i)=>'<i class="'+(i<l?'on':'')+'"></i>').join('')+'</span></b>'+
+      (l?b.fx(l):b.fx(1))+(max?'':locked?'<br><small>Level '+(l+1)+' needs player level '+b.lvl[l]+'</small>':'')+'</div>'+
+      (max?'<button disabled>Maxed</button>':'<button class="gold" '+(locked?'disabled':'')+(canBuild(b)?'':' style="opacity:.6"')+' onclick="buildSheet(\''+b.id+'\')">'+mi('coin')+fmtN(c)+(bo?'<br>'+mi('bone')+bo:'')+'</button>')+'</div>'}).join('');
+}
+
 // ================= Horde =================
 const n1 = n => String(Math.round(n*10)/10);   // 5.5, but 6 rather than 6.0
 // Bone meal's +10% attack stays exact: rounding 5.5 up to 6 would make it +20%
-function zStats(z){const s=seed(z.s);const m=z.mut?1.5:1,v=1+STAR_BOOST*(z.v||0);return{atk:Math.round(s.atk*m)*(z.f==='bonemeal'?FED_BOOST:1)*v,hp:Math.round(s.hp*m*(z.f==='worm'?FED_BOOST:1)*v),name:s.name,nick:z.n||s.name,ab:s.ab,abName:s.abName}}
-const stars = z => z.v?'<span class="stars" aria-label="'+z.v+' veteran star'+(z.v>1?'s':'')+'">'+'★'.repeat(z.v)+'</span>':'';
+function zStats(z){const s=seed(z.s);const m=z.mut?1.5:1,v=(1+STAR_BOOST*(z.v||0))*(1+TRAIN.boost*(z.t||0));return{atk:Math.round(s.atk*m)*(z.f==='bonemeal'?FED_BOOST:1)*v,hp:Math.round(s.hp*m*(z.f==='worm'?FED_BOOST:1)*v),name:s.name,nick:z.n||s.name,ab:s.ab,abName:s.abName}}
+const stars = z => (z.v?'<span class="stars" aria-label="'+z.v+' veteran star'+(z.v>1?'s':'')+'">'+'★'.repeat(z.v)+'</span>':'')+(z.t?'<span class="tlvl" aria-label="trained to level '+z.t+'">T'+z.t+'</span>':'');
 function unitPower(atk,hp,ab){ab=ab||{};return atk*2*(1+(ab.quick||0))*(1+(ab.crit||0))*(ab.cleave?1.6:1)*(1+(ab.splash||0)*.7)+hp/2*(1+(ab.armor||0)*.18)+(ab.drain?atk*.6:0)+(ab.wallbreak?atk*1.2:0)+(ab.stun?atk*.8:0)+(ab.heal?ab.heal*1.2:0)+(ab.regen?ab.regen*4:0)+(ab.rally?3:0)+(ab.shield?atk*.8+2:0)+(ab.backup?12:0)+(ab.taunt?4:0)}
 const zPower = z => {const s=zStats(z);return unitPower(s.atk,s.hp,s.ab)};
 const power = list => list.reduce((a,z)=>a+zPower(z),0);
@@ -985,8 +1208,25 @@ function releaseZ(id){
   openSheet('<h3>'+mi(z.s)+z.n+' <small style="color:var(--muted);font-weight:600">the '+(z.mut?'mutant ':'')+st.name+'</small>'+stars(z)+'</h3>'+
     '<div class="stats"><div><b>'+n1(st.atk)+'</b>attack</div><div><b>'+st.hp+'</b>health</div></div>'+
     '<p style="margin:6px 0"><span class="ab">'+sd.abName+'</span> '+sd.abTxt+(z.mut?'<br>'+mi('sparkle')+' Mutant: +50% attack and health.':'')+(z.f==='bonemeal'?'<br>'+mi('bonemeal')+' Raised on bone meal: +10% attack.':z.f==='worm'?'<br>'+mi('worm')+' Raised in worm castings: +10% health.':'')+'<br>'+mi('star')+(z.v?' Veteran: '+z.v+' star'+(z.v>1?'s':'')+', +'+5*z.v+'% attack and health.'+(z.v<STAR_MAX?' Survive another won fight for the next one.':''):' Earns a veteran star (+5% attack and health) for each won fight it survives, up to 3.')+'</p>'+
-    '<p style="margin:6px 0">You can release this zombie back into the soil for '+val+' coins.</p>'+
-    '<div class="toolbar"><button onclick="closeSheet()">Keep</button><button class="gold" onclick="doRelease('+id+','+val+')">Release</button></div>');
+    trainHTML(z)+
+    '<p style="margin:6px 0">You can release this zombie back into the soil for '+val+' coins'+(z.t?' (its training is lost)':'')+'.</p>'+
+    '<div class="toolbar"><button onclick="closeSheet()">Keep</button><button onclick="doRelease('+id+','+val+')">Release</button></div>');
+}
+// ---- Zombie training (v47) ----
+function trainHTML(z){
+  const t=z.t||0,cap=trainCap(),c=trainCost(z),pips='<span class="pips">'+Array.from({length:TRAIN.max},(_,i)=>'<i class="'+(i<t?'on':'')+(i>=cap?' cap':'')+'"></i>').join('')+'</span>';
+  const head='<h4>'+mi('dummy')+'Training · level '+t+' of '+TRAIN.max+' '+pips+'</h4>';
+  if(t>=TRAIN.max)return head+'<p class="sub">Fully trained: +'+Math.round(TRAIN.boost*100*t)+'% attack and health.</p>';
+  if(!bLvl('yard'))return head+'<p class="sub">Build a <b>Training Yard</b> (tap the empty lot behind the graveyard fence, or the Market) to train zombies: +'+Math.round(TRAIN.boost*100)+'% attack and health per level, for good.</p>';
+  if(t>=cap)return head+'<p class="sub">Your Training Yard (level '+bLvl('yard')+') can train zombies up to level '+cap+'. Upgrade it to go further.</p>';
+  const ok=S.coins>=c.coins&&S.bones>=c.bones;
+  return head+'<p class="sub">'+(t?'Trained: +'+Math.round(TRAIN.boost*100*t)+'% attack and health. ':'')+'Next level: +'+Math.round(TRAIN.boost*100)+'% more. Trained zombies keep it as long as they live, so keep your best ones safe.</p>'+
+    '<button class="gold wide" '+(ok?'':'disabled')+' onclick="trainZ('+z.id+')">Train to level '+(t+1)+' · '+mi('coin')+fmtN(c.coins)+(c.bones?' + '+mi('bone')+c.bones:'')+'</button>';
+}
+function trainZ(id){
+  const z=S.horde.find(z=>z.id===id);if(!z)return;const t=z.t||0;if(t>=Math.min(TRAIN.max,trainCap()))return;const c=trainCost(z);
+  if(S.coins<c.coins||S.bones<c.bones)return toast('Not enough '+(S.coins<c.coins?'coins':'bones'));
+  S.coins-=c.coins;S.bones-=c.bones;z.t=t+1;S.stats.trained++;sfx.win();buzz([20,30,20]);toast(z.n+' trained to level '+z.t+'!');save();refresh();releaseZ(id);
 }
 function doRelease(id,val){S.horde=S.horde.filter(z=>z.id!==id);S.coins+=val;closeSheet();sfx.coin();save();refresh()}
 function serum(){const plain=S.horde.filter(z=>!z.mut);if(S.bones<SERUM_COST||!plain.length)return;const z=pick(plain);z.mut=true;S.bones-=SERUM_COST;S.stats.mutants++;toast(z.n+' the '+seed(z.s).name+' mutated!');sfx.win();buzz([20,30,20]);save();refresh()}
@@ -1073,7 +1313,9 @@ function simulate(mine,foes,wallMax){
 }
 function settleLosses(mine,crawl=CRAWL_HOME){
   const fallen=mine.filter(u=>!alive(u));let crawled=0;
-  const lost=fallen.filter(()=>{if(Math.random()<crawl){crawled++;return false}return true}).map(u=>u.zid);
+  // v47: a trained zombie knows how to get home: +5% chance per training level to crawl back (at most 85%)
+  const tOf=u=>{const z=S.horde.find(z=>z.id===u.zid);return z?z.t||0:0};
+  const lost=fallen.filter(u=>{if(Math.random()<Math.min(CRAWL_MAX,crawl+CRAWL_TRAIN*tOf(u))){crawled++;return false}return true}).map(u=>u.zid);
   S.horde=S.horde.filter(z=>!lost.includes(z.id));
   return {lost:lost.length,crawled};
 }
@@ -1081,19 +1323,22 @@ function settleLosses(mine,crawl=CRAWL_HOME){
 // ================= Raids =================
 let fighting=false,battleOpen=false;   // battleOpen: the battlefield (or its result card) is on screen and stays until the player leaves it
 const townMult = i => 1+.2*Math.min(wins(i),10);
-const foePower = (t,i) => t.foes.reduce((a,f)=>a+unitPower(f[1]*TOWN_ATK[i]*townMult(i),f[2]*townMult(i)*FOE_HP,FOES[f[0]].ab),0);
-const loot = (t,i) => wins(i)?{coins:Math.round(t.coins*.6*(1+.1*wins(i))),bones:Math.ceil(t.bones/2),xp:Math.round(t.xp*.5)}:{coins:t.coins,bones:t.bones,xp:t.xp};
+const foePower = (t,i) => t.foes.reduce((a,f)=>a+unitPower(f[1]*townAtk(i)*townMult(i),f[2]*townMult(i)*FOE_HP,FOES[f[0]].ab),0);
+// v47: a town you've already overrun has less left to take each time (half the coins at first, down to a fifth), and fewer bones
+const loot = (t,i) => wins(i)?{coins:Math.round(t.coins*.5*Math.max(.4,1-.06*(wins(i)-1))),bones:Math.max(1,Math.round(t.bones*.4)),xp:Math.round(t.xp*.5)}:{coins:t.coins,bones:t.bones,xp:t.xp};
 // Win chances (v37): the town's wall and abilities make a simple power comparison misleading, so the game plays 40 quick
 // practice fights in the background and labels the raid by how often the squad won. Remembered until the squad or town changes.
 const oddsMemo=new Map();
-function winRate(squad,ti){
-  if(!squad.length)return 0;
-  const key=ti+'|'+wins(ti)+'|'+squad.map(z=>z.id+z.s+(z.v||0)+(z.mut?'m':'')+(z.f||'')).join(',');
+// v47: the practice fights also count how many zombies usually fall, so the squad sheet can warn you before you risk trained ones
+function raidOdds(squad,ti){
+  if(!squad.length)return {w:0,fall:0};
+  const key=ti+'|'+wins(ti)+'|'+squad.map(z=>z.id+z.s+(z.v||0)+'t'+(z.t||0)+(z.mut?'m':'')+(z.f||'')).join(',');
   if(oddsMemo.has(key))return oddsMemo.get(key);
-  const t=TOWNS[ti];let w=0;const N=40;
-  for(let n=0;n<N;n++){if(simulate(squad.map(makeZ),townFoes(ti),townWall(ti)).win)w++}
-  if(oddsMemo.size>300)oddsMemo.clear();oddsMemo.set(key,w/N);return w/N;
+  let w=0,fall=0;const N=40;
+  for(let n=0;n<N;n++){const mine=squad.map(makeZ);if(simulate(mine,townFoes(ti),townWall(ti)).win)w++;fall+=mine.filter(u=>!alive(u)).length}
+  const r={w:w/N,fall:fall/N};if(oddsMemo.size>300)oddsMemo.clear();oddsMemo.set(key,r);return r;
 }
+function winRate(squad,ti){return raidOdds(squad,ti).w}
 function odds(r){return r>=.85?['Easy','#7bd36b','#132']:r>=.6?['Fair','#c9e86b','#132']:r>=.3?['Risky','#ffcf4a','#321']:['Deadly','#ff6b6b','#300']}
 function renderRaid(){
   if(fighting||battleOpen)return;
@@ -1101,23 +1346,25 @@ function renderRaid(){
   const bestSquad=strongest(squadCap()),best=power(bestSquad);
   $('raidPick').innerHTML='<div class="hint">Best squad power: <b style="color:var(--ink)">'+Math.round(best)+'</b> · Squad size: <b style="color:var(--ink)">'+squadCap()+'</b><br>'+(S.horde.length?'Every town hides behind a wall: your hits do half damage until two or more Lugnuts break holes in it and your zombies squeeze through. Fallen zombies are usually lost. Towns rebuild stronger every time you overrun them.':'<b style="color:var(--gold)">You have no zombies yet.</b> Plant a zombie seed on the Harvest tab, dig it up when it is ready, then come back to raid.')+'</div>'+
     mobRow()+
-    TOWNS.map((t,i)=>{
-      const lock=S.level<t.lvl||(i>0&&!wins(i-1));const fp=foePower(t,i);const o=lock||!S.horde.length?odds(0):odds(winRate(bestSquad,i));const L=loot(t,i);
-      return '<div class="row'+(lock?' lock':'')+'"><div class="em">'+art(townArt(i))+'</div><div class="info"><b>'+t.name+(wins(i)?' <small style="color:var(--muted)">· rebuilt ×'+wins(i)+'</small>':'')+'</b>'+
-        (lock?(S.level<t.lvl?'Reach level '+t.lvl:'Overrun '+TOWNS[i-1].name+' first'):
-          'Defense '+Math.round(fp)+' · '+t.foes.map(f=>FOES[f[0]].name).filter((v,j,a)=>a.indexOf(v)===j).join(', ')+'<br>Loot '+L.coins+' coins, '+L.bones+' bones, '+L.xp+' XP'+
-          (S.horde.length?'<br><span class="odds" style="background:'+o[1]+';color:'+o[2]+'">'+o[0]+'</span>':''))+
-        '</div><button '+(lock||!S.horde.length?'disabled':'')+' onclick="pickSquad('+i+')">Raid</button></div>'}).join('');
+    Array.from({length:townsShown()},(_,i)=>{const t=town(i);
+      const lock=S.level<t.lvl||(i>0&&!wins(i-1)),rb=rebuilding(i);const fp=foePower(t,i);const o=lock||!S.horde.length?odds(0):odds(winRate(bestSquad,i));const L=loot(t,i);
+      const head=i===TOWNS.length||(i>TOWNS.length&&(i-TOWNS.length)%CONQ.per===0)?'<h4>'+mi('swords')+t.region+(i===TOWNS.length?' · new lands past The Capital':'')+'</h4>':'';
+      return head+'<div class="row'+(lock?' lock':'')+(t.keep?' keep':'')+'"><div class="em">'+art(townArt(i))+'</div><div class="info"><b>'+t.name+(wins(i)?' <small style="color:var(--muted)">· rebuilt ×'+wins(i)+'</small>':'')+'</b>'+
+        (lock?(S.level<t.lvl?'Reach level '+t.lvl:'Overrun '+town(i-1).name+' first'):
+          'Defense '+Math.round(fp)+' · '+t.foes.map(f=>FOES[f[0]].name).filter((v,j,a)=>a.indexOf(v)===j).join(', ')+'<br>Loot '+fmtN(L.coins)+' coins, '+L.bones+' bones, '+L.xp+' XP'+
+          (rb?'<br><small style="color:var(--muted)">'+mi('hammer')+'Rebuilding: raid again in '+fmt(rb)+'</small>':S.horde.length?'<br><span class="odds" style="background:'+o[1]+';color:'+o[2]+'">'+o[0]+'</span>':''))+
+        '</div><button '+(lock||!S.horde.length||rb?'disabled':'')+' onclick="pickSquad('+i+')">'+(rb?fmt(rb):'Raid')+'</button></div>'}).join('');
 }
 let squadSel=[];
 function pickSquad(ti){
   squadSel=strongest(squadCap()).map(z=>z.id);drawSquad(ti);
 }
 function drawSquad(ti){
-  const t=TOWNS[ti];const sel=S.horde.filter(z=>squadSel.includes(z.id));const p=power(sel),fp=foePower(t,ti);const o=odds(winRate(sel,ti));
+  const t=town(ti);const sel=S.horde.filter(z=>squadSel.includes(z.id));const p=power(sel),fp=foePower(t,ti),r=raidOdds(sel,ti),o=odds(r.w),fall=Math.round(r.fall);
   const sorted=[...S.horde].sort((a,b)=>zPower(b)-zPower(a));
   openSheet('<h3>'+mi('swords')+'Raid '+t.name+'</h3>'+
     '<p style="margin:0">Pick up to <b style="color:var(--ink)">'+squadCap()+'</b> zombies. Squad power <b style="color:var(--ink)">'+Math.round(p)+'</b> vs defense <b style="color:var(--ink)">'+Math.round(fp)+'</b> <span class="odds" style="background:'+o[1]+';color:'+o[2]+'">'+o[0]+'</span></p>'+
+    (sel.length&&fall?'<p class="sub" style="margin:2px 0">'+(r.w>=.5?'Even if you win, expect':'Expect')+' about <b style="color:var(--ink)">'+fall+'</b> of '+sel.length+' to fall. Some crawl home (trained zombies more often).</p>':'')+
     wallLine(sel,ti)+
     '<div class="sumrow">'+t.foes.map(f=>'<div class="s" title="'+FOES[f[0]].name+'">'+art(f[0])+'</div>').join('')+'</div>'+
     '<div style="font-size:12px;color:var(--muted);line-height:1.5">'+[...new Set(t.foes.map(f=>f[0]))].map(k=>'<b style="color:var(--ink)">'+FOES[k].name+'</b> <span class="ab">'+FOES[k].abName+'</span> '+FOES[k].abTxt).join('<br>')+'</div>'+
@@ -1419,15 +1666,15 @@ function openChest(){
   else reveal();
 }
 function raid(ti){
-  const t=TOWNS[ti];const squad=S.horde.filter(z=>squadSel.includes(z.id));if(!squad.length)return;
+  const t=town(ti);const squad=S.horde.filter(z=>squadSel.includes(z.id));if(!squad.length||rebuilding(ti))return;
   closeSheet();S.stats.raids++;
   view='raid';setView();
   const mine=squad.map(makeZ),foes=townFoes(ti);
   const res=simulate(mine,foes,townWall(ti));
   playBattle('Raiding '+t.name,mine,foes,res,(log,banner)=>{
     const {lost,crawled}=settleLosses(mine);let card;
-    if(res.win){const L=loot(t,ti);S.coins+=L.coins;S.bones+=L.bones;gainXP(L.xp);S.beaten[ti]=wins(ti)+1;S.stats.wins++;
-      log('<b style="color:var(--green)">Victory! +'+L.coins+' coins, +'+L.bones+' bones, +'+L.xp+' XP</b>');log(t.name+' will rebuild stronger.');toast(t.name+' has been overrun!');sfx.win();buzz([30,50,30]);
+    if(res.win){const L=loot(t,ti);S.coins+=L.coins;S.bones+=L.bones;gainXP(L.xp);S.beaten[ti]=wins(ti)+1;S.stats.wins++;S.rebuild[ti]=Date.now()+REBUILD(ti)*60e3;
+      log('<b style="color:var(--green)">Victory! +'+L.coins+' coins, +'+L.bones+' bones, +'+L.xp+' XP</b>');log(t.name+' will rebuild stronger, in '+fmt(REBUILD(ti)*60)+'.');toast(t.name+' has been overrun!');sfx.win();buzz([30,50,30]);
       card='<h2>Victory!</h2><div class="loot"><span class="chip">'+mi('coin')+'+'+L.coins+'</span><span class="chip">'+mi('bone')+'+'+L.bones+'</span><span class="chip">'+mi('star')+'+'+L.xp+' XP</span></div>';
       const up=promote(mine);up.forEach(z=>log(mi('star')+' <b style="color:var(--gold)">'+z.n+'</b> earned a veteran star ('+'★'.repeat(z.v)+')'));
       if(up.length)card+='<p>'+mi('star')+' Veteran star'+(up.length>1?'s':'')+' for '+up.map(z=>z.n).join(', ')+'</p>';
@@ -1451,10 +1698,10 @@ $('battleDone').onclick=()=>{const go=closeBattle();if(go){view=go;setView()}ref
 const mobUnlocked = () => Object.keys(S.beaten).length>0;
 function scheduleMob(from=Date.now()){S.nextMob=from+(7+Math.random()*5)*60000;mobWaited=false;save()}
 function mobForce(){
-  const L=S.level,n=Math.min(2+Math.floor(L/2.5),6);
+  const L=S.level,n=Math.min(2+Math.floor(L/2.5),7);
   const pool=['farmer','farmhand','dog'].concat(L>=4?['constable']:[],L>=6?['guard','sheriff']:[],L>=9?['knight']:[]);
   const base={farmer:[2,11],farmhand:[3,13],dog:[3,10],constable:[4,18],guard:[6,26],sheriff:[6,22],knight:[9,40]};
-  const m=1+L*.06+Object.values(S.beaten).reduce((a,b)=>a+b,0)*.025;
+  const m=MOB_POWER[Math.min(L,MOB_POWER.length-1)];
   return Array.from({length:n},()=>{const k=pick(pool);return [k,base[k][0]*MOB_ATK,base[k][1],m,'torch']});
 }
 function mobRow(){
@@ -1468,7 +1715,7 @@ function mobTick(){
   if(!S.nextMob)scheduleMob();
   const left=(S.nextMob-Date.now())/1000;
   const soon=left<180;
-  $('mobBanner').style.display=soon?'flex':'none';$('nbRaid').hidden=!soon;
+  $('mobBanner').style.display=soon?'flex':'none';$('nbRaid').hidden=!soon;if(view==='farm')renderOrdersCard();
   if(soon)$('mobTxt').innerHTML='<b style="color:#fff">A torch mob is coming in '+clock(left)+'!</b><span class="more"><br>Your best '+squadCap()+' defenders will stand guard. Defenders: power '+Math.round(power(defenders(squadCap())))+'.'+bogNote()+'</span>';
   if(left>0||!started)return;
   // The mob waits while a battle, a result card or a pop-up is on screen. If it turned up while you were
@@ -1483,7 +1730,7 @@ let afterBattle=null;
 function resolveMob(away){
   const force=mobForce();
   const def=defenders(squadCap());
-  const mine=def.map(makeZ),foes=force.map((f,i)=>makeFoe(f,i,f[3]));
+  const bell=1+.06*bLvl('bell'),mine=def.map(makeZ).map(u=>Object.assign(u,{atk:u.atk*bell,hp:Math.round(u.hp*bell),max:Math.round(u.max*bell)})),foes=force.map((f,i)=>makeFoe(f,i,f[3]));   // the Bell Tower: defenders fight harder
   const res=def.length?simulate(mine,foes):{win:false,steps:[]};
   const settle=()=>{
     const {lost,crawled}=settleLosses(mine,MOB_CRAWL);const o={win:res.win,lost,crawled,any:def.length>0};   // burned defenders rarely make it back
@@ -1492,9 +1739,9 @@ function resolveMob(away){
       // the mob wrecks graves: the tougher the mob, the more (1 to 4). Capsaicin: it won't touch a Ghost Pepper
       const victims=shuffle(S.plots.map((p,i)=>p&&!p.ruin&&p.seed!=='pepper'?i:-1).filter(i=>i>=0)).slice(0,ruinCount(force.length));
       victims.forEach(i=>S.plots[i]={ruin:1});o.ruined=victims.length;o.fix=RUIN_COST();o.peppers=S.plots.filter(q=>q&&q.seed==='pepper').length;
-      o.stolen=Math.round(S.coins*.15);S.coins-=o.stolen;S.stats.mobLosses++;sfx.lose();
+      o.stolen=Math.round(Math.min(S.coins*.1,60*S.level)*(bLvl('bell')>=5?.5:1));S.coins-=o.stolen;S.stats.mobLosses++;sfx.lose();
     }
-    scheduleMob();save();buzz([60,40,60]);return o;
+    scheduleMob(res.win?Date.now():Date.now()+MOB_REST*60000);save();buzz([60,40,60]);return o;   // after a win the townsfolk go home to celebrate
   };
   const story=o=>(o.win?'<p><b style="color:var(--green)">Your horde drove the mob off!</b> You scavenged '+o.coins+' coins and '+o.bones+' bones.</p>'
       :'<p><b style="color:var(--red)">'+(o.any?'The mob broke through!':'No zombies were home to stop the mob!')+'</b> They wrecked '+o.ruined+' grave'+(o.ruined===1?'':'s')+' and made off with '+o.stolen+' coins. Tap a wrecked grave to repair it ('+o.fix+' coins each).'+(o.peppers?' Your Ghost Pepper'+(o.peppers>1?'s were':' was')+' too hot to touch.':'')+'</p>')+
@@ -1552,8 +1799,8 @@ $('menuBtn').onclick=()=>{
 let view='farm';
 function setView(){document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===view));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('show',v.id==='v-'+view))}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(fighting)return toast('Battle in progress!');closeBattle();view=b.dataset.v;setView();refresh()});
-function refresh(){hud();if(view==='farm'){renderGoal();renderField()}if(view==='horde')renderHorde();if(view==='raid')renderRaid();if(view==='market')renderMarket();mobTick()}
-setInterval(()=>{critTick();if(document.hidden)return;if(view==='farm'){renderField();renderGoal()}mobTick()},500);
+function refresh(){hud();if(view==='farm'){renderGoal();renderField();renderBuilds();renderOrdersCard()}if(view==='horde')renderHorde();if(view==='raid')renderRaid();if(view==='market')renderMarket();mobTick()}
+setInterval(()=>{critTick();if(orderTick())save();if(document.hidden)return;if(view==='farm'){renderField();renderGoal();renderBuilds();renderOrdersCard()}mobTick()},500);
 setInterval(()=>{if(!document.hidden&&view==='raid'&&!fighting&&!battleOpen&&!$('sheet').classList.contains('show'))renderRaid()},5000);
 // Past midnight with the game open: a new streak step and new jobs
 setInterval(()=>{if(!document.hidden&&newDay()){hud();if(view==='market'&&!$('sheet').classList.contains('show'))renderMarket();toast('A new day: fresh jobs and your next streak reward are in the Market')}},30000);
@@ -1570,6 +1817,7 @@ function howtoHTML(){
   sec('sprout','Planting and harvesting',
     '<p>Tap an open grave (<b>+</b>) to plant. <b>Crops</b> sell for coins; <b>zombie seeds</b> rise as zombies for your horde. The seed list shows how long each one takes, what it costs and what it earns. New seeds unlock as you level up.</p>'+
     '<p>A bar and timer show how each grave is coming along. When a crop is ripe, tap it (or tap <b>Harvest all</b>) before it withers. Ripe crops flash red when time is almost up, and a withered crop earns nothing.</p>'+
+    '<p><b>Quick crops and slow crops.</b> Ghost Carrots and Moon Corn grow in a minute or less and pay the most per minute if you keep tapping. Bigger crops take minutes to hours but pay far more per harvest and stay ripe much longer (3 times as long as they took to grow), so plant them before you put the phone down and harvest when you come back.</p>'+
     '<p>You start with 8 graves. Tap the grave with the lock to buy the next one. To see your crops up close, pinch, roll the mouse wheel or tap the magnifiers, then drag to look around.</p>'+
     '<p><b>Critters!</b> From level '+CRIT.lvl+', Grave Rats and Rot Beetles sometimes scurry in while you\'re looking at your graveyard. <b>Tap one to squash it</b> (+'+CRIT.coins+' coins). Squash it fast: once it reaches a crop, it takes about '+Math.round(CRIT.eat)+' seconds to work up to a bite, and <b>one bite eats the whole crop</b>, leaving the grave empty. They only come while you\'re watching, so nothing gets eaten while you\'re away. Rats won\'t touch a Ghost Pepper, and a beetle that goes for a Venus Snaptrap gets snapped up.</p>',true)+
   sec('drop','Water, soil feeds and the moon',
@@ -1580,23 +1828,32 @@ function howtoHTML(){
   sec('corn','Every crop has a garden trait',
     '<p>Each crop works like the real plant it is based on:</p><ul>'+crops.map(s=>'<li><b>'+s.name+'</b> (level '+s.lvl+') · <i>'+s.trait+':</i> '+s.traitTxt+'</li>').join('')+'</ul>')+
   sec('shamb','Zombies and your horde',
-    '<p>Harvest a zombie seed and a zombie rises with its own name. Your horde holds 6 + your level ('+hordeCap()+' right now). 1 in '+Math.round(1/MUTANT)+' rises as a <b>mutant</b> with 50% more attack and health. Bone Meal, Worm Castings, Moonlit Mulch and Bat Guano change how zombies rise too.</p>'+
+    '<p>Harvest a zombie seed and a zombie rises with its own name. Your horde holds 6 + your level (up to level 14), plus 2 for each Crypt level ('+hordeCap()+' right now). 1 in '+Math.round(1/MUTANT)+' rises as a <b>mutant</b> with 50% more attack and health. Bone Meal, Worm Castings, Moonlit Mulch and Bat Guano change how zombies rise too.</p>'+
     '<p>Every zombie still standing after a won fight earns a <b>star</b> (+'+Math.round(STAR_BOOST*100)+'% attack and health, up to '+STAR_MAX+'). In the Horde tab, <b>Mutation Serum</b> ('+SERUM_COST+' bones) turns a random zombie into a mutant, and you can <b>release</b> a zombie for coins to make room.</p><ul>'+
     zoms.map(s=>'<li><b>'+s.name+'</b> (level '+s.lvl+') · <i>'+s.abName+':</i> '+s.abTxt+'</li>').join('')+'</ul>')+
   sec('swords','Raiding towns',
-    '<p>In the Raid tab, choose a town, pick a squad (up to 3 + half your level: '+squadCap()+' right now) and check the odds: <b>Easy</b>, <b>Fair</b>, <b>Risky</b> or <b>Deadly</b> (the game plays quick practice fights with that squad to work them out). Win for coins, bones, XP and a loot chest.</p>'+
+    '<p>In the Raid tab, choose a town, pick a squad (up to 3 + half your level, at most 8: '+squadCap()+' right now) and check the odds: <b>Easy</b>, <b>Fair</b>, <b>Risky</b> or <b>Deadly</b> (the game plays quick practice fights with that squad to work them out). Win for coins, bones, XP and a loot chest.</p>'+
     '<p><b>Town walls.</b> Every town hides behind a wall. While it stands, your zombies only do <b>half damage</b> to the townsfolk. <b>Lugnuts</b> slam the wall every turn and get hurt each time. The townsfolk patch it back up between rounds, so one Lugnut can never break it alone; <b>two or more</b> hitting it in the same round wear it down until it breaks open in <b>holes</b> where they hit: two Lugnuts knock one hole, and every extra Lugnut one more (3 Lugnuts, 2 holes). Zombies squeeze through <b>one at a time</b>: each hole lets one zombie through per round. A zombie that\'s through hits in full; the rest still hit from behind the wall at half damage.</p>'+
-    '<p>Zombies who fall in a raid are lost, though 1 in '+Math.round(1/CRAWL_HOME)+' crawls home. Overrunning a town unlocks the next one. Beaten towns rebuild a little stronger each time and pay a bit less. During a fight, tap Speed for ×2 or ×4, or skip straight to the result. To skip every fight, change <b>Fights</b> in the gear menu.</p>')+
+    '<p>Zombies who fall in a raid are lost, though 1 in '+Math.round(1/CRAWL_HOME)+' crawls home. Overrunning a town unlocks the next one. A town you overrun takes time to <b>rebuild</b> (from '+REBUILD(0)+' minutes for Pickleton to about '+Math.round(REBUILD(6)/60*10)/10+' hours for The Capital) before you can raid it again, and it comes back a little stronger and pays a bit less.</p>'+
+    '<p><b>Endless conquest.</b> Past The Capital the map keeps going: region after region of new towns, each '+Math.round((CONQ.grow-1)*100)+'% tougher than the last and paying more, with a lord\'s keep at the end of every region. Train your zombies, grow your horde and build up your graveyard to push further. During a fight, tap Speed for ×2 or ×4, or skip straight to the result. To skip every fight, change <b>Fights</b> in the gear menu.</p>')+
   sec('torch','Torch mobs',
-    '<p>Once you overrun your first town, angry townsfolk come for your graveyard every 7 to 12 minutes, even while the game is closed. A warning shows when one is on the way. Your strongest zombies defend automatically.</p>'+
+    '<p>Once you overrun your first town, angry townsfolk come for your graveyard every 7 to 12 minutes, even while the game is closed. A warning shows when one is on the way. Your strongest zombies defend automatically, and a <b>Bell Tower</b> makes them fight harder.</p>'+
     '<p><b>They bring fire.</b> Every hit from a torch sets the zombie on fire: it burns for '+Math.round(BURN*100)+'% of its health at the start of each of its next '+BURN_TURNS+' turns, and another hit lights it again. Zombies who fall to a mob are burned, so only 1 in '+Math.round(1/MOB_CRAWL)+' crawls back. Keep the horde big enough to take the losses.</p>'+
     '<p><b>Fight fire with water.</b> From level '+seed('bog').lvl+' you can grow <b>Bogsoaks</b>. They\'re soaked through, so torches can\'t light them, and at the start of each turn a Bogsoak puts out the fire on one burning squadmate. When your graveyard picks its defenders, a Bogsoak counts as '+Math.round((DEF_FIRE-1)*100)+'% stronger than it would in a raid.</p>'+
-    '<p><b>Win:</b> coins, bones and XP. <b>Lose:</b> they steal 15% of your coins and <b>wreck graves</b>: 1 for a small mob, up to 4 for the biggest. A wrecked grave loses whatever was growing in it and can\'t be planted until you tap it and pay to repair it ('+RUIN_COST()+' coins each at your level). Ghost Peppers are too hot to touch, and a big, healthy horde is the best defense.</p>')+
+    '<p><b>Win:</b> coins, bones and XP. <b>Lose:</b> they steal 10% of your coins (at most '+60*S.level+' at your level) and <b>wreck graves</b>: 1 for a small mob, up to 4 for the biggest. A wrecked grave loses whatever was growing in it and can\'t be planted until you tap it and pay to repair it ('+RUIN_COST()+' coins each at your level). Ghost Peppers are too hot to touch, and a big, healthy horde is the best defense.</p>')+
+  sec('coin','The living market and special orders',
+    '<p><b>Prices move.</b> Every crop you sell lowers that crop\'s price a little (down to '+Math.round(MKT.floor*100)+'% at most), and it recovers on its own: half the dip comes back every '+fmt(MKT.half)+'. Planting a mix keeps prices up; filling every grave with one crop floods the market. One crop each day is in <b>hot demand</b> and sells for '+MKT.hot+' times as much. The Market shows today\'s prices, and the seed list shows each crop\'s price right now.</p>'+
+    '<p><b>Special orders</b> (from level '+ORDER.lvl+'): townsfolk ask for a bundle of crops by a deadline and pay '+ORDER.pay+' times the normal price, plus XP and sometimes bones. Crops you harvest go to an order that wants them before they\'re sold. If an order runs out of time, you\'re paid the normal price for what you sent. You can have '+ORDER.base+' orders at a time (more with a Market Stall).</p>')+
+  sec('hammer','Graveyard buildings',
+    '<p>Six buildings stand behind the back fence. Tap an empty lot (or the old crypt) to build, then tap a building to upgrade it, up to level 5. Each level needs a player level and costs more, and levels 4 and 5 take bones too ('+BUILD_BONES[3]+' and '+BUILD_BONES[4]+'). The Market lists them all too.</p><ul>'+
+    BUILDINGS.map(b=>'<li><b>'+b.name+'</b> (from level '+b.lvl[0]+'): '+b.fx(1)+(b.id==='yard'?' Up to level '+TRAIN.max+' at Yard level 5.':'')+'</li>').join('')+'</ul>')+
+  sec('dummy','Training zombies',
+    '<p>With a <b>Training Yard</b>, tap a zombie in the Horde tab to train it: each level gives +'+Math.round(TRAIN.boost*100)+'% attack and health, for good, up to level '+TRAIN.max+' ('+TRAIN.per+' levels per Yard level). Each level costs '+Math.round((TRAIN.grow-1)*100)+'% more than the last, and from level 6 it costs bones too (1 bone, then 2, then 3 ...). Trained zombies keep their training as long as they live, so protect your favorites: a zombie that falls for good takes its training with it.</p>')+
   sec('stall','The Market and every day',
     '<p>Buy soil feeds one at a time or in packs of '+PACK+' ('+Math.round((1-PACK_OFF)*100)+'% off). One feed is on sale each day ('+Math.round((1-DEAL_OFF)*100)+'% off). <b>Crop upgrades</b> make a crop sell for more (Yield) or grow faster (Speed), up to 3 times each.</p>'+
     '<p><b>Every day:</b> open the game to collect a streak reward that grows over 7 days (miss a day and it starts over), plus three daily jobs with rewards and a bonus for doing all three. A dot on the Market tab means something is ready to claim.</p>')+
   sec('star','Levels and goals',
-    '<p>Harvests, raised zombies, raids and beaten mobs all give XP, which fills the bar under the top row. Each level gives bonus coins, a bigger horde and squad, and unlocks new seeds, towns and feeds.</p>'+
+    '<p>Harvests, raised zombies, raids, special orders and beaten mobs all give XP, which fills the bar under the top row. Each level gives bonus coins, a bigger horde and squad, and unlocks new seeds, towns, feeds and building upgrades.</p>'+
     '<p>The <b>goal</b> on the Harvest screen is your next step, and each one pays a reward. Follow them and you will learn the game as you go.</p>')+
   sec('gear','Saving and playing anywhere',
     '<p>The game saves by itself on this device. To move your graveyard to another phone or computer, open the gear menu, tap <b>Copy save code</b>, then paste it into <b>Load a save code</b> on the other device.</p>'+
@@ -1612,10 +1869,11 @@ const TOUR=[
   {v:'farm', el:()=>$('harvestAll'), t:'Harvest all', x:'Picks every ripe grave in one tap. On a busy graveyard it saves a lot of tapping.'},
   {v:'farm', el:()=>document.querySelector('.zoomctl'), t:'Zoom and tend', x:'Zoom in to see your crops up close (pinch or the mouse wheel work too). The <b>watering can</b> waters every growing grave at once.'},
   {v:'farm', el:()=>$('goal'), t:'Goals', x:'Your next step and its reward. Follow the goals and you will learn the game as you go.'},
-  {v:'farm', el:()=>[$('lvl').parentNode,$('coins').parentNode,$('bones').parentNode], t:'Level, coins and bones', x:'XP from harvests and raids fills the thin bar under the top row; each level unlocks new seeds and towns and a bigger horde. <b>Bones</b> come from raids and buy Bone Meal and Mutation Serum.'},
+  {v:'farm', el:()=>$('builds'), t:'Graveyard buildings', x:'Behind the fence are six lots. Tap one to build a <b>Rain Barrel</b>, <b>Scarecrow</b>, <b>Training Yard</b>, <b>Crypt</b>, <b>Market Stall</b> or <b>Bell Tower</b>, and upgrade them as you level up. A <b>▲</b> means you can afford the next level.'},
+  {v:'farm', el:()=>[$('lvl').parentNode,$('coins').parentNode,$('bones').parentNode], t:'Level, coins and bones', x:'XP from harvests and raids fills the thin bar under the top row; each level unlocks new seeds, towns and building upgrades. <b>Bones</b> come from raids and mobs and buy Bone Meal, Mutation Serum, zombie training and the top building levels.'},
   {v:'horde', el:()=>document.querySelector('nav button[data-v=horde]'), t:'Your horde', x:'Every zombie you raise lives here, with a name and a special ability. Mutants are extra strong, and survivors earn stars. Release extras for coins.'},
   {v:'raid', el:()=>document.querySelector('nav button[data-v=raid]'), t:'Raid towns', x:'Pick a squad and attack a town for coins, bones, XP and a loot chest. Check the odds first: fallen zombies are usually lost. After your first win, towns send <b>torch mobs</b> back at your graveyard, so keep a strong horde at home.'},
-  {v:'market', el:()=>document.querySelector('nav button[data-v=market]'), t:'The Market', x:'Buy soil feeds and crop upgrades here. Come back every day for a streak reward and three daily jobs.'},
+  {v:'market', el:()=>document.querySelector('nav button[data-v=market]'), t:'The Market', x:'Townsfolk post <b>special orders</b> here that pay well over the going price, and you can see today\'s crop prices: every sale knocks a crop\'s price down for a while, so plant a mix. Buy soil feeds and crop upgrades, and come back every day for a streak reward and three daily jobs.'},
   {v:'farm', el:()=>$('menuBtn'), t:'Menu', x:'Sound, your save code (to move your graveyard to another device), the full <b>How to play</b> guide, and this walkthrough again.'},
   {v:'farm', el:null, t:"You're all set!", x:'Start by planting a seed in an open grave. Have fun, and keep those crops from withering!'},
 ];
@@ -1751,6 +2009,14 @@ function greet(){
   }else if(readyN||wiltN){setTimeout(()=>toast((readyN?readyN+' ready to harvest':'')+(readyN&&wiltN?' · ':'')+(wiltN?wiltN+' withered':'')),400)}
 }
 let lastReady=-1;
+// A save from before v47 had much shorter timers: keep each growing grave at the same share of the way done
+function migrateEconomy(){
+  if(!econWasOld)return;
+  const OLD={radish:12,corn:27,moonfl:40,pump:54,pepper:75,egg:108,trap:190,mush:180,lily:360,shamb:40,sprint:75,brute:150,moss:180,mummy:220,bog:260,vamp:320,spore:340};
+  S.plots.forEach(p=>{if(!p||!p.seed||!OLD[p.seed])return;const done=Math.min(1,(Date.now()-p.t)/1000*rate(p)/OLD[p.seed]);p.t=Date.now()-done*seed(p.seed).time/rate(p)*1000});
+  econWasOld=false;save();
+}
+migrateEconomy();orderTick();
 newDay();refresh();showTitle();
 // v43: characters have 8 frames each now, so drawing them all at once the first time a fight or the Horde opens could
 // stutter on a phone. Draw them a few at a time while the phone is idle on the title screen instead.
