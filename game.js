@@ -662,9 +662,11 @@ function renderField(){
         }
       }
     }
-    // Only rebuild a plot when what's in it changes; the bar and countdown are updated in place
-    if(d.dataset.k!==key){d.dataset.k=key;d.className=cls;d.innerHTML=html}
-    if(grow){d.querySelector('.bar>div').style.width=(grow[0]*100)+'%';const tm=d.querySelector('.tm');if(tm.textContent!==grow[1])tm.textContent=grow[1]}
+    // Only rebuild a plot when what's in it changes; the bar and countdown are updated in place.
+    // Not while a finger is on it (v48): an iPhone would lose that finger's lift-off. It's redrawn the moment the finger lifts.
+    const held=d.dataset.k!==key&&zHolds(d);
+    if(d.dataset.k!==key&&!held){d.dataset.k=key;d.className=cls;d.innerHTML=html}
+    if(grow&&!held){d.querySelector('.bar>div').style.width=(grow[0]*100)+'%';const tm=d.querySelector('.tm');if(tm.textContent!==grow[1])tm.textContent=grow[1]}
     if(d.getAttribute('aria-label')!==label)d.setAttribute('aria-label',label);
   });
   const readyN=S.plots.filter(p=>plotState(p)==='ready').length, wiltN=S.plots.filter(p=>plotState(p)==='withered').length;
@@ -808,13 +810,24 @@ function zBegin(){   // (re)start the gesture from where the fingers are right n
     zG={pinch:true,d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:Z.s,u,m:[mx,my],k:1};zNoClick=true;
   }else zG=p.length?{pinch:false,px:p[0].x,py:p[0].y,sl:zWrap.scrollLeft,st:zWrap.scrollTop,moved:false}:null;
 }
+// v48: on iPhones, if the picture under a finger is redrawn while the finger is down (a crop ripening, say), the lift-off
+// goes to the picture that was taken away and never reaches the page. That finger then stayed "down" forever, every later
+// tap looked like half of a pinch and was ignored, and the graves stopped answering until the game was restarted.
+// Two guards: a new first finger (isPrimary) means no other finger is really down, so anything remembered is dropped;
+// and graves and buildings aren't redrawn under a finger (zHolds), so the lift-off isn't lost in the first place.
+function zReset(){if(zG&&zG.pinch)zCommit();zG=null;zPts.clear();zNoClick=false}
+const zHolds = el => {for(const pt of zPts.values())if(pt.el&&el.contains(pt.el)&&performance.now()-pt.t<4000)return true;return false};
 zWrap.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(e.isPrimary&&zPts.size)zReset();   // a fresh first finger: any finger still remembered is one whose lift-off was lost
   if(!zPts.size)zNoClick=false;
-  zPts.set(e.pointerId,{x:e.clientX,y:e.clientY});zBegin();
+  zPts.set(e.pointerId,{x:e.clientX,y:e.clientY,el:e.target,t:performance.now()});zBegin();
 });
+// leaving the game (another app, the home screen, a call) ends every touch, whether or not the page heard it
+document.addEventListener('visibilitychange',()=>{if(document.hidden)zReset()});
+addEventListener('pagehide',zReset);addEventListener('blur',zReset);
 addEventListener('pointermove',e=>{
-  const pt=zPts.get(e.pointerId);if(!pt||!zG)return;pt.x=e.clientX;pt.y=e.clientY;
+  const pt=zPts.get(e.pointerId);if(!pt||!zG)return;pt.x=e.clientX;pt.y=e.clientY;pt.t=performance.now();
   if(zG.pinch){
     const [a,b]=[...zPts.values()],g=zG;if(!b)return;
     g.k=Math.min(ZMAX,Math.max(1,g.s*Math.hypot(a.x-b.x,a.y-b.y)/g.d))/g.s;
@@ -1147,7 +1160,7 @@ const canBuild = b => {const l=bLvl(b.id);return l<5&&S.level>=b.lvl[l]&&S.coins
 function renderBuilds(){
   const el=$('builds');if(!el)return;
   const key=BUILDINGS.map(b=>b.id+bLvl(b.id)+(canBuild(b)?'!':'')).join(',');
-  if(el.dataset.key===key)return;el.dataset.key=key;
+  if(el.dataset.key===key||zHolds(el))return;el.dataset.key=key;   // (not under a finger: see zHolds)
   el.innerHTML=BUILDINGS.map(b=>{const l=bLvl(b.id);
     return '<button class="bld'+(l?' built':' lot')+' b-'+b.id+'" style="left:'+BUILD_SPOT[b.id]+'%" onclick="buildSheet(\''+b.id+'\')" aria-label="'+b.name+(l?', level '+l+' of 5':', not built yet')+'">'+art(bArt(b.id))+(canBuild(b)?'<span class="bnew" aria-hidden="true">'+(l?'▲':'+')+'</span>':'')+'</button>'}).join('');
 }

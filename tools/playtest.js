@@ -670,6 +670,42 @@ const { launch, GAME, OUT } = require('./browser');
     ok(mb.table && mb.carry && mb.rest, 'torch mobs: strength comes from a level table (the last number carries on), and after a mob wins the next one takes '+15+' minutes longer');
     await ep.close();
   }
+  // v48: the iPhone bug where graves stopped answering after a few minutes. On iPhones, a finger's lift-off goes to the picture
+  // it first touched; if the game redrew that grave meanwhile (a crop ripening), the page never heard the lift-off, the finger
+  // stayed "down" forever, and every later tap looked like half of a pinch and was ignored.
+  { const tp = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+    tp.on('pageerror', e => errs.push(e.message));
+    await tp.goto(GAME); await tp.waitForTimeout(300); await tp.click('#playBtn'); await tp.waitForTimeout(800);
+    const r = await tp.evaluate(() => { closeSheet(); if (typeof tourQueued !== 'undefined') tourQueued = false; S.nextMob = Date.now() + 1e9; S.coins = 500;
+      S.plots = Array.from({ length: 20 }, (q, i) => i === 0 ? { seed: 'corn', t: Date.now() - 30e3 } : i < 8 ? {} : null); save(); refresh();
+      const pe = (type, el, id, primary) => { const r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: id, isPrimary: primary, pointerType: 'touch', clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); };
+      const plots = () => document.querySelectorAll('#field .plot'), seedsOpen = () => document.getElementById('sheet').classList.contains('show') && /Plant in this grave/.test(document.getElementById('sheetBody').textContent);
+      const o = {}, art0 = plots()[0].querySelector('.art svg');
+      pe('pointerdown', art0, 41, true); S.plots[0].t = Date.now() - 70e3; renderField();
+      o.held = art0.isConnected && !plots()[0].classList.contains('ready'); pe('pointerup', art0, 41, true); renderField(); o.redrawn = plots()[0].classList.contains('ready') && zPts.size === 0;
+      pe('pointerdown', plots()[2], 51, true);   // a lift-off that never arrives
+      pe('pointerdown', plots()[3], 52, true); pe('pointerup', plots()[3], 52, true); plots()[3].click(); o.tapWorks = seedsOpen() && zPts.size === 0; closeSheet();
+      pe('pointerdown', plots()[4], 61, true); pe('pointerdown', plots()[5], 62, false); o.pinch = zPts.size === 2 && !!(zG && zG.pinch); pe('pointerup', plots()[5], 62, false); pe('pointerup', plots()[4], 61, true); o.pinchEnds = zPts.size === 0;
+      pe('pointerdown', plots()[6], 71, true); dispatchEvent(new Event('pagehide')); o.leave = zPts.size === 0;
+      S.coins = 5000; S.build = {}; renderBuilds(); const lot = document.querySelector('#builds .bld'); pe('pointerdown', lot, 81, true); const key0 = document.getElementById('builds').dataset.key; S.level = 5; renderBuilds();
+      o.buildHeld = lot.isConnected && document.getElementById('builds').dataset.key === key0; pe('pointerup', lot, 81, true); renderBuilds(); o.buildRedrawn = !lot.isConnected;
+      return o; });
+    ok(r.held && r.redrawn, 'a grave that ripens under a finger waits for the finger to lift before it is redrawn (so iPhones don\'t lose the tap)');
+    ok(r.tapWorks, 'a lift-off the page never heard doesn\'t freeze the graves: the next tap still opens the seed list');
+    ok(r.pinch && r.pinchEnds && r.leave, 'a real two-finger pinch still works, and leaving the game forgets any finger that was down');
+    ok(r.buildHeld && r.buildRedrawn, 'the building lots aren\'t redrawn under a finger either');
+    // and with real touches: tap empty graves over and over while crops ripen around them
+    await tp.evaluate(() => { S.coins = 1e5; S.plots = Array.from({ length: 20 }, (q, i) => i < 8 ? (i % 2 ? {} : { seed: 'radish', t: Date.now() - 19.6e3 }) : null); refresh(); });
+    let opened = 0;
+    for (let k = 0; k < 6; k++) {
+      const [x, y] = await tp.evaluate(k => { const r = document.querySelectorAll('#field .plot')[1 + 2 * (k % 4)].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, k);
+      await tp.touchscreen.tap(x, y); await tp.waitForTimeout(650);
+      if (await tp.evaluate(() => document.getElementById('sheet').classList.contains('show'))) opened++;
+      await tp.evaluate(() => { closeSheet(); S.plots.forEach((q, i) => { if (q && q.seed) q.t = Date.now() - 19.6e3; }); });
+    }
+    ok(opened === 6, 'real taps on empty graves keep working while the crops next to them ripen (' + opened + '/6)');
+    await tp.close();
+  }
   // v47: a save from before the new economy keeps each growing grave the same share of the way done, and its goal
   { const mc = await b.newContext({ viewport: { width: 844, height: 390 } }); const mp = await mc.newPage(); mp.on('pageerror', e => errs.push(e.message));
     await mp.goto(GAME); await mp.waitForTimeout(300);

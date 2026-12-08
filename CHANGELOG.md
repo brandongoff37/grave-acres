@@ -3,6 +3,12 @@
 
 
 
+## v48 — graves keep answering taps on iPhones (2026-12-07)
+
+- **Fixed:** on iPhones, after a few minutes of play, tapping a grave could stop doing anything (no seed list, no harvesting) until the game was closed and reopened. Other buttons kept working. The cause: iPhones send a finger's lift-off to the exact picture it first touched. If the game redrew that grave while the finger was down (a crop ripening, a new growing stage), the lift-off went to a picture that was no longer on the screen, the game thought that finger was still down, and every later tap in the graveyard looked like the start of a two-finger pinch, so it was ignored.
+- Now a grave or building isn't redrawn while a finger is on it (it updates the moment the finger lifts), and a fresh tap, switching apps or locking the phone clears any finger the game lost track of. Pinch zoom works as before.
+- Tools: the playtest now reproduces the lost lift-off, checks that the next tap still opens the seed list, that a real two-finger pinch still works, and taps empty graves over and over with real touches while crops ripen next to them.
+
 ## v47 — a real economy: slower growing, a living market, special orders, buildings, training and endless conquest (2026-12-06)
 
 The big one. Coins used to pour in far faster than there was anything to buy (a bot playing the game beat The Capital 26 minutes in and sat on hundreds of thousands of useless coins), so the economy has been rebuilt from the ground up.
