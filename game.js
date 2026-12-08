@@ -682,15 +682,21 @@ function renderField(){
 // (+CRIT.coins coins). If it's left alone for CRIT.eat seconds, one bite eats the whole crop: the grave is left empty and
 // the critter runs off, full (v46). It also runs off if the crop is harvested first. Critters live in #critters, a layer over the graveyard
 // (#field holds only the 20 graves). They only exist while you're looking at the graveyard: switch tabs, open a pop-up or
-// leave the game and they vanish, so nothing is ever eaten while you're away. Rats won't go near a Ghost Pepper; a
+// leave the graveyard and they freeze where they are (v49; they used to vanish), so nothing is ever eaten while you're away. Rats won't go near a Ghost Pepper; a
 // beetle that goes for a Venus Snaptrap gets snapped up.
-let crits=[],critNext=0,critRaf=0,critWasOK=false;
+let crits=[],critNext=0,critRaf=0,critWasOK=false,critPausedAt=0;
+// v49: when something covers the graveyard (a menu, another tab, the walkthrough, a fight, or the game going into the
+// background) critters freeze where they are instead of vanishing, so a menu is no longer a free way to get rid of one.
+// Nothing moves or gets eaten while they're frozen; when you come back they carry on, and one that was nibbling waits at
+// least CRIT_GRACE before its bite, so you always get a fair chance to squash it.
+const CRIT_GRACE = 1500;
 const rndIn = ([a,b]) => a+Math.random()*(b-a);
-function critOK(){return view==='farm'&&started&&!window.NO_CRITTERS&&!document.hidden&&!$('sheet').classList.contains('show')&&!(typeof tourOn==='function'&&tourOn())&&!fighting&&!battleOpen&&S.level>=CRIT.lvl}
+function critOK(){return view==='farm'&&started&&!window.NO_CRITTERS&&!document.hidden&&!$('sheet').classList.contains('show')&&!(typeof tourOn==='function'&&tourOn())&&!fighting&&!battleOpen&&!$('lvlUp').firstChild&&S.level>=CRIT.lvl}   // (also frozen while the level-up card covers part of the graveyard)
 function critTargets(kind){const k=CRIT.kinds[kind];return S.plots.map((p,i)=>p&&p.seed&&seed(p.seed).type==='crop'&&['grow','ready'].includes(plotState(p))&&p.seed!==k.avoid&&!crits.some(c=>c.i===i)?i:-1).filter(i=>i>=0)}
 // checked twice a second: send in a critter (sometimes two) when it's time
 function critTick(){const ok=critOK(),now=Date.now();
-  if(!ok){if(crits.length)critClear();critWasOK=false;return}
+  if(!ok){critPause();critWasOK=false;return}
+  if(critPausedAt)critResume();
   if(!critWasOK){critWasOK=true;critNext=now+rndIn(CRIT.first)*1000;return}   // just opened the graveyard: give the player a moment
   if(now<critNext||crits.length>=CRIT.max)return;
   critNext=now+rndIn(CRIT.gap)*1000*(1+.25*bLvl('scare'));   // the Scarecrow keeps them away
@@ -703,7 +709,7 @@ function critSpawn(kind,i,j=0){const L=$('critters'),F=$('field');if(!L||!F)retu
   el.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();critSquash(c)});
   el.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();critSquash(c)});   // (a keyboard press)
   L.appendChild(el);crits.push(c);critSfx.scurry();if(!critRaf)critRaf=requestAnimationFrame(critLoop)}
-function critLoop(){critRaf=0;if(!crits.length)return;if(!critOK()){critClear();return}
+function critLoop(){critRaf=0;if(!crits.length)return;if(critPausedAt)return;if(!critOK()){critPause();return}
   const L=$('critters'),lr=L.getBoundingClientRect(),sc=lr.width/(L.offsetWidth||1),F=$('field').children,now=performance.now();
   for(const c of [...crits]){const pe=F[c.i];if(!pe){critRemove(c);continue}
     if(now<c.born){c.el.style.visibility='hidden';continue}c.el.style.visibility='';
@@ -740,8 +746,14 @@ function critSquash(c){if(c.dead||!crits.includes(c))return;c.dead=true;crits=cr
 function critSnap(c){c.dead=true;crits=crits.filter(x=>x!==c);S.stats.snapped++;save();const pe=$('field').children[c.i];
   if(pe){floatAt(pe,'<small>Snap! The Snaptrap ate it</small>');bump(pe)}critSfx.snap();c.el.remove()}
 function critRemove(c){crits=crits.filter(x=>x!==c);c.el.remove()}
-function critClear(){crits.forEach(c=>c.el.remove());crits=[];if(critRaf){cancelAnimationFrame(critRaf);critRaf=0}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)critClear()});
+function critClear(){crits.forEach(c=>c.el.remove());crits=[];critPausedAt=0;const L=$('critters');if(L)L.classList.remove('paused');if(critRaf){cancelAnimationFrame(critRaf);critRaf=0}}
+// freeze every critter where it is (see critPausedAt above)
+function critPause(){if(critPausedAt||!crits.length)return;critPausedAt=performance.now();if(critRaf){cancelAnimationFrame(critRaf);critRaf=0}$('critters').classList.add('paused')}
+// carry on: every timer moves on by however long they were frozen, so no time passed for them
+function critResume(){const now=performance.now(),away=now-critPausedAt;critPausedAt=0;$('critters').classList.remove('paused');
+  crits.forEach(c=>{c.born+=away;c.last=0;if(c.state==='eat')c.eatT=Math.max(c.eatT+away,now-CRIT.eat*1000+CRIT_GRACE)});
+  if(crits.length&&!critRaf)critRaf=requestAnimationFrame(critLoop)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)critPause()});
 // critter sounds: a quick rustle when one runs in, a crunch at each bite, a squeaky (rat) or crunchy (beetle) splat
 const critSfx={
   scurry(){if(!SFX_ON())return;const n=AC.currentTime+.01,s=noiseSrc(n,.3),b=AC.createBiquadFilter(),g=AC.createGain();b.type='bandpass';b.frequency.value=2400;b.Q.value=.9;s.connect(b);b.connect(g);

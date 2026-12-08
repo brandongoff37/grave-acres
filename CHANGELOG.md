@@ -3,6 +3,12 @@
 
 
 
+## v49 — critters wait for you instead of vanishing (2026-12-07)
+
+- **Fixed:** opening a menu (or switching tabs, starting the walkthrough, or switching apps) while a critter was going after a crop made it disappear without being squashed, so a menu was a free way to get rid of one. Now critters **freeze where they are** whenever something covers the graveyard: nothing moves and nothing gets eaten while they're frozen. When you come back they carry on, and one that was already nibbling waits at least a second and a half before its bite, so you always get a fair chance to squash it.
+- Critters also freeze while the level-up card is showing, since it can cover the spot where one is eating.
+- Tools: the playtest checks that a menu, another screen and the game going into the background each freeze critters, that nothing is eaten meanwhile, that they come back, and that they can still be squashed.
+
 ## v48 — graves keep answering taps on iPhones (2026-12-07)
 
 - **Fixed:** on iPhones, after a few minutes of play, tapping a grave could stop doing anything (no seed list, no harvesting) until the game was closed and reopened. Other buttons kept working. The cause: iPhones send a finger's lift-off to the exact picture it first touched. If the game redrew that grave while the finger was down (a crop ripening, a new growing stage), the lift-off went to a picture that was no longer on the screen, the game thought that finger was still down, and every later tap in the graveyard looked like the start of a two-finger pinch, so it was ignored.

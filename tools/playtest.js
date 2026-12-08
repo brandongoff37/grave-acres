@@ -479,18 +479,40 @@ const { launch, GAME, OUT } = require('./browser');
     await cp.touchscreen.tap(before.x, before.y); await cp.waitForTimeout(250);
     const after = await cp.evaluate(() => ({ n: crits.length, gone: !crits.includes(__victim), coins: S.coins, sq: S.stats.squashed, splat: !!document.querySelector('#critters .critter.squashed'), sheet: $('sheet').classList.contains('show') }));
     ok(after.gone && after.coins === before.coins + 2 && after.sq === before.sq + 1 && after.splat && !after.sheet, 'critters: tapping one squashes it flat (+2 coins), and the tap never falls through to the grave under it' + (after.splat && !after.sheet ? '' : ' ' + JSON.stringify({ before, after })));
-    // leaving the graveyard sends every critter away, and nothing gets eaten while you're on another screen
-    await cp.evaluate(() => { CRIT.eat = .3; CRIT.gap = [0, 0]; critNext = 0; }); await cp.waitForFunction(() => crits.length > 0, null, { timeout: 4000 }).catch(() => {});
-    const away = await cp.evaluate(async () => { view = 'horde'; setView(); await new Promise(r => setTimeout(r, 120)); const gone = crits.length === 0 && !document.querySelector('#critters .critter:not(.squashed)');
-      const crops = S.plots.filter(q => q.seed).length; await new Promise(r => setTimeout(r, 2500)); return { gone, same: crops === S.plots.filter(q => q.seed).length, none: crits.length === 0 }; });
-    ok(away.gone && away.same && away.none, 'critters: switching away from the graveyard sends them all off, and nothing is eaten while you are away');
+    // v49: opening a menu used to make every critter vanish (a free way to get rid of one). Now it freezes them where they are:
+    // nothing gets eaten while the menu is up, and when it closes they carry on, one that was nibbling waiting at least a second
+    await cp.evaluate(() => { CRIT.eat = .8; CRIT.gap = [0, 0]; critNext = 0; });
+    await cp.waitForFunction(() => crits.some(c => c.state === 'eat'), null, { timeout: 5000 }).catch(() => {});
+    const menu = await cp.evaluate(async () => { const c = crits.find(c => c.state === 'eat'), crops = S.plots.filter(q => q.seed).length, x = c.x, y = c.y; CRIT.gap = [999, 999]; critNext = Date.now() + 1e9;
+      openSheet('<h3>Test menu</h3>'); await new Promise(r => setTimeout(r, 1800));   // longer than a bite takes
+      const o = { still: crits.includes(c) && c.x === x && c.y === y && c.el.isConnected, paused: $('critters').classList.contains('paused'), noBite: S.plots.filter(q => q.seed).length === crops };
+      closeSheet(); await new Promise(r => setTimeout(r, 600)); o.grace = S.plots.filter(q => q.seed).length === crops && crits.includes(c); o.resumed = !$('critters').classList.contains('paused');
+      window.__menuVictim = c; const r = c.el.getBoundingClientRect(); o.x = r.left + r.width / 2; o.y = r.top + r.height / 2; o.sq = S.stats.squashed; return o; });
+    await cp.touchscreen.tap(menu.x, menu.y); await cp.waitForTimeout(200);
+    const squashed = await cp.evaluate(sq => !crits.includes(__menuVictim) && S.stats.squashed === sq + 1, menu.sq);
+    ok(menu.still && menu.paused && menu.noBite && menu.grace && menu.resumed && squashed, 'critters: opening a menu freezes them where they are (nothing eaten) instead of making them vanish; when it closes they carry on, at least 1.5 seconds before a bite, and can still be squashed' + (squashed && menu.grace ? '' : ' ' + JSON.stringify(menu)));
+    // the same for another screen, and for the game going into the background (another app, a locked phone)
+    await cp.evaluate(() => { CRIT.eat = .3; CRIT.gap = [0, 0]; critNext = 0; }); await cp.waitForFunction(() => crits.some(c => c.state !== 'flee'), null, { timeout: 4000 }).catch(() => {});
+    const away = await cp.evaluate(async () => { view = 'horde'; setView(); await new Promise(r => setTimeout(r, 120)); const n = crits.length, hunting = crits.filter(c => c.state !== 'flee'); CRIT.gap = [999, 999]; critNext = Date.now() + 1e9;
+      const crops = S.plots.filter(q => q.seed).length; await new Promise(r => setTimeout(r, 2500));
+      const o = { kept: hunting.length > 0 && crits.length === n && $('critters').classList.contains('paused'), same: crops === S.plots.filter(q => q.seed).length };
+      // (one that had already eaten finishes running off once you're back; the ones still hunting must all be there)
+      CRIT.eat = 60; view = 'farm'; setView(); await new Promise(r => setTimeout(r, 700)); o.back = hunting.every(c => crits.includes(c)) && !$('critters').classList.contains('paused'); CRIT.eat = .3;   // (no bites while checking they came back)
+      // background: catch one mid-nibble, then hide the game for longer than a bite takes
+      CRIT.gap = [0, 0]; critNext = 0; for (let k = 0; k < 80 && !crits.some(c => c.state === 'eat'); k++) await new Promise(r => setTimeout(r, 50));
+      CRIT.gap = [999, 999]; critNext = Date.now() + 1e9; const c = crits.find(c => c.state === 'eat'), ci = c ? c.i : -1;
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'));
+      o.bg = !!c && $('critters').classList.contains('paused'); await new Promise(r => setTimeout(r, 1200)); o.bgSame = !!c && crits.includes(c) && !!S.plots[ci].seed;
+      delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); await new Promise(r => setTimeout(r, 700));
+      o.bgBack = !!c && !$('critters').classList.contains('paused') && crits.includes(c) && !!S.plots[ci].seed; return o; });
+    ok(away.kept && away.same && away.back && away.bg && away.bgSame && away.bgBack, 'critters: another screen or the game going into the background freezes them too: nothing is eaten while you are away, and they are still there when you come back' + (away.back && away.bgBack ? '' : ' ' + JSON.stringify(away)));
     // rats skip Ghost Peppers; a beetle that goes for a Snaptrap gets snapped up (and the Snaptrap is fine); none before level 2
-    const rules = await cp.evaluate(async () => { view = 'farm'; setView(); const out = {};
+    const rules = await cp.evaluate(async () => { view = 'farm'; setView(); critClear(); const out = {};
       S.plots = Array.from({ length: 20 }, () => ({ seed: 'pepper', t: Date.now() - 5000, w: 1 })); out.ratPep = critTargets('rat').length; out.beetlePep = critTargets('beetle').length;
-      S.xp = 0; tourQueued = false; closeSheet(); critClear(); CRIT.gap = CRIT.first = [999, 999]; critWasOK = true; critNext = Date.now() + 1e9; out.okBefore = critOK(); S.plots = Array.from({ length: 20 }, () => ({ seed: 'trap', t: Date.now() - 5000, w: 1 })); const sn = S.stats.snapped; critSpawn('beetle', 7);
+      S.xp = 0; tourQueued = false; closeSheet(); critClear(); CRIT.gap = CRIT.first = [999, 999]; critWasOK = true; critNext = Date.now() + 1e9; out.okBefore = critOK(); levelCard(['test']); out.lvlCard = !critOK(); $('lvlUp').innerHTML = ''; out.lvlCardGone = critOK(); S.plots = Array.from({ length: 20 }, () => ({ seed: 'trap', t: Date.now() - 5000, w: 1 })); const sn = S.stats.snapped; critSpawn('beetle', 7);
       await new Promise(r => setTimeout(r, 1500)); out.snapped = S.stats.snapped === sn + 1 && S.plots[7].seed === 'trap'; critClear();
       S.level = 1; out.lvl1 = !critOK(); S.level = 5; window.NO_CRITTERS = 1; return out; });
-    ok(rules.ratPep === 0 && rules.beetlePep === 20 && rules.snapped && rules.lvl1, 'critters: rats never go for a Ghost Pepper, a beetle that reaches a Snaptrap gets snapped up, and none come before level 2' + (rules.snapped ? '' : ' ' + JSON.stringify(rules)));
+    ok(rules.ratPep === 0 && rules.beetlePep === 20 && rules.snapped && rules.lvl1 && rules.lvlCard && rules.lvlCardGone, 'critters: rats never go for a Ghost Pepper, a beetle that reaches a Snaptrap gets snapped up, none come before level 2, and they freeze while the level-up card is showing' + (rules.snapped ? '' : ' ' + JSON.stringify(rules)));
     // v45: the countdown and a thin growth bar sit along the bottom edge of the grave, under the crop; every growing stage sways
     const lay = await cp.evaluate(() => { critClear(); window.NO_CRITTERS = 1; S.plots = Array.from({ length: 20 }, (q, i) => ({ seed: i % 2 ? 'corn' : 'shamb', t: Date.now() - 20000, w: 1 })); renderField();
       const P = document.querySelector('#field .plot'), r = e => e.getBoundingClientRect(), pr = r(P), bar = r(P.querySelector('.bar')), tm = r(P.querySelector('.tm'));

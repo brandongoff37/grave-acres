@@ -815,7 +815,8 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
 .critter::before{content:'';position:absolute;inset:-14px -10px}
 .critter .ic{width:100%;height:100%;display:block}
 .critter .ic.f4{--beat4:.32s}.critter .ic.f2{--beat:.42s}
-.critter.gone{pointer-events:none}   /* a squashed critter still catches the end of the tap for a moment, so the tap can't fall through to the grave under it */
+.critter.gone{pointer-events:none}
+#critters.paused .critter{pointer-events:none}#critters.paused *{animation-play-state:paused!important}   /* v49: frozen while a menu or another screen is up */   /* a squashed critter still catches the end of the tap for a moment, so the tap can't fall through to the grave under it */
 /* v45: every growing stage (.sway) moves a little on a slow 4-frame loop, each grave at its own point in the loop */
 .ic.f4.sway{--beat4:2.4s}
 .ic.f4.sway image:not(.pfa){animation-delay:calc(var(--beat4) * var(--k,0) + var(--off,0s))}
@@ -919,7 +920,7 @@ button{box-shadow:inset 2px 2px 0 #ffffff2e,inset -2px -2px 0 #00000059,0 4px 0 
   <div id="tourTip"><div id="tourStep"></div><h3 id="tourTitle"></h3><p id="tourText"></p>
     <div class="tour-btns"><button id="tourSkip" class="plain">Skip</button><span></span><button id="tourBack">Back</button><button id="tourNext" class="gold">Next</button></div></div>
 </div>
-<script src="art.js?v=48"></script>
-<script src="game.js?v=48"></script>
+<script src="art.js?v=49"></script>
+<script src="game.js?v=49"></script>
 </body>
 </html>
